@@ -131,7 +131,7 @@ async function live(){const d=await q("live_status","select=*&id=eq.1");const s=
 async function replays(){const d=await q("replays","select=*&order=created_at.desc&limit=30");
  $("#replays").innerHTML=d&&d.length?d.map(r=>`<div class="card"><h3>${esc(r.title)}</h3><p>${esc(r.date_text||"")} &middot; ${esc(r.platform||"")}</p>${r.note?`<p>${esc(r.note)}</p>`:""}<a class="btn pk" target="_blank" rel="noopener" href="${esc(r.url)}">Tonton replay</a></div>`).join(""):'<div class="card"><p>Belum ada replay.</p></div>'}
 // Kabesha carousel (ganti file/label sesuai foto kabesha 2 & 3)
-const KB=[{img:"img/jazzlyn_trisha.jpg",n:"Trainee"},{img:"img/kabesha1.jpg",n:"The First Snow"},{img:"img/kabesha2.jpg",n:"Team Love"},{img:"img/ayosenyumlah.jpg",n:"Ayo Senyumlah"}];let ci=0;
+const KB=[{img:"img/kabesha2.jpg",n:"Team Love"},{img:"img/ayosenyumlah.jpg",n:"Ayo Senyumlah"},,{img:"img/kabesha1.jpg",n:"The First Snow"},{img:"img/jazzlyn_trisha.jpg",n:"Trainee"}];let ci=0;
 function kb(){$("#stage").innerHTML=KB.map((c,i)=>`<div class="kc"><img src="${c.img}" alt="${c.n}"><span>${c.n}</span></div>`).join("");$("#dots").innerHTML=KB.map((_,i)=>`<b data-i="${i}"></b>`).join("");pos(0)}
 function pos(dx){const n=KB.length;document.querySelectorAll(".kc").forEach((e,i)=>{const o=((i-ci)%n+n)%n,off=o>n/2?o-n:o;
  e.style.transform=`translateX(${off*34+dx*(off==0?1:.2)}px) translateY(${Math.abs(off)*10}px) scale(${1-Math.abs(off)*.08}) rotateY(${-off*10+dx/18}deg) rotateZ(${off*3+dx/40}deg)`;e.style.zIndex=9-Math.abs(off);e.style.opacity=Math.abs(off)>1?0:1-Math.abs(off)*.25});
