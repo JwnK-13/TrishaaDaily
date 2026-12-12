@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>TrishaaDaily - Jazzlyn Trisha JKT48</title><meta name="theme-color" content="#FF8DC7">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
 <style>
 :root{--p:#FF8DC7;--p2:#FF6BB5;--soft:#FFE5F1;--bg:#FFF8FB;--ink:#2B2230;--mute:#7C6F82;--line:#F6D3E5;--r:22px}
 *{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}
@@ -22,12 +22,12 @@ h2.s{font-size:1.25rem;margin:44px 0 16px;letter-spacing:-.02em;display:flex;ali
 .card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px;transition:transform .25s,box-shadow .25s}.card:hover{box-shadow:0 14px 36px rgba(255,141,199,.22)}
 .card p+p{margin-top:10px}.card p{color:var(--mute);line-height:1.7}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
-.photos{columns:3 170px;column-gap:12px}.photos img{width:100%;border-radius:16px;margin-bottom:12px;display:block;cursor:zoom-in;transition:.3s;break-inside:avoid}.photos img:hover{transform:scale(1.025);box-shadow:0 12px 30px rgba(255,141,199,.35)}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.photos img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:16px;display:block;cursor:zoom-in;transition:.3s;background:var(--soft)}.photos img:hover{transform:scale(1.025);box-shadow:0 12px 30px rgba(255,141,199,.35)}
 .tw{display:block;text-decoration:none;color:inherit;transition:.25s}.tw:hover{transform:translateY(-4px)}.tw .h{display:flex;justify-content:space-between;font-size:.8rem;color:var(--mute);margin-bottom:12px}
 .tw .x{font-weight:800;color:var(--ink)}.tw p{color:var(--ink);font-size:.95rem;line-height:1.55;min-height:3.1em}.tw .st{display:flex;gap:16px;margin-top:16px;font-size:.82rem;color:var(--mute)}.tw .st b{color:var(--ink);margin-left:4px}
 .tw.new{border-color:var(--p);background:linear-gradient(#fff,var(--soft))}
-.kb{display:grid;gap:30px;grid-template-columns:minmax(240px,340px) 1fr;align-items:center}
-.stage{position:relative;aspect-ratio:3/4;perspective:900px;touch-action:pan-y;user-select:none;cursor:grab}
+.kb{display:grid;gap:72px;grid-template-columns:minmax(240px,340px) 1fr;align-items:center}
+.kb>div:first-child{padding:0 36px}.stage{position:relative;aspect-ratio:3/4;perspective:900px;touch-action:pan-y;user-select:none;cursor:grab}
 .kc{position:absolute;inset:0;border-radius:28px;overflow:hidden;box-shadow:0 24px 60px rgba(255,141,199,.45);background:#fff;transition:transform .7s cubic-bezier(.2,.9,.2,1),opacity .7s;will-change:transform}
 .kc img{width:100%;height:100%;object-fit:cover;pointer-events:none}.kc span{position:absolute;left:14px;bottom:14px;background:rgba(255,255,255,.85);backdrop-filter:blur(8px);padding:6px 14px;border-radius:99px;font-size:.8rem;font-weight:700}
 .dots{display:flex;gap:8px;justify-content:center;margin-top:16px}.dots b{width:9px;height:9px;border-radius:9px;background:var(--line);cursor:pointer;transition:.3s}.dots b.on{width:26px;background:var(--p2)}
@@ -44,10 +44,27 @@ h2.s{font-size:1.25rem;margin:44px 0 16px;letter-spacing:-.02em;display:flex;ali
 #lb{position:fixed;inset:0;background:rgba(30,20,35,.88);display:none;place-items:center;z-index:99;cursor:zoom-out}#lb.on{display:grid}#lb img{max-width:92vw;max-height:88vh;border-radius:18px}
 .rv{opacity:0;transform:translateY(20px);transition:.7s}.rv.v{opacity:1;transform:none}
 footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
-@media(max-width:760px){.menu{display:none}.bar{display:flex}.kb{grid-template-columns:1fr}.stage{max-width:300px;margin:0 auto}}
+@media(max-width:760px){.menu{display:none}.bar{display:flex}.kb{grid-template-columns:1fr;gap:44px}.kb>div:first-child{padding:0}.stage{max-width:300px;margin:0 auto}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.vbg{position:fixed;top:0;left:0;right:0;height:88vh;z-index:-1;overflow:hidden;display:none;pointer-events:none;opacity:.3;-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent)}
+.vbg.on{display:block}.vbg iframe{position:absolute;top:50%;left:50%;width:max(100vw,157vh);height:max(56.25vw,88vh);transform:translate(-50%,-50%);border:0;opacity:0;transition:opacity 1.6s}.vbg iframe.r{opacity:1}
+.hero h1,.hero p{text-shadow:0 2px 24px rgba(255,248,251,.9)}
+/* Fanbase: merah & emas */
+.fb{--gold:#F2CB6E;--gold2:#C9973A;--red:#4A0E16;position:relative;border-radius:30px;overflow:hidden;background:radial-gradient(120% 80% at 50% 0,#7A1424,#3A0A12 70%);color:#F8E9C4;padding:0 0 34px;box-shadow:0 30px 70px rgba(74,14,22,.35)}
+.fb .ban{display:block;width:100%;aspect-ratio:3/1;object-fit:cover;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.fb .logo{width:112px;height:112px;border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 0 7px rgba(242,203,110,.15),0 12px 36px rgba(0,0,0,.45);margin:-62px auto 0;display:block;position:relative;animation:fl 5s ease-in-out infinite}
+.fb h2{font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(2.1rem,6vw,3.2rem);text-align:center;margin:14px 0 4px;background:linear-gradient(120deg,#FFF1C9,var(--gold),var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.02em}
+.fb .tag{text-align:center;opacity:.8;letter-spacing:.2em;font-size:.72rem;text-transform:uppercase}
+.fb .chips{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:20px 16px}.fb .chips span{padding:8px 18px;border-radius:99px;border:1px solid rgba(242,203,110,.45);background:rgba(242,203,110,.08);font-size:.85rem}
+.fb .acts{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));padding:0 22px}
+.fb .act{position:relative;padding:22px;border-radius:20px;background:rgba(255,255,255,.05);border:1px solid rgba(242,203,110,.25);transition:.35s;overflow:hidden}
+.fb .act:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,rgba(242,203,110,.22),transparent 60%);transform:translateX(-120%);transition:.8s}
+.fb .act:hover{transform:translateY(-6px);border-color:var(--gold);box-shadow:0 16px 40px rgba(0,0,0,.35)}.fb .act:hover:before{transform:translateX(120%)}
+.fb .act svg{width:30px;height:30px;stroke:var(--gold);fill:none;stroke-width:1.6;margin-bottom:12px}.fb .act h3{font-family:'Cormorant Garamond',Georgia,serif;font-size:1.35rem;color:#FFF1C9;margin-bottom:6px}.fb .act p{font-size:.88rem;line-height:1.6;opacity:.8}
+.fb .cta{text-align:center;margin-top:26px}.fb .cta a{display:inline-block;padding:13px 32px;border-radius:99px;background:linear-gradient(120deg,var(--gold),var(--gold2));color:#3A0A12;font-weight:800;text-decoration:none;transition:.3s}.fb .cta a:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(242,203,110,.4)}
 </style></head><body>
-<i class="orb o1"></i><i class="orb o2"></i>
+<div class="vbg" id="vbg"><iframe id="vid" title="" allow="autoplay; encrypted-media" tabindex="-1" aria-hidden="true"></iframe></div><i class="orb o1"></i><i class="orb o2"></i>
 <nav><a class="brand" href="#home"><i></i>TrishaaDaily</a><div class="menu" id="menu"></div></nav>
 
 <section class="page on" id="home"><div class="hero"><img class="avatar" src="img/logo.jpeg" alt="Trisha"><h1>Jazzlyn Trisha</h1><p>Fanmade website by TrishaaDaily &middot; JKT48 Gen 12</p><a class="btn" href="#profile">Lihat Profil</a> <a class="btn pk" href="#live">Cek Live</a></div>
@@ -61,7 +78,12 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 <div class="row"><small>Jikoshoukai</small><b>One... two... tri... sha!</b></div><div class="row"><small>Kepribadian</small><b>Ceria, ramah, penuh semangat</b></div></div>
 <h2 class="s">Perjalanan</h2><div class="tl"><div><b>2023</b>Debut sebagai trainee</div><div><b>2024</b>Project Amanojaku Batta &amp; Sousenkyou pertama</div><div><b>2025</b>Global center Pajama Drive, 100 show theater, member inti</div><div><b>2026</b>Center Single ke-28 JKT48 & Single Original ke-4 JKT48 "Ayo Senyumlah"</div></div></div></div></section>
 
-<section class="page" id="fanbase"><h1 class="t">Fanbase</h1><p class="sub">Komunitas pendukung Trisha.</p><div class="grid"><div class="card"><h3>Tact.id</h3><p>Fanbase Trisha, berdiri 2023.</p><a class="btn pk" target="_blank" rel="noopener" href="https://x.com/Tact_id">Join Fanbase</a></div><div class="card"><h3>Aktivitas</h3><p>Birthday Project, Support Event, Charity &amp; Donation.</p></div></div></section>
+<section class="page" id="fanbase"><div class="fb"><img class="ban" src="img/fanbase-banner.png" alt="Banner Tact.id"><img class="logo" src="img/fanbase-logo.png" alt="Logo Tact.id"><h2>Tact.id</h2><p class="tag">Fanbase Jazzlyn Trisha &middot; Sejak 2023</p>
+<div class="chips"><span>Berdiri 2023</span><span>Birthday Project</span><span>Support Event</span><span>Charity &amp; Donation</span></div>
+<div class="acts"><div class="act"><svg viewBox="0 0 24 24"><path d="M12 8v13M4 12h16v9H4zM3 8h18v4H3zM12 8s-1-5-4-5-2 5 4 5zm0 0s1-5 4-5 2 5-4 5z"/></svg><h3>Birthday Project</h3><p>Kejutan dan dukungan untuk hari ulang tahun Trisha.</p></div>
+<div class="act"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.7 6.7 19.6l1.1-6L3.4 9.4l6-.8z"/></svg><h3>Support Event</h3><p>Hadir dan mendukung Trisha di setiap acara.</p></div>
+<div class="act"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 5.8-8 11-8 11z"/></svg><h3>Charity &amp; Donation</h3><p>Berbagi kebaikan atas nama Trisha.</p></div></div>
+<div class="cta"><a target="_blank" rel="noopener" href="https://x.com/Tact_id">Join Fanbase</a></div></div></section>
 
 <section class="page" id="gallery"><h1 class="t">Gallery</h1><p class="sub">Ketuk foto untuk memperbesar.</p><div class="photos" id="all"></div></section>
 
@@ -76,7 +98,7 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 
 <section class="page" id="about"><h1 class="t">About &amp; Credit</h1><p class="sub">Tentang website ini.</p><div class="card"><p>Ini <b>fanmade website</b> oleh TrishaaDaily, non-komersial, dibuat sebagai bentuk dukungan. Seluruh foto dan konten milik pihak terkait; akan dihapus bila diminta.</p>
 <p>TrishaaDaily adalah fanbase kecil berisi update info Trisha lewat saluran WA, bukan fanbase resmi Tact maupun komunitas manapun, dan tidak berafiliasi dengan idol atau agensi.</p>
-<p>Sumber foto: Pinterest, Tact, Trisha, X.</p><p>Kontak: X @jowenk11 &middot; TikTok @jenzz.48</p></div></section>
+<p>Sumber foto: Pinterest, Tact, Trisha, X. Special thanks: Canva.</p><p>Kontak: X @jowenk11 &middot; TikTok @jenzz.48</p></div></section>
 
 <footer>&copy; 2026 TrishaaDaily &middot; Fanmade, bukan situs resmi</footer>
 <div class="bar" id="bar"></div><div id="lb"><img alt=""></div>
@@ -87,7 +109,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 $("#menu").innerHTML=PG.map(p=>`<a href="#${p[0]}" data-p="${p[0]}">${p[1]}</a>`).join("");
 $("#bar").innerHTML=PG.filter(p=>!["fanbase","about"].includes(p[0])).map(p=>`<a href="#${p[0]}" data-p="${p[0]}">${p[1]}</a>`).join("");
 function route(){let h=(location.hash||"#home").slice(1);if(!PG.some(p=>p[0]==h))h="home";
- document.querySelectorAll(".page").forEach(e=>e.classList.toggle("on",e.id==h));document.querySelectorAll("[data-p]").forEach(a=>a.classList.toggle("on",a.dataset.p==h));scrollTo(0,0);reveal()}
+ document.querySelectorAll(".page").forEach(e=>e.classList.toggle("on",e.id==h));$("#vbg").classList.toggle("on",h=="home");scrolled();document.querySelectorAll("[data-p]").forEach(a=>a.classList.toggle("on",a.dataset.p==h));scrollTo(0,0);reveal()}
 addEventListener("hashchange",route);
 function reveal(){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("v");io.unobserve(e.target)}}),{threshold:.1});document.querySelectorAll(".page.on .rv:not(.v)").forEach(e=>io.observe(e))}
 addEventListener("pointermove",e=>{const x=(e.clientX/innerWidth-.5)*40,y=(e.clientY/innerHeight-.5)*40;$(".o1").style.transform=`translate(${x}px,${y}px)`;$(".o2").style.transform=`translate(${-x}px,${-y}px)`});
@@ -112,7 +134,7 @@ async function replays(){const d=await q("replays","select=*&order=created_at.de
 const KB=[{img:"img/jazzlyn_trisha.jpg",n:"Trainee"},{img:"img/kabesha1.jpg",n:"The First Snow"},{img:"img/kabesha2.jpg",n:"Team Love"},{img:"img/ayosenyumlah.jpg",n:"Ayo Senyumlah"}];let ci=0;
 function kb(){$("#stage").innerHTML=KB.map((c,i)=>`<div class="kc"><img src="${c.img}" alt="${c.n}"><span>${c.n}</span></div>`).join("");$("#dots").innerHTML=KB.map((_,i)=>`<b data-i="${i}"></b>`).join("");pos(0)}
 function pos(dx){const n=KB.length;document.querySelectorAll(".kc").forEach((e,i)=>{const o=((i-ci)%n+n)%n,off=o>n/2?o-n:o;
- e.style.transform=`translateX(${off*42+dx*(off==0?1:.2)}px) translateY(${Math.abs(off)*10}px) scale(${1-Math.abs(off)*.08}) rotateY(${-off*10+dx/18}deg) rotateZ(${off*3+dx/40}deg)`;e.style.zIndex=9-Math.abs(off);e.style.opacity=Math.abs(off)>1?0:1-Math.abs(off)*.25});
+ e.style.transform=`translateX(${off*34+dx*(off==0?1:.2)}px) translateY(${Math.abs(off)*10}px) scale(${1-Math.abs(off)*.08}) rotateY(${-off*10+dx/18}deg) rotateZ(${off*3+dx/40}deg)`;e.style.zIndex=9-Math.abs(off);e.style.opacity=Math.abs(off)>1?0:1-Math.abs(off)*.25});
  document.querySelectorAll("#dots b").forEach((b,i)=>b.classList.toggle("on",i==ci))}
 function go(d){ci=(ci+d+KB.length)%KB.length;pos(0)}
 let sx=null;const st=$("#stage");st.addEventListener("pointerdown",e=>{sx=e.clientX;st.style.cursor="grabbing";st.querySelectorAll(".kc").forEach(c=>c.style.transition="none")});
@@ -123,6 +145,15 @@ setInterval(()=>{if(document.querySelector("#profile.on")&&sx==null){const f=Dat
 // Lightbox
 document.addEventListener("click",e=>{if(e.target.matches(".photos img")){$("#lb img").src=e.target.src;$("#lb").classList.add("on")}else if(e.target.closest("#lb"))$("#lb").classList.remove("on")});
 addEventListener("keydown",e=>{if(e.key=="Escape")$("#lb").classList.remove("on")});
+
+// Video latar (muted, tipis, memudar saat scroll)
+const VID="U1BDaJkCRKQ",vf=$("#vid");let vOn=true;
+const yt=f=>{try{vf.contentWindow.postMessage(JSON.stringify({event:"command",func:f,args:[]}),"*")}catch(e){}};
+function scrolled(){const o=Math.max(0,.3*(1-scrollY/(innerHeight*.75)));$("#vbg").style.opacity=o;const want=o>.01&&!document.hidden;if(want!=vOn){vOn=want;yt(want?"playVideo":"pauseVideo")}}
+if(!matchMedia("(prefers-reduced-motion:reduce)").matches&&!(navigator.connection&&navigator.connection.saveData)){
+ vf.src=`https://www.youtube-nocookie.com/embed/${VID}?autoplay=1&mute=1&controls=0&loop=1&playlist=${VID}&playsinline=1&modestbranding=1&rel=0&disablekb=1&iv_load_policy=3&enablejsapi=1`;
+ vf.onload=()=>setTimeout(()=>vf.classList.add("r"),1500)}
+addEventListener("scroll",scrolled,{passive:true});document.addEventListener("visibilitychange",scrolled);
 kb();route();photos();tweets();live();replays();
 setInterval(tweets,9e5);setInterval(live,6e4);setInterval(replays,3e5);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){tweets();live()}});
