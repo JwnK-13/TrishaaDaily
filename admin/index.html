@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Admin TrishaaDaily</title>
+<style>*{box-sizing:border-box;margin:0}body{font-family:system-ui,sans-serif;background:#FFF8FB;color:#2B2230;padding:20px;max-width:900px;margin:auto}
+h1{margin-bottom:16px}h2{margin:26px 0 10px}.c{background:#fff;border:1px solid #F6D3E5;border-radius:16px;padding:16px}input,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #F6D3E5;margin:3px 0}
+button{background:#2B2230;color:#fff;border:0;cursor:pointer}button.d{background:#e11d48}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.g div{position:relative}.g img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px}.g button{width:100%;padding:6px;font-size:.75rem}.g label{font-size:.75rem;display:block}
+.r{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed #F6D3E5}#app{display:none}</style></head><body>
+<h1>Admin TrishaaDaily</h1>
+<div class="c" id="login"><input id="em" type="email" placeholder="Email admin"><br><input id="pw" type="password" placeholder="Password"><br><button onclick="login()">Masuk</button> <small id="err"></small></div>
+<div id="app"><button class="d" onclick="sb.auth.signOut().then(()=>location.reload())" style="float:right">Keluar</button>
+<h2>Foto (Recent Photos &amp; Gallery)</h2><div class="c"><input id="f" type="file" accept="image/*" multiple><button onclick="up()">Upload</button> <small id="us"></small><p><small>Foto terbaru otomatis tampil di Recent Photos. Centang "Pin" untuk menaruhnya di urutan awal.</small></p><div class="g" id="pl"></div></div>
+<h2>Replay Live</h2><div class="c"><input id="rt" placeholder="Judul (Live IDN Trisha JKT48)"> <input id="rd" placeholder="Tanggal (31 Des 2025 | 19.54 WIB)"> <input id="rp" placeholder="Platform" value="IDN"><br><input id="ru" placeholder="Link YouTube/replay" style="width:100%"><input id="rn" placeholder="Catatan (opsional)" style="width:100%"><button onclick="addR()">Tambah replay</button><div id="rl"></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="../config.js"></script>
+<script>const sb=supabase.createClient(SB_URL,SB_ANON),$=s=>document.querySelector(s);
+async function login(){const{error}=await sb.auth.signInWithPassword({email:$("#em").value,password:$("#pw").value});if(error)$("#err").textContent=error.message;else init()}
+async function init(){const{data}=await sb.auth.getSession();if(!data.session)return;$("#login").style.display="none";$("#app").style.display="block";list();rep()}
+async function up(){const fs=[...$("#f").files];for(const [i,f] of fs.entries()){$("#us").textContent=`Upload ${i+1}/${fs.length}...`;const p=Date.now()+"_"+f.name.replace(/[^\w.]/g,"_");
+ const{error}=await sb.storage.from("photos").upload(p,f);if(error){$("#us").textContent=error.message;return}
+ await sb.from("photos").insert({url:SB_URL+"/storage/v1/object/public/photos/"+p,path:p})}$("#us").textContent="Selesai";$("#f").value="";list()}
+async function list(){const{data}=await sb.from("photos").select("*").order("created_at",{ascending:false});
+ $("#pl").innerHTML=(data||[]).map(p=>`<div><img src="${p.url}"><label><input type="checkbox" ${p.featured?"checked":""} onchange="pin(${p.id},this.checked)"> Pin</label><button class="d" onclick="del(${p.id},'${p.path}')">Hapus</button></div>`).join("")}
+async function pin(id,v){await sb.from("photos").update({featured:v}).eq("id",id)}
+async function del(id,p){if(!confirm("Hapus foto ini?"))return;await sb.storage.from("photos").remove([p]);await sb.from("photos").delete().eq("id",id);list()}
+async function addR(){if(!$("#rt").value||!$("#ru").value)return alert("Judul dan link wajib");await sb.from("replays").insert({title:$("#rt").value,date_text:$("#rd").value,platform:$("#rp").value,url:$("#ru").value,note:$("#rn").value});["rt","rd","ru","rn"].forEach(i=>$("#"+i).value="");rep()}
+async function rep(){const{data}=await sb.from("replays").select("*").order("created_at",{ascending:false});$("#rl").innerHTML=(data||[]).map(r=>`<div class="r"><span><b>${r.title}</b><br><small>${r.date_text||""}</small></span><button class="d" onclick="delR(${r.id})">Hapus</button></div>`).join("")}
+async function delR(id){if(confirm("Hapus replay?")){await sb.from("replays").delete().eq("id",id);rep()}}
+init()</script></body></html>
