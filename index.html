@@ -51,7 +51,7 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .vbg{position:fixed;top:0;left:0;right:0;height:88vh;z-index:-1;overflow:hidden;display:none;pointer-events:none;opacity:.55;-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent)}
-.vbg.on{display:block}.vbg iframe{position:absolute;top:50%;left:50%;width:max(100vw,157vh);height:max(56.25vw,88vh);transform:translate(-50%,-50%);border:0;opacity:0;transition:opacity 1.6s}.vbg iframe.r{opacity:1}
+.vbg.on{display:block}.vbg iframe{position:absolute;top:50%;left:50%;width:max(100vw,157vh);height:calc(max(56.25vw,88.3vh) + 300px);transform:translate(-50%,-50%);border:0;opacity:0;transition:opacity 1.6s}.vbg iframe.r{opacity:1}
 .hero h1,.hero p{text-shadow:0 2px 24px rgba(255,248,251,.9)}
 /* Fanbase: merah & emas */
 .fb{--gold:#F2CB6E;--gold2:#C9973A;--red:#4A0E16;position:relative;border-radius:30px;overflow:hidden;background:radial-gradient(120% 80% at 50% 0,#7A1424,#3A0A12 70%);color:#F8E9C4;padding:0 0 34px;box-shadow:0 30px 70px rgba(74,14,22,.35)}
@@ -75,7 +75,7 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 .wa{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:34px;padding:22px 26px;border-radius:var(--r);background:linear-gradient(120deg,#f0fdf4,#fff 60%,var(--soft));border:1px solid #bbf7d0}.wa b{font-size:1.05rem}.wa p{color:var(--mute);font-size:.9rem;margin-top:4px;max-width:420px;line-height:1.5}
 @media(max-width:420px){.bar a{padding:9px 7px;font-size:.64rem}}
 </style></head><body>
-<div class="vbg" id="vbg"><iframe id="vid" title="" allow="autoplay; encrypted-media" tabindex="-1" aria-hidden="true"></iframe></div><i class="orb o1"></i><i class="orb o2"></i>
+<div class="vbg" id="vbg"><iframe id="vid" title="" allow="autoplay; encrypted-media" tabindex="-1" aria-hidden="true" inert></iframe></div><i class="orb o1"></i><i class="orb o2"></i>
 <nav><a class="brand" href="#home"><i></i>TrishaaDaily</a><div class="menu" id="menu"></div></nav>
 
 <section class="page on" id="home"><div class="hero"><img class="avatar" src="img/logo.jpeg" alt="Trisha"><h1>Jazzlyn Trisha</h1><p>Fanmade website by TrishaaDaily &middot; JKT48 Gen 12</p><a class="btn" href="#profile">Lihat Profil</a> <a class="btn pk" href="#live">Cek Live</a></div>
@@ -123,7 +123,7 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 <script src="config.js"></script>
 <script>
 // GANTI dengan link undangan saluran WhatsApp kamu
-const WA_URL="https://whatsapp.com/channel/ISI_LINK_SALURAN";
+const WA_URL="https://whatsapp.com/channel/0029VbBfbK2LdQebMQlVUu0j";
 const $=s=>document.querySelector(s),PG=[["home","Home"],["profile","Profil"],["fanbase","Fanbase"],["gallery","Gallery"],["live","Live"],["social","Sosmed"],["saluran","Saluran"],["about","About"]];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("#menu").innerHTML=PG.map(p=>`<a href="#${p[0]}" data-p="${p[0]}">${p[1]}</a>`).join("");
