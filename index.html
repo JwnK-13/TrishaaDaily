@@ -1,8 +1,9 @@
 <!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>TrishaaDaily - Jazzlyn Trisha JKT48</title><meta name="theme-color" content="#FF8DC7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
- <link rel="icon" type="image/png" href="img/circlelogo.png">
+<link rel="icon" type="image/png" href="img/circlelogo.png">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
+
 <style>
 :root{--p:#FF8DC7;--p2:#FF6BB5;--soft:#FFE5F1;--bg:#FFF8FB;--ink:#2B2230;--mute:#7C6F82;--line:#F6D3E5;--r:22px}
 *{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}
@@ -49,7 +50,7 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 @media(max-width:760px){.menu{display:none}.bar{display:flex}.kb{grid-template-columns:1fr;gap:44px}.kb>div:first-child{padding:0}.stage{max-width:300px;margin:0 auto}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
-.vbg{position:fixed;top:0;left:0;right:0;height:88vh;z-index:-1;overflow:hidden;display:none;pointer-events:none;opacity:.3;-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent)}
+.vbg{position:fixed;top:0;left:0;right:0;height:88vh;z-index:-1;overflow:hidden;display:none;pointer-events:none;opacity:.55;-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent)}
 .vbg.on{display:block}.vbg iframe{position:absolute;top:50%;left:50%;width:max(100vw,157vh);height:max(56.25vw,88vh);transform:translate(-50%,-50%);border:0;opacity:0;transition:opacity 1.6s}.vbg iframe.r{opacity:1}
 .hero h1,.hero p{text-shadow:0 2px 24px rgba(255,248,251,.9)}
 /* Fanbase: merah & emas */
@@ -65,6 +66,14 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 .fb .act:hover{transform:translateY(-6px);border-color:var(--gold);box-shadow:0 16px 40px rgba(0,0,0,.35)}.fb .act:hover:before{transform:translateX(120%)}
 .fb .act svg{width:30px;height:30px;stroke:var(--gold);fill:none;stroke-width:1.6;margin-bottom:12px}.fb .act h3{font-family:'Cormorant Garamond',Georgia,serif;font-size:1.35rem;color:#FFF1C9;margin-bottom:6px}.fb .act p{font-size:.88rem;line-height:1.6;opacity:.8}
 .fb .cta{text-align:center;margin-top:26px}.fb .cta a{display:inline-block;padding:13px 32px;border-radius:99px;background:linear-gradient(120deg,var(--gold),var(--gold2));color:#3A0A12;font-weight:800;text-decoration:none;transition:.3s}.fb .cta a:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(242,203,110,.4)}
+
+.salw{position:relative;max-width:640px;margin:20px auto;text-align:center;padding:44px 26px;border-radius:32px;background:#fff;border:1px solid var(--line);overflow:hidden;box-shadow:0 24px 60px rgba(255,141,199,.18)}
+.salw i{position:absolute;border-radius:50%;filter:blur(50px);z-index:0}.g1{width:220px;height:220px;background:#bbf7d0;top:-70px;right:-60px;opacity:.7}.g2{width:200px;height:200px;background:#FFD9EC;bottom:-70px;left:-60px}
+.salw>*{position:relative;z-index:1}.waic{width:76px;height:76px;padding:18px;border-radius:24px;background:linear-gradient(135deg,#25D366,#128C7E);stroke:#fff;fill:none;stroke-width:1.7;margin-bottom:18px;box-shadow:0 14px 34px rgba(37,211,102,.4);animation:fl 5s ease-in-out infinite}
+.pts{display:grid;gap:10px;text-align:left;margin:6px 0 26px}.pts div{padding:14px 16px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}.pts b{display:block;font-size:.95rem}.pts span{color:var(--mute);font-size:.88rem;line-height:1.5}
+.wab{background:linear-gradient(135deg,#25D366,#128C7E)!important;margin:0!important}.wab:hover{box-shadow:0 12px 28px rgba(37,211,102,.4)!important}.big{padding:15px 34px;font-size:1rem}.note{font-size:.8rem;color:var(--mute);margin-top:12px}
+.wa{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:34px;padding:22px 26px;border-radius:var(--r);background:linear-gradient(120deg,#f0fdf4,#fff 60%,var(--soft));border:1px solid #bbf7d0}.wa b{font-size:1.05rem}.wa p{color:var(--mute);font-size:.9rem;margin-top:4px;max-width:420px;line-height:1.5}
+@media(max-width:420px){.bar a{padding:9px 7px;font-size:.64rem}}
 </style></head><body>
 <div class="vbg" id="vbg"><iframe id="vid" title="" allow="autoplay; encrypted-media" tabindex="-1" aria-hidden="true"></iframe></div><i class="orb o1"></i><i class="orb o2"></i>
 <nav><a class="brand" href="#home"><i></i>TrishaaDaily</a><div class="menu" id="menu"></div></nav>
@@ -72,7 +81,8 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 <section class="page on" id="home"><div class="hero"><img class="avatar" src="img/logo.jpeg" alt="Trisha"><h1>Jazzlyn Trisha</h1><p>Fanmade website by TrishaaDaily &middot; JKT48 Gen 12</p><a class="btn" href="#profile">Lihat Profil</a> <a class="btn pk" href="#live">Cek Live</a></div>
 <h2 class="s rv">Tentang Trisha</h2><div class="card rv"><p>Memulai karier sejak 2023, Trisha dikenal ceria, hangat, dan penuh energi di panggung maupun di media sosial.</p><p>Dari trainee hingga member inti, perjalanannya terus ditemani fans yang setia.</p></div>
 <h2 class="s rv">Recent Photos</h2><div class="photos rv" id="recent"></div>
-<h2 class="s rv">Latest Updates <small style="color:var(--mute);font-weight:500;font-size:.8rem" id="upd"></small></h2><div class="grid rv" id="tweets"></div></section>
+<h2 class="s rv">Latest Updates <small style="color:var(--mute);font-weight:500;font-size:.8rem" id="upd"></small></h2><div class="grid rv" id="tweets"></div>
+<div class="wa rv"><div><b>Mau info lebih cepat?</b><p>Semua update Trisha dan info website ini paling dulu muncul di saluran WhatsApp.</p></div><a class="btn wab" data-wa target="_blank" rel="noopener">Gabung Saluran</a></div></section>
 
 <section class="page" id="profile"><h1 class="t">Profil</h1><p class="sub">Geser kartu untuk lihat kabesha lainnya.</p>
 <div class="kb"><div><div class="stage" id="stage"></div><div class="dots" id="dots"></div></div>
@@ -102,11 +112,19 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 <p>TrishaaDaily adalah fanbase kecil berisi update info Trisha lewat saluran WA, bukan fanbase resmi Tact maupun komunitas manapun, dan tidak berafiliasi dengan idol atau agensi.</p>
 <p>Sumber foto: Pinterest, Tact, Trisha, X.</p><p>Kontak: X @jowenk11 &middot; TikTok @jenzz.48</p></div></section>
 
+<section class="page" id="saluran"><div class="salw"><i class="g1"></i><i class="g2"></i>
+<svg class="waic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 00-7.8 13.5L3 21l4.6-1.2A9 9 0 1012 3z"/><path d="M8.7 8.4c.3 2.8 2.9 5.3 6 6.2l1.3-1.3-1.9-1-.9.7c-.9-.4-1.9-1.4-2.3-2.3l.7-.9-1-1.9z"/></svg>
+<h1 class="t">Info paling update ada di saluran WhatsApp</h1><p class="sub">Website ini diperbarui berkala, tapi saluran WhatsApp selalu lebih dulu.</p>
+<div class="pts"><div><b>Posting Trisha</b><span>X, Instagram, dan TikTok masuk otomatis begitu diposting.</span></div><div><b>Notifikasi live</b><span>Tahu duluan saat Trisha mulai live di IDN.</span></div><div><b>Info website</b><span>Fitur baru dan perubahan website diumumkan di sini lebih dulu.</span></div></div>
+<a class="btn wab big" data-wa target="_blank" rel="noopener">Gabung Saluran WhatsApp</a><p class="note">Gratis. Cukup buka tautan, lalu tekan Ikuti.</p></div></section>
+
 <footer>&copy; 2026 TrishaaDaily &middot; Fanmade, bukan situs resmi</footer>
 <div class="bar" id="bar"></div><div id="lb"><img alt=""></div>
 <script src="config.js"></script>
 <script>
-const $=s=>document.querySelector(s),PG=[["home","Home"],["profile","Profil"],["fanbase","Fanbase"],["gallery","Gallery"],["live","Live"],["social","Sosmed"],["about","About"]];
+// GANTI dengan link undangan saluran WhatsApp kamu
+const WA_URL="https://whatsapp.com/channel/ISI_LINK_SALURAN";
+const $=s=>document.querySelector(s),PG=[["home","Home"],["profile","Profil"],["fanbase","Fanbase"],["gallery","Gallery"],["live","Live"],["social","Sosmed"],["saluran","Saluran"],["about","About"]];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("#menu").innerHTML=PG.map(p=>`<a href="#${p[0]}" data-p="${p[0]}">${p[1]}</a>`).join("");
 $("#bar").innerHTML=PG.filter(p=>!["fanbase","about"].includes(p[0])).map(p=>`<a href="#${p[0]}" data-p="${p[0]}">${p[1]}</a>`).join("");
@@ -117,7 +135,7 @@ function reveal(){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIn
 addEventListener("pointermove",e=>{const x=(e.clientX/innerWidth-.5)*40,y=(e.clientY/innerHeight-.5)*40;$(".o1").style.transform=`translate(${x}px,${y}px)`;$(".o2").style.transform=`translate(${-x}px,${-y}px)`});
 // Supabase REST (read-only, anon)
 const ok=()=>window.SB_URL&&!window.SB_URL.includes("XXXX");
-async function q(t,qs){if(!ok())return null;try{const r=await fetch(`${SB_URL}/rest/v1/${t}?${qs}`,{headers:{apikey:SB_ANON,Authorization:"Bearer "+SB_ANON}});return r.ok?await r.json():null}catch(e){return null}}
+async function q(t,qs){if(!ok())return null;try{const r=await fetch(`${SB_URL}/rest/v1/${t}?${qs}`,{cache:"no-store",headers:SB_ANON.startsWith("eyJ")?{apikey:SB_ANON,Authorization:"Bearer "+SB_ANON}:{apikey:SB_ANON}});return r.ok?await r.json():null}catch(e){return null}}
 const FB=["tica","tica2","tica3","tica4","kafreya","kafreya2","RAWR","love","kirakirajpg","kirakira2jpg","trisha1","trisha2","trisha3","trisha4","trisha5","trisha6","trisha7","trisha8"].map(n=>({url:`img/${n}.jpg`}));
 function ph(el,list){el.innerHTML=list.map(p=>`<img loading="lazy" src="${esc(p.url)}" alt="${esc(p.caption||"Trisha")}">`).join("")}
 async function photos(){const d=await q("photos","select=url,caption,featured&order=created_at.desc&limit=200");const all=d&&d.length?d:FB;
@@ -126,14 +144,15 @@ const ago=t=>{const m=(Date.now()-new Date(t))/6e4;return m<60?Math.max(1,~~m)+"
 const k=n=>n==null?"-":n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+"K":n;
 async function tweets(){const d=await q("tweets","select=*&order=created_at.desc&limit=6");
  $("#tweets").innerHTML=d&&d.length?d.map((t,i)=>`<a class="card tw ${i==0?"new":""}" target="_blank" rel="noopener" href="${esc(t.url)}"><div class="h"><span class="x">X &middot; @JTrisha_JKT48</span><span>${ago(t.created_at)} lalu</span></div><p>${esc(t.text)}</p><div class="st"><span>Suka<b>${k(t.likes)}</b></span><span>Repost<b>${k(t.reposts)}</b></span><span>Balas<b>${k(t.replies)}</b></span></div></a>`).join(""):'<div class="card"><p>Update X akan muncul otomatis di sini.</p></div>';
- if(d&&d[0])$("#upd").textContent="diperbarui "+ago(d[0].updated_at||d[0].created_at)+" lalu"}
+ if(d&&d.length){lastSync=Math.max(...d.map(t=>+new Date(t.updated_at||t.created_at)));tick()}}
+let lastSync=0;const tick=()=>{if(lastSync)$("#upd").textContent="data disinkron "+ago(lastSync)+" lalu"};setInterval(tick,3e4);
 async function live(){const d=await q("live_status","select=*&id=eq.1");const s=d&&d[0],on=!!(s&&s.is_live);
  $("#livebox").classList.toggle("on",on);$("#ldot").textContent=on?"LIVE SEKARANG":"OFFLINE";$("#lt").textContent=on?(s.title||"Trisha lagi live!"):"Trisha belum live nih";
  $("#lbtn").textContent=on?"Tonton live sekarang!":"Ditunggu live selanjutnya ya!";$("#lbtn").href=on&&s.url?s.url:"https://www.idn.app/jkt48_trisha"}
 async function replays(){const d=await q("replays","select=*&order=created_at.desc&limit=30");
  $("#replays").innerHTML=d&&d.length?d.map(r=>`<div class="card"><h3>${esc(r.title)}</h3><p>${esc(r.date_text||"")} &middot; ${esc(r.platform||"")}</p>${r.note?`<p>${esc(r.note)}</p>`:""}<a class="btn pk" target="_blank" rel="noopener" href="${esc(r.url)}">Tonton replay</a></div>`).join(""):'<div class="card"><p>Belum ada replay.</p></div>'}
 // Kabesha carousel (ganti file/label sesuai foto kabesha 2 & 3)
-const KB=[{img:"img/kabesha2.jpg",n:"Team Love"},{img:"img/ayosenyumlah.jpg",n:"Ayo Senyumlah"},,{img:"img/kabesha1.jpg",n:"The First Snow"},{img:"img/jazzlyn_trisha.jpg",n:"Trainee"}];let ci=0;
+const KB=[{img:"img/kabesha2.jpg",n:"Team Love"},{img:"img/ayosenyumlah.jpg",n:"Ayo Senyumlah"},{img:"img/kabesha1.jpg",n:"The First Snow"},{img:"img/jazzlyn_trisha.jpg",n:"Trainee"}];let ci=0;
 function kb(){$("#stage").innerHTML=KB.map((c,i)=>`<div class="kc"><img src="${c.img}" alt="${c.n}"><span>${c.n}</span></div>`).join("");$("#dots").innerHTML=KB.map((_,i)=>`<b data-i="${i}"></b>`).join("");pos(0)}
 function pos(dx){const n=KB.length;document.querySelectorAll(".kc").forEach((e,i)=>{const o=((i-ci)%n+n)%n,off=o>n/2?o-n:o;
  e.style.transform=`translateX(${off*34+dx*(off==0?1:.2)}px) translateY(${Math.abs(off)*10}px) scale(${1-Math.abs(off)*.08}) rotateY(${-off*10+dx/18}deg) rotateZ(${off*3+dx/40}deg)`;e.style.zIndex=9-Math.abs(off);e.style.opacity=Math.abs(off)>1?0:1-Math.abs(off)*.25});
@@ -151,12 +170,13 @@ addEventListener("keydown",e=>{if(e.key=="Escape")$("#lb").classList.remove("on"
 // Video latar (muted, tipis, memudar saat scroll)
 const VID="U1BDaJkCRKQ",vf=$("#vid");let vOn=true;
 const yt=f=>{try{vf.contentWindow.postMessage(JSON.stringify({event:"command",func:f,args:[]}),"*")}catch(e){}};
-function scrolled(){const o=Math.max(0,.3*(1-scrollY/(innerHeight*.75)));$("#vbg").style.opacity=o;const want=o>.01&&!document.hidden;if(want!=vOn){vOn=want;yt(want?"playVideo":"pauseVideo")}}
+function scrolled(){$("#vbg").style.opacity=Math.max(0,.55*(1-scrollY/(innerHeight*.75)))}
 if(!matchMedia("(prefers-reduced-motion:reduce)").matches&&!(navigator.connection&&navigator.connection.saveData)){
- vf.src=`https://www.youtube-nocookie.com/embed/${VID}?autoplay=1&mute=1&controls=0&loop=1&playlist=${VID}&playsinline=1&modestbranding=1&rel=0&disablekb=1&iv_load_policy=3&enablejsapi=1`;
+ vf.src=`https://www.youtube-nocookie.com/embed/${VID}?autoplay=1&mute=1&controls=0&loop=1&playlist=${VID}&playsinline=1&modestbranding=1&rel=0&disablekb=1&iv_load_policy=3&fs=0&cc_load_policy=0`;
  vf.onload=()=>setTimeout(()=>vf.classList.add("r"),1500)}
-addEventListener("scroll",scrolled,{passive:true});document.addEventListener("visibilitychange",scrolled);
+addEventListener("scroll",scrolled,{passive:true});
+document.querySelectorAll("[data-wa]").forEach(a=>a.href=WA_URL);
 kb();route();photos();tweets();live();replays();
-setInterval(tweets,9e5);setInterval(live,6e4);setInterval(replays,3e5);
+setInterval(tweets,3e5);setInterval(live,6e4);setInterval(replays,3e5);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){tweets();live()}});
 </script></body></html>
