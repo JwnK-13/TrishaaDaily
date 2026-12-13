@@ -24,11 +24,23 @@ body.cinema{overflow:hidden}
 @media(max-width:650px){.signature{display:none}#quality{margin-left:auto;padding:3px 6px;font-size:11px}.transport{gap:4px;min-height:56px;padding:7px 9px}.signal{margin-left:6px;font-size:10px}.transport button{width:38px;height:38px}.deck{border-radius:14px}#volume{width:20vw}}
 @media(max-width:355px){.transport{gap:1px}#volume{width:15vw}.signal{margin-right:4px}#quality{padding:2px 4px}}
 @media(prefers-reduced-motion:reduce){#black.loading:before,.signal.load:before{animation:none}}
-.screen iframe:fullscreen{width:100%;height:100%;border-radius:0;background:#000}
-.screen iframe:-webkit-full-screen{width:100%;height:100%;border-radius:0;background:#000}
+
+.deck{background:#000}
+.deck:focus-visible{outline:2px solid var(--rose)}
+.deck .transport{flex:none}
+.deck #quality{width:auto;height:32px;min-width:48px;background:#ffffff09}
+#quality:after{content:"⌃";margin-left:5px;color:var(--rose)}
+#quality[aria-expanded=true]{color:var(--rose)}
+#settings{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:9px;padding:10px 16px;background:#211823;font-size:13px;line-height:1.45;max-height:32dvh;overflow:auto;flex:none}
+#qualityInfo{flex:1 1 240px}
+#mode{font:inherit;font-weight:700;background:var(--rose);border-radius:20px;padding:8px 14px;color:#301523}
+.deck.expanded #settings{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+@media(max-height:500px),(max-width:650px){.deck .transport{min-height:48px;padding-top:4px;padding-bottom:4px;gap:4px}.transport button{width:38px;height:38px}.deck #quality{font-size:11px;padding:3px 6px}}
+@media(max-width:390px){.signal{font-size:0;gap:0}#volume{width:17vw}}
+@media(max-width:320px){#volume{display:none}}
 </style>
 </head><body class="stage"><header><nav><a class="brand" href="/#home">TrishaaDaily</a><div class="row"><a href="/#home">Home</a><a href="/streaming" class="current">Streaming</a><a class="pill mint" href="/#saluran">Saluran</a></div></nav></header><main class="wrap"><div class="notice" role="status" id="msg"></div><div class="watchNav spread"><a href="/streaming">← &nbsp; Semua acara</a><button class="quiet" id="retry">↻ &nbsp; Perbarui</button></div>
-<article id="show" hidden><section class="deck" id="deck" aria-label="Pemutar TrishaaDaily">
+<article id="show" hidden><section class="deck" id="deck" tabindex="0" aria-label="Pemutar TrishaaDaily">
 <div class="screen"><div id="black" role="status">Stream belum online</div><div id="player" hidden></div></div>
 <div class="transport" id="transport" hidden role="group" aria-label="Kontrol siaran">
 <button type="button" id="toggle" aria-label="Putar" title="Putar"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playPath" d="M6 3L21 12 6 21Z"/></svg></button>
@@ -36,10 +48,12 @@ body.cinema{overflow:hidden}
 <input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume">
 <span class="signal" id="signal" aria-live="polite">LIVE</span>
 <span class="signature">TrishaaDaily</span>
-<span id="quality" title="Kualitas mengikuti YouTube">Auto</span>
+<button type="button" id="quality" aria-expanded="false" aria-controls="settings" title="Kualitas siaran">Auto</button>
 <button type="button" id="expand" title="Layar penuh" aria-label="Layar penuh"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="fullPath" d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
-</div></section>
-<div class="watchInfo"><span class="tag" id="status"></span><h1 id="title"></h1><div class="row"><span id="when"></span><span id="via">YouTube Live</span></div><p id="guide"></p></div>
+</div>
+<div id="settings" hidden><span id="qualityInfo"></span><button type="button" id="mode"></button></div>
+</section>
+<div class="watchInfo"><button hidden type="button" class="quiet" style="float:right" id="recall">Tampilkan kontrol</button><span class="tag" id="status"></span><h1 id="title"></h1><div class="row"><span id="when"></span><span id="via">YouTube Live</span></div><p id="guide"></p></div>
 <div class="notes" hidden id="notes"><h2>Tentang acara</h2><p id="desc"></p></div>
 </article>
-<div class="card stack" id="lock"><h2 id="lockTitle">Memeriksa akses…</h2><p id="reason"></p><div><a class="cta" id="back" href="/streaming" hidden>Buka ruang nonton →</a></div></div></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">Kembali ke Home ↗</a></footer><script src="/nonton.js?v=tdmobile3"></script></body></html>
+<div class="card stack" id="lock"><h2 id="lockTitle">Memeriksa akses…</h2><p id="reason"></p><div><a class="cta" id="back" href="/streaming" hidden>Buka ruang nonton →</a></div></div></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">Kembali ke Home ↗</a></footer><script src="/nonton.js?v=tdtap5"></script></body></html>

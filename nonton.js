@@ -3,9 +3,6 @@ const $=s=>document.querySelector(s),id=location.pathname.split('/')[2]||'',blac
 let player=null,video='',failed='',generation=0,busy=false,sdk,request=0;
 const valid=/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id);
 const deck=$('#deck'),bar=$('#transport'),toggle=$('#toggle'),sound=$('#sound'),volume=$('#volume'),expand=$('#expand'),signal=$('#signal');
-// Keep one player across rotation. Use native fullscreen without the custom toolbar on phones.
-const mobilePlayer=matchMedia('(pointer:coarse), (max-width: 690px)').matches ||
-  navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 let ready=false,expanded=false,lastVolume=80,loadTimer=0;
 function label(button,text){button.title=text;button.setAttribute('aria-label',text)}
 function soundUI(value,muted){
@@ -16,20 +13,18 @@ function soundUI(value,muted){
  $('#soundPath').setAttribute('d',v===0?'M16 9L22 15M22 9L16 15':v<50?'M16 8Q20 12 16 16':'M16 8Q20 12 16 16M19 5Q26 12 19 19')
 }
 function refreshSound(){
- if(mobilePlayer||!ready||!player||document.hidden||document.activeElement===volume&&volume.matches(':active'))return;
+ if(!ready||!player||document.hidden||document.activeElement===volume&&volume.matches(':active'))return;
  const v=player.getVolume();if(Number.isFinite(v))soundUI(v,player.isMuted())
 }
 function transport(state){
- if(mobilePlayer){
-  $('#guide').textContent=state===3?'Menunggu koneksi video…':'Ketuk video untuk membuka kontrol. Pilih ⚙ → Kualitas untuk memilih HD jika tersedia.';
-  return
- }
+ stateNow=state;
+ if(state!==3)reveal();
  const running=state===1||state===3;
  label(toggle,running?'Jeda':'Putar');
  $('#playPath').setAttribute('d',running?'M5 4H10V20H5ZM14 4H19V20H14Z':'M6 3L21 12 6 21Z');
  signal.className='signal'+(state===3?' load':state===2?' pause':'');
  signal.textContent=state===3?'MEMUAT':state===2?'JEDA':'LIVE';
- $('#guide').textContent=state===1?'':state===3?'Menunggu koneksi video...':state===2?'Siaran dijeda.':'Tekan putar untuk menonton.'
+ $('#guide').textContent=state===1?(manual?'Pilih ⚙ → Kualitas di video. Untuk kembali, ketuk angka kualitas di bar pink.':'Ketuk video untuk menampilkan kontrol.'):state===3?'Menunggu koneksi video...':state===2?'Siaran dijeda.':'Tekan putar untuk menonton.'
 }
 function quality(code){
  const name={tiny:'144p',small:'240p',medium:'360p',large:'480p',hd720:'720p',hd1080:'1080p',hd1440:'1440p',hd2160:'2160p',highres:'HD'}[code]||'Auto';
@@ -51,8 +46,51 @@ volume.oninput=()=>{
  const v=Number(volume.value);
  player.setVolume(v);if(v)player.unMute();else player.mute();soundUI(v,!v)
 };
-if(!mobilePlayer)setInterval(refreshSound,800);
+setInterval(refreshSound,800);
+const q=$('#quality'),settings=$('#settings'),mode=$('#mode');
+const recall=$('#recall');
+recall.onclick=()=>{keyboard=false;reveal();toggle.focus({preventScroll:true})};
+let manual=false,stateNow=-1,idle=0,dragging=false,keyboard=false;
+function panel(open){
+ settings.hidden=!open;q.setAttribute('aria-expanded',String(open));
+ if(!open)return;
+ $('#qualityInfo').textContent=manual?'Pilih ⚙ → Kualitas di video jika tersedia. Kembali ke Auto akan memuat ulang siaran.':'Kualitas saat ini mengikuti YouTube. Untuk memilih resolusi jika tersedia, muat ulang siaran dengan kontrol YouTube.';
+ mode.textContent=manual?'Kembali ke Auto':'Aktifkan kontrol YouTube'
+}
+function reveal(){
+ clearTimeout(idle);
+ if(!ready)return;
+ bar.hidden=false;recall.hidden=true;
+ if(stateNow!==1||dragging||!settings.hidden||keyboard&&bar.contains(document.activeElement))return;
+ idle=setTimeout(()=>{
+  if(!ready||stateNow!==1||dragging||!settings.hidden)return;
+  // Let a later tap focus the cross-origin frame again without covering it.
+  if(document.activeElement===player.getIframe() && !keyboard)deck.focus({preventScroll:true});
+  bar.hidden=true;recall.hidden=expanded
+ },2700)
+}
+q.onclick=()=>{panel(settings.hidden);reveal()};
+mode.onclick=()=>{
+ if(!ready)return;
+ const code=video;
+ manual=!manual;panel(false);video='';play(code,true)
+};
+// YouTube owns events inside the iframe. Observe focus and play/pause instead.
+window.addEventListener('blur',()=>setTimeout(()=>{
+ if(ready&&document.activeElement===player.getIframe()){keyboard=false;reveal()}
+},0));
+deck.addEventListener('pointerdown',e=>{keyboard=false;dragging=bar.contains(e.target);reveal()});
+for(const name of ['pointerup','pointercancel'])window.addEventListener(name,()=>{if(dragging){dragging=false;reveal()}});
+bar.addEventListener('input',reveal);
+bar.addEventListener('click',reveal);
+deck.addEventListener('focusin',e=>{if(keyboard||e.target!==deck)reveal()});
+document.addEventListener('keydown',e=>{
+ keyboard=true;
+ if(e.key==='Escape'&&!settings.hidden){panel(false);q.focus();reveal();e.stopImmediatePropagation();return}
+ if(expanded||deck.contains(document.activeElement))reveal()
+});
 function setExpanded(on){
+ reveal();
  expanded=on;deck.classList.toggle('expanded',on);document.body.classList.toggle('cinema',on);
  label(expand,on?'Keluar dari layar penuh':'Layar penuh');
  $('#fullPath').setAttribute('d',on?'M4 9H9V4M15 4V9H20M20 15H15V20M9 20V15H4':'M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15')
@@ -64,19 +102,19 @@ function leaveFull(){
 expand.onclick=async()=>{
  if(expanded){leaveFull();return}
  setExpanded(true);
- try{if(deck.requestFullscreen)await deck.requestFullscreen()}catch{/* Tampilan memenuhi tab jika fullscreen tidak didukung. */}
+ try{if(deck.requestFullscreen)await deck.requestFullscreen({navigationUI:'hide'})}catch{/* Tampilan memenuhi tab jika fullscreen tidak didukung. */}
 };
 document.addEventListener('fullscreenchange',()=>setExpanded(document.fullscreenElement===deck));
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&expanded)leaveFull()
 });
-function resetBar(){
- clearTimeout(loadTimer);ready=false;bar.hidden=true;quality('auto');black.classList.remove('loading');
- if(expanded)leaveFull()
+function resetBar(preserveFull){
+ clearTimeout(idle);panel(false);dragging=false;stateNow=-1;clearTimeout(loadTimer);ready=false;bar.hidden=true;recall.hidden=true;quality('auto');black.classList.remove('loading');
+ if(expanded&&!preserveFull)leaveFull()
 }
 
-function stop(){
- resetBar();
+function stop(preserveFull=false){
+ resetBar(preserveFull);
  generation++;video='';try{player?.destroy()}catch{}player=null;
  $('#player').hidden=true;$('#player').replaceChildren();black.hidden=false
 }
@@ -98,24 +136,24 @@ function loadYT(){
  });
  return sdk
 }
-async function play(code){
+async function play(code,preserveFull=false){
  if(code===video||code===failed)return;
- offline('Memuat YouTube...','');black.classList.add('loading');video=code;const seq=generation;
+ stop(preserveFull);black.textContent='Memuat YouTube…';$('#guide').textContent='';black.classList.add('loading');video=code;const seq=generation;
  function fail(message){if(seq!==generation)return;failed=code;offline('Stream belum online',message+' Tekan Perbarui untuk mencoba lagi.')}
  try{
   await loadYT();if(seq!==generation)return;
   const div=document.createElement('div');$('#player').replaceChildren(div);
   black.classList.remove('loading');$('#player').hidden=false;black.hidden=true;
   loadTimer=setTimeout(()=>fail('Pemutar YouTube belum merespons.'),18000);
-  player=new YT.Player(div,{videoId:code,width:'100%',height:'100%',playerVars:{controls:mobilePlayer?1:0,fs:1,playsinline:1,origin:location.origin},events:{
+  player=new YT.Player(div,{videoId:code,width:'100%',height:'100%',playerVars:{controls:manual?1:0,fs:0,playsinline:1,origin:location.origin},events:{
    onReady:e=>{
     if(seq!==generation)return;
-    clearTimeout(loadTimer);ready=true;bar.hidden=mobilePlayer;
+    clearTimeout(loadTimer);ready=true;bar.hidden=false;recall.hidden=true;
     e.target.getIframe().title='Siaran '+$('#title').textContent;
     $('#status').textContent='LIVE';$('#status').classList.add('onair');
-    transport(e.target.getPlayerState());if(!mobilePlayer)soundUI(e.target.getVolume(),e.target.isMuted())
+    transport(e.target.getPlayerState());soundUI(e.target.getVolume(),e.target.isMuted())
    },
-   onPlaybackQualityChange:e=>{if(!mobilePlayer&&seq===generation)quality(e.data)},
+   onPlaybackQualityChange:e=>{if(seq===generation)quality(e.data)},
    onStateChange:e=>{
     if(seq!==generation)return;
     if(e.data===0){fail('Pemutaran telah berakhir.');return}
