@@ -35,13 +35,40 @@ function youtubeId(raw){
  ensure(valid(v),message);
  return v;
 }
+const bucket='td-card-v1';
+async function signed(path,upload=false){
+ const route=upload?'upload/sign/':'sign/';
+ const r=await fetch(base+'/storage/v1/object/'+route+bucket+'/'+path,{
+  method:'POST',headers:{...svc(),'Content-Type':'application/json'},
+  body:JSON.stringify(upload?{}:{expiresIn:900}),signal:AbortSignal.timeout(9000)
+ });
+ ensure(r.ok,'File card tidak tersedia. Periksa bucket td-card-v1 dan file di Storage.',503);
+ const x=await r.json(),raw=x.signedURL||x.signedUrl||x.url;
+ ensure(typeof raw==='string','Alamat media tidak tersedia.',503);
+ const token=new URL(raw,base).searchParams.get('token');
+ ensure(token,'Tautan media tidak tersedia.',503);
+ return upload?token:base+'/storage/v1/object/sign/'+bucket+'/'+path+'?token='+enc(token)
+}
+function mediaFields(m){
+ if(m==null)return null;
+ const image=m.kind==='photo';
+ ensure(image||m.kind==='video','Jenis media tidak dikenal.');
+ ensure(Array.isArray(m.files)&&m.files.length>0&&m.files.length<=(image?1:5),'Pilih file media.');
+ const used=new Set();
+ return {kind:m.kind,files:m.files.map(f=>{
+  ensure(typeof f.path==='string'&&(image?/^[a-f0-9]{32}\.(jpg|png|webp)$/:/^[a-f0-9]{32}\.mp4$/).test(f.path),'Nama file tidak valid.');
+  const h=image?0:f.h;
+  ensure(Number.isInteger(h)&&h>=(image?0:1)&&h<=16384&&!used.has(h),'Setiap video harus berbeda resolusi.');
+  used.add(h);return {path:f.path,h}
+ })}
+}
 function fields(b){
  ensure(typeof b.title==='string'&&b.title.trim().length>=2&&b.title.length<=100&&Number.isFinite(Date.parse(b.starts)),'Isi judul dan tanggal acara.');
  const desc=String(b.description??'').trim();
  ensure(desc.length<=1200,'Deskripsi maksimal 1.200 karakter.');
  const cover=b.cover||null,ratio=Number(b.ratio);
  if(cover)ensure(typeof cover==='string'&&/^stream-covers\/[a-f0-9-]{36}\.jpg$/.test(cover)&&Number.isFinite(ratio)&&ratio>0&&ratio<100,'Foto tidak valid.');
- return {title:b.title.trim(),starts:new Date(b.starts).toISOString(),description:desc,cover_path:cover,cover_ratio:cover?ratio:null,youtube_id:youtubeId(b.youtube)};
+ return {title:b.title.trim(),starts:new Date(b.starts).toISOString(),description:desc,cover_path:cover,cover_ratio:cover?ratio:null,media:mediaFields(b.media),youtube_id:b.media?null:youtubeId(b.youtube),youtube_vod:!b.media&&b.vod===true};
 }
 function publicEvent(e){
  return {id:e.id,title:e.title,starts:e.starts,state:e.state,description:e.description||'',
@@ -84,6 +111,11 @@ async function run(req,res){
  const limit=async (k,n)=>ensure(await db('rpc/td_limit','POST',{k:hash(k),lim:n}),'Terlalu banyak percobaan. Coba lagi dalam 10 menit.',429);
  if(a.startsWith('admin.')){
   await admin(req);
+  if(a==='admin.upload'){
+   ensure(['jpg','png','webp','mp4'].includes(b.ext),'Format tidak didukung.');
+   const path=rand(16)+'.'+b.ext;
+   return {path,token:await signed(path,true)}
+  }
   if(a==='admin.list')return {events:await db('td_events?order=starts.desc&limit=200'),channel:(await db('td_settings?id=eq.1'))[0]?.channel||''};
   if(a==='admin.channel'){
    ensure(/^https:\/\/whatsapp\.com\/channel\/[a-zA-Z0-9_-]{8,100}$/.test(b.url),'Gunakan tautan undangan saluran WhatsApp.');
@@ -94,15 +126,16 @@ async function run(req,res){
   const eid=id(b.event),[ev]=await db('td_events?id=eq.'+eid);
   ensure(ev,'Acara tidak ditemukan.',404);
   if(a==='admin.edit'){
+   ensure(!ev.media||'media' in b,'Muat ulang halaman admin untuk mengedit card.');
    const patch=fields(b);
-   ensure(ev.state!=='live'||patch.youtube_id,'Kembalikan acara ke Terjadwal sebelum menghapus link.');
+   ensure(ev.state!=='live'||patch.media||patch.youtube_id,'Kembalikan acara ke Terjadwal sebelum menghapus link.');
    const rows=await db('td_events?id=eq.'+eid+'&state=eq.'+ev.state,'PATCH',patch);
    ensure(rows.length===1,'Status berubah. Muat ulang acara.');
    return {event:rows[0]};
   }
   if(a==='admin.state'){
    ensure(['live','scheduled','ended'].includes(b.state));
-   if(b.state==='live')ensure(ev.youtube_id,'Simpan link YouTube di Edit acara terlebih dahulu.');
+   if(b.state==='live')ensure(ev.media||ev.youtube_id,'Simpan media atau link YouTube di Edit acara terlebih dahulu.');
    await db('td_events?id=eq.'+eid,'PATCH',{state:b.state});return {};
   }
   if(a==='admin.issue'){
@@ -145,9 +178,9 @@ async function run(req,res){
  ensure(s,'Silakan masuk lagi.',401);
  const viewer=s.viewer;
  if(a==='list'){
-  const [events,access]=await Promise.all([db('td_events?state=neq.ended&select=id,title,starts,state,cover_path,cover_ratio,description,youtube_id&order=starts.asc'),db('td_passes?viewer=eq.'+viewer+'&revoked=is.false&select=event_id')]);
+  const [events,access]=await Promise.all([db('td_events?state=neq.ended&select=id,title,starts,state,cover_path,cover_ratio,description,youtube_id,media,youtube_vod&order=starts.asc'),db('td_passes?viewer=eq.'+viewer+'&revoked=is.false&select=event_id')]);
   return {username:s.td_viewers.username,events:await Promise.all(events.map(async e=>{
-   const ready=e.state==='live'&&e.youtube_id&&['manual','online'].includes(await signal(e.youtube_id));
+   const ready=e.state==='live'&&(e.media||(e.youtube_id&&(e.youtube_vod||['manual','online'].includes(await signal(e.youtube_id)))));
    return {...publicEvent(e),state:ready?'live':'scheduled',open:access.some(t=>t.event_id===e.id)};
   }))};
  }
@@ -166,9 +199,14 @@ async function run(req,res){
   ensure(pass,'Akses acara ini tidak aktif.',403);
   const [ev]=await db('td_events?id=eq.'+eid);
   ensure(ev,'Acara tidak ditemukan.',404);
-  const mode=ev.state==='ended'?'ended':ev.state==='live'&&ev.youtube_id?await signal(ev.youtube_id):'offline';
+  if(ev.state==='live'&&ev.media){
+   const m=mediaFields(ev.media);
+   const files=await Promise.all(m.files.map(async f=>({...f,url:await signed(f.path)})));
+   return {event:publicEvent(ev),mode:'media',media:{kind:m.kind,files}}
+  }
+  const mode=ev.state==='ended'?'ended':ev.state==='live'&&ev.youtube_id?(ev.youtube_vod?'manual':await signal(ev.youtube_id)):'offline';
   const online=mode==='manual'||mode==='online';
-  return {event:publicEvent(ev),mode,video:online?ev.youtube_id:null};
+  return {event:publicEvent(ev),mode,vod:!!ev.youtube_vod,video:online?ev.youtube_id:null};
  }
  ensure(false);
 }

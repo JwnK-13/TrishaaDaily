@@ -13,17 +13,19 @@ function soundUI(value,muted){
  $('#soundPath').setAttribute('d',v===0?'M16 9L22 15M22 9L16 15':v<50?'M16 8Q20 12 16 16':'M16 8Q20 12 16 16M19 5Q26 12 19 19')
 }
 function refreshSound(){
+ if(local?.kind==='photo')return;
  if(!ready||!player||document.hidden||document.activeElement===volume&&volume.matches(':active'))return;
  const v=player.getVolume();if(Number.isFinite(v))soundUI(v,player.isMuted())
 }
 function transport(state){
+ if(local){fileState(state);return}
  stateNow=state;
  if(state!==3)reveal();
  const running=state===1||state===3;
  label(toggle,running?'Jeda':'Putar');
  $('#playPath').setAttribute('d',running?'M5 4H10V20H5ZM14 4H19V20H14Z':'M6 3L21 12 6 21Z');
  signal.className='signal'+(state===3?' load':state===2?' pause':'');
- signal.textContent=state===3?'MEMUAT':state===2?'JEDA':'LIVE';
+ signal.textContent=$('#via').textContent==='Video YouTube'?'VIDEO':state===3?'MEMUAT':state===2?'JEDA':'LIVE';
  $('#guide').textContent=state===1?(manual?'Pilih ⚙ → Kualitas di video. Untuk kembali, ketuk angka kualitas di bar pink.':'Ketuk video untuk menampilkan kontrol.'):state===3?'Menunggu koneksi video...':state===2?'Siaran dijeda.':'Tekan putar untuk menonton.'
 }
 function quality(code){
@@ -31,7 +33,7 @@ function quality(code){
  $('#quality').textContent=name;$('#quality').title='Kualitas otomatis YouTube: '+name
 }
 toggle.onclick=()=>{
- if(!ready)return;
+ if(!ready||!player)return;
  const state=player.getPlayerState();
  if(state===1||state===3)player.pauseVideo();else player.playVideo()
 };
@@ -49,9 +51,10 @@ volume.oninput=()=>{
 setInterval(refreshSound,800);
 const q=$('#quality'),settings=$('#settings'),mode=$('#mode');
 const recall=$('#recall');
-recall.onclick=()=>{keyboard=false;reveal();toggle.focus({preventScroll:true})};
+recall.onclick=()=>{keyboard=false;reveal();(local?.kind==='photo'?expand:toggle).focus({preventScroll:true})};
 let manual=false,stateNow=-1,idle=0,dragging=false,keyboard=false;
 function panel(open){
+ if(open&&local){filePanel();return}
  settings.hidden=!open;q.setAttribute('aria-expanded',String(open));
  if(!open)return;
  $('#qualityInfo').textContent=manual?'Pilih ⚙ → Kualitas di video jika tersedia. Kembali ke Auto akan memuat ulang siaran.':'Kualitas saat ini mengikuti YouTube. Untuk memilih resolusi jika tersedia, muat ulang siaran dengan kontrol YouTube.';
@@ -65,8 +68,8 @@ function reveal(){
  idle=setTimeout(()=>{
   if(!ready||stateNow!==1||dragging||!settings.hidden)return;
   // Let a later tap focus the cross-origin frame again without covering it.
-  if(document.activeElement===player.getIframe() && !keyboard)deck.focus({preventScroll:true});
-  bar.hidden=true;recall.hidden=expanded
+  if(!local&&document.activeElement===player.getIframe() && !keyboard)deck.focus({preventScroll:true});
+  bar.hidden=true;recall.hidden=expanded||!!local
  },2700)
 }
 q.onclick=()=>{panel(settings.hidden);reveal()};
@@ -77,13 +80,13 @@ mode.onclick=()=>{
 };
 // YouTube owns events inside the iframe. Observe focus and play/pause instead.
 window.addEventListener('blur',()=>setTimeout(()=>{
- if(ready&&document.activeElement===player.getIframe()){keyboard=false;reveal()}
+ if(ready&&!local&&document.activeElement===player.getIframe()){keyboard=false;reveal()}
 },0));
-deck.addEventListener('pointerdown',e=>{keyboard=false;dragging=bar.contains(e.target);reveal()});
+deck.addEventListener('pointerdown',e=>{keyboard=false;if(local&&e.target===local.node)return;dragging=bar.contains(e.target);reveal()});
 for(const name of ['pointerup','pointercancel'])window.addEventListener(name,()=>{if(dragging){dragging=false;reveal()}});
 bar.addEventListener('input',reveal);
 bar.addEventListener('click',reveal);
-deck.addEventListener('focusin',e=>{if(keyboard||e.target!==deck)reveal()});
+deck.addEventListener('focusin',e=>{if(e.target!==local?.node&&(keyboard||e.target!==deck))reveal()});
 document.addEventListener('keydown',e=>{
  keyboard=true;
  if(e.key==='Escape'&&!settings.hidden){panel(false);q.focus();reveal();e.stopImmediatePropagation();return}
@@ -114,6 +117,7 @@ function resetBar(preserveFull){
 }
 
 function stop(preserveFull=false){
+ clearFile();
  resetBar(preserveFull);
  generation++;video='';try{player?.destroy()}catch{}player=null;
  $('#player').hidden=true;$('#player').replaceChildren();black.hidden=false
@@ -138,6 +142,7 @@ function loadYT(){
 }
 async function play(code,preserveFull=false){
  if(code===video||code===failed)return;
+ if(!preserveFull)manual=false;
  stop(preserveFull);black.textContent='Memuat YouTube…';$('#guide').textContent='';black.classList.add('loading');video=code;const seq=generation;
  function fail(message){if(seq!==generation)return;failed=code;offline('Stream belum online',message+' Tekan Perbarui untuk mencoba lagi.')}
  try{
@@ -150,12 +155,13 @@ async function play(code,preserveFull=false){
     if(seq!==generation)return;
     clearTimeout(loadTimer);ready=true;bar.hidden=false;recall.hidden=true;
     e.target.getIframe().title='Siaran '+$('#title').textContent;
-    $('#status').textContent='LIVE';$('#status').classList.add('onair');
+    $('#status').textContent=$('#via').textContent==='Video YouTube'?'Video':'LIVE';$('#status').classList.add('onair');
     transport(e.target.getPlayerState());soundUI(e.target.getVolume(),e.target.isMuted())
    },
    onPlaybackQualityChange:e=>{if(seq===generation)quality(e.data)},
    onStateChange:e=>{
     if(seq!==generation)return;
+    if(e.data===0&&$('#via').textContent==='Video YouTube'){transport(2);return}
     if(e.data===0){fail('Pemutaran telah berakhir.');return}
     if(ready)transport(e.data)
    },
@@ -163,6 +169,102 @@ async function play(code,preserveFull=false){
   }})
  }catch(e){fail(e.message)}
 }
+let local=null;
+const seek=$('#seek'),variants=$('#variants');
+function clearFile(){
+ if(!local)return;
+ const n=local.node;local=null;
+ if(n.tagName==='VIDEO'){n.pause();n.removeAttribute('src');n.load()}
+ deck.classList.remove('file');seek.hidden=true;
+ for(const x of [toggle,sound,volume,q,mode])x.hidden=false;
+ variants.replaceChildren();variants.hidden=true;q.disabled=false;
+ q.removeAttribute('aria-label');$('#qualityInfo').textContent='';
+}
+const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+function position(){
+ const n=local.node;
+ if(!Number.isFinite(n.duration)||!n.duration)return;
+ if(!seek.matches(':active'))seek.value=Math.round(1000*n.currentTime/n.duration);
+ signal.textContent=clock(n.currentTime)+' / '+clock(n.duration)
+}
+seek.oninput=()=>{
+ if(local?.kind==='video'&&Number.isFinite(local.node.duration))local.node.currentTime=local.node.duration*seek.value/1000
+};
+function fileState(state){
+ stateNow=state;
+ const playing=state===1,photo=local.kind==='photo';
+ label(toggle,playing?'Jeda':'Putar');
+ $('#playPath').setAttribute('d',playing?'M5 4H10V20H5ZM14 4H19V20H14Z':'M6 3L21 12 6 21Z');
+ signal.className='signal';
+ if(photo)signal.textContent='FOTO';else position();
+ reveal()
+}
+function filePanel(){
+ settings.hidden=false;q.setAttribute('aria-expanded','true');
+ mode.hidden=true;variants.hidden=false;variants.replaceChildren();
+ $('#qualityInfo').textContent=local.files.length===1?'Hanya satu resolusi yang diunggah.':'Pilih kualitas video';
+ for(const f of local.files){
+  const b=document.createElement('button');b.type='button';b.textContent=f.h+'p';b.setAttribute('aria-pressed',String(f.h===local.h));
+  b.onclick=()=>{panel(false);if(local.h!==f.h)changeVersion(f);reveal()};variants.append(b)
+ }
+}
+function changeVersion(f,resumeAt,playAfter){
+ const item=local,n=item.node;
+ const time=resumeAt??n.currentTime,running=playAfter??!n.paused;
+ item.h=f.h;item.started=Date.now();q.textContent=f.h+'p';q.title='Kualitas video';
+ n.onloadedmetadata=()=>{
+  if(local!==item||item.h!==f.h)return;
+  if(time&&Number.isFinite(n.duration))n.currentTime=Math.min(time,n.duration);
+  position();
+  if(running)n.play().catch(()=>{if(local===item)fileState(2)})
+ };
+ n.src=f.url;n.load()
+}
+function displayMedia(data){
+ const key=data.files.map(f=>f.path).join('/');
+ if(local?.key===key){
+  local.files=data.files;
+  if(local.failed){
+   const item=local;item.failed=false;
+   if(item.kind==='photo')item.node.src=data.files[0].url;
+   else changeVersion(item.files.find(f=>f.h===item.h),item.last||0,item.wasPlaying)
+  }
+  return
+ }
+ stop();manual=false;
+ const photo=data.kind==='photo',n=document.createElement(photo?'img':'video');
+ const item=local={...data,key,node:n,started:Date.now()};
+ const type=photo?'Foto':'Video';
+ $('#via').textContent='TrishaaDaily · '+type;$('#status').textContent=type;$('#status').classList.remove('onair');
+ $('#guide').textContent='Ketuk layar untuk menampilkan atau menyembunyikan kontrol.';
+ black.hidden=true;deck.classList.add('file');
+ $('#player').hidden=false;$('#player').replaceChildren(n);
+ for(const x of [toggle,sound,volume,q,seek])x.hidden=photo;
+ n.onclick=()=>{
+  if(local!==item)return;
+  keyboard=false;
+  if(bar.hidden)reveal();else{clearTimeout(idle);panel(false);bar.hidden=true;recall.hidden=expanded||!!local}
+ };
+ n.onerror=()=>{
+  if(local!==item)return;
+  if(Date.now()-item.started>780000){item.failed=true;item.started=Date.now();sync(true);return}
+  offline('Media tidak bisa dibuka','Periksa koneksi atau format file. Tekan Perbarui untuk mencoba kembali.')
+ };
+ ready=true;
+ if(photo){n.alt=$('#title').textContent;n.src=data.files[0].url;fileState(1);return}
+ n.playsInline=true;n.preload='metadata';n.controls=false;
+ player={
+  getPlayerState:()=>n.paused?2:1,
+  playVideo:()=>n.play().catch(()=>{if(local===item)fileState(2)}),pauseVideo:()=>n.pause(),
+  getVolume:()=>Math.round(n.volume*100),setVolume:v=>{n.volume=v/100},
+  mute:()=>{n.muted=true},unMute:()=>{n.muted=false},isMuted:()=>n.muted
+ };
+ n.onplaying=()=>{if(local===item){item.wasPlaying=true;fileState(1)}};
+ n.onpause=()=>{if(local===item){if(!n.error)item.wasPlaying=false;fileState(2)}};
+ n.ontimeupdate=()=>{if(local===item){if(n.currentTime)item.last=n.currentTime;position()}};
+ signal.textContent='0:00';soundUI(100,false);fileState(2);changeVersion(data.files[0])
+}
+
 async function sync(force=false){
  if(!valid){locked('Alamat acara tidak lengkap','Buka acara dari jadwal streaming.');return}
  if(busy||(!force&&document.hidden))return;
@@ -175,8 +277,10 @@ async function sync(force=false){
   document.title=e.title+' · TrishaaDaily';$('#title').textContent=e.title;$('#when').textContent=new Date(e.starts).toLocaleString('id-ID',{dateStyle:'full',timeStyle:'short'})+' · waktu perangkat';
   $('#desc').textContent=e.description;$('#notes').hidden=!e.description;
   if(force||!d.video)failed='';
+  if(d.mode==='media'){displayMedia(d.media);return}
+  $('#via').textContent=d.vod?'Video YouTube':'YouTube Live';
   if(d.mode==='ended'){offline('Siaran telah selesai','Terima kasih sudah nonton bareng!');$('#status').textContent='Selesai'}
-  else if(d.video)await play(d.video);
+  else if(d.video){await play(d.video);if(d.vod&&ready){signal.textContent='VIDEO';$('#status').textContent='Video'}}
   else if(d.mode==='unknown')offline('Status belum tersedia','Koneksi ke YouTube bermasalah. Mencoba lagi otomatis.');
   else if(d.mode==='unavailable')offline('Stream belum online','Video belum tersedia atau penyematan dinonaktifkan.');
   else offline()

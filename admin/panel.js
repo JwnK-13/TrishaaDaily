@@ -80,8 +80,59 @@ function preview(url,aspect){
  $('#dimensions').textContent=!url?'JPG, PNG, atau WebP sampai 12 MB. Poster bersifat publik.':
  aspect<1?'Potret · Kartu vertikal dengan info di bawah foto.':aspect>1?'Lanskap · Kartu lebar dengan info di bawah foto.':'Persegi · Kartu dengan sisi yang sama.';
 }
+let savedMedia=null,assetURL='';
+const source=field('source'),asset=field('asset');
+function renderSource(){
+ const type=source.value,video=type==='video',local=video||type==='photo';
+ $('#linksBox').hidden=local;$('#filesBox').hidden=!local;
+ field('youtube').disabled=local;asset.disabled=!local;
+ asset.multiple=video;asset.accept=video?'video/mp4':'image/jpeg,image/png,image/webp';
+ $('#fileHint').textContent=video?'Pilih 1–5 MP4 sekaligus, maks. 50 MB per file. Gunakan video yang sama dengan resolusi berbeda. MP4 H.264 + AAC disarankan.':'Pilih satu JPG, PNG atau WebP, maks. 50 MB.';
+ $('#existing').textContent=savedMedia?.kind===type?'Tersimpan · '+savedMedia.files.map(f=>f.h?f.h+'p':'Foto').join(' / ')+'. Kosongkan untuk mempertahankan file. Pilihan baru mengganti semua versi.':'';
+ asset.required=local&&savedMedia?.kind!==type;
+ asset.value='';showAsset()
+}
+function showAsset(){
+ const box=$('#assetPreview');box.replaceChildren();box.hidden=true;
+ if(assetURL)URL.revokeObjectURL(assetURL);
+ const file=asset.files[0];if(!file)return;
+ const node=el(source.value==='video'?'video':'img','');
+ node.controls=true;node.playsInline=true;node.style.cssText='display:block;width:100%;height:190px;object-fit:contain';
+ node.src=assetURL=URL.createObjectURL(file);box.append(node);box.hidden=false
+}
+source.onchange=renderSource;asset.onchange=showAsset;renderSource();
+async function inspectFile(file,kind){
+ const ext=({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4'})[file.type];
+ if(!ext||(ext==='mp4')!==(kind==='video')||!file.size||file.size>50000000)throw Error('Cek format dan ukuran '+file.name+' (maks. 50 MB).');
+ const node=el(kind==='video'?'video':'img',''),url=URL.createObjectURL(file);
+ try{
+  await new Promise((resolve,reject)=>{
+   const fail=()=>{clearTimeout(timer);reject(Error('Tidak dapat membuka '+file.name))};
+   const timer=setTimeout(fail,15000);
+   node.preload='metadata';node.onloadedmetadata=node.onload=()=>{clearTimeout(timer);resolve()};
+   node.onerror=fail;node.src=url
+  });
+  if(kind==='video'&&(!node.videoHeight||!Number.isFinite(node.duration)))throw Error('MP4 tidak dapat dibaca.');
+  return {file,ext,h:node.videoHeight?Math.min(node.videoHeight,node.videoWidth):0,duration:node.duration}
+ }finally{URL.revokeObjectURL(url)}
+}
+async function uploadMedia(kind,files){
+ if(!['photo','video'].includes(kind))return null;
+ if(!files.length&&savedMedia?.kind===kind)return savedMedia;
+ if(!files.length||files.length>(kind==='photo'?1:5))throw Error('Periksa jumlah file.');
+ const inputs=await Promise.all(files.map(f=>inspectFile(f,kind)));
+ if(new Set(inputs.map(x=>x.h)).size!==inputs.length||inputs.some(x=>Math.abs(x.duration-inputs[0].duration)>1))throw Error('Gunakan resolusi berbeda dengan durasi sama.');
+ const media={kind,files:[]};
+ for(const {file,ext,h} of inputs.sort((a,b)=>b.h-a.h)){
+  msg('Mengunggah '+file.name+'…');
+  const {path,token}=await api('upload',{ext});
+  await unwrap(sb.storage.from('td-card-v1').uploadToSignedUrl(path,token,file,{contentType:file.type,cacheControl:'0'}));
+  media.files.push({path,h})
+ }
+ return media
+}
 function loadForm(ev){
- version++;editor.reset();editId=ev?.id||null;cover=ev?.cover_path||null;ratio=ev?.cover_ratio||null;imageBlob=null;
+ version++;editor.reset();savedMedia=ev?.media||null;source.value=savedMedia?.kind||(ev?.youtube_vod?'vod':'live');renderSource();editId=ev?.id||null;cover=ev?.cover_path||null;ratio=ev?.cover_ratio||null;imageBlob=null;
  field('title').value=ev?.title||'';field('starts').value=ev?localDate(ev.starts):'';
  field('youtube').value=ev?.youtube_id?'https://youtu.be/'+ev.youtube_id:'';
  field('description').value=ev?.description||'';
@@ -111,8 +162,10 @@ $('#poster').onchange=()=>task(async()=>{
 submit('#create',async d=>{
  const event=editId,blob=imageBlob,aspect=ratio;
  const data={event,title:d.title,description:d.description,youtube:d.youtube,starts:new Date(d.starts).toISOString(),cover,ratio:aspect};
- const lock=[pick,$('#cancelEdit'),$('#editEvent'),$('#removePhoto'),$('#poster')];lock.forEach(x=>x.disabled=true);
+ const kind=source.value,files=[...asset.files];data.vod=kind==="vod";
+ const lock=[source,asset,pick,$('#cancelEdit'),$('#editEvent'),$('#removePhoto'),$('#poster')];lock.forEach(x=>x.disabled=true);
  try{
+  data.media=await uploadMedia(kind,files);
   if(blob){
    const name='stream-covers/'+crypto.randomUUID()+'.jpg';
    msg('Mengunggah poster…');
@@ -122,15 +175,15 @@ submit('#create',async d=>{
   const result=await api(event?'edit':'create',data);
   loadForm();await adminList(true,result.event.id);msg(event?'Perubahan disimpan. Token lama tetap berlaku.':'Acara dibuat. Pilih jumlah token di bawah.');
   $('#pick').scrollIntoView({block:'center'})
- }finally{lock.forEach(x=>x.disabled=false)}
+ }finally{lock.forEach(x=>x.disabled=false);asset.disabled=!["video","photo"].includes(source.value)}
 });
 function clearCodes(){$('#codes').value='';$('#newCodes').hidden=true}
 async function select(){
  clearCodes();const ev=selected();$('#controls').hidden=!ev;if(!ev)return;
- $('#state').textContent=labels[ev.state]+(ev.youtube_id?' · YouTube':' · Link belum diisi');
+ $('#state').textContent=labels[ev.state]+(ev.media?' · '+(ev.media.kind==='photo'?'Foto':'MP4'):ev.youtube_id?' · YouTube':' · Link belum diisi');
  $('#viewEvent').href='/streaming/'+ev.id;
  $('#issue').hidden=ev.state==='ended';
- for(const b of all('[data-state]'))b.hidden=b.dataset.state===ev.state||(b.dataset.state==='live'&&!ev.youtube_id);
+ for(const b of all('[data-state]'))b.hidden=b.dataset.state===ev.state||(b.dataset.state==='live'&&!ev.media&&!ev.youtube_id);
  offset=0;await passes()
 }
 pick.onchange=()=>{if(editId&&editId!==pick.value)loadForm();task(select)};

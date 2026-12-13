@@ -10,8 +10,14 @@
 <form id="create">
 <div class="compose"><div class="stack"><label>Judul acara<input name="title" maxlength="100" required minlength="2" placeholder="Judul yang dilihat penonton"></label>
 <label>Jadwal · waktu perangkat<input name="starts" type="datetime-local" required></label>
-<label>Link YouTube Live (opsional)<input name="youtube" autocomplete="off" placeholder="https://www.youtube.com/live/…"></label>
-<small>Salin link Bagikan dari YouTube. Pilih Tidak Publik (Unlisted) dan izinkan penyematan. Jangan masukkan stream key OBS.</small>
+<div class="stack" style="background:#fff6fa;border:1px solid #f4dce8;padding:16px;border-radius:18px">
+<label>Isi layar penonton<select name="source" style="width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid #edc5d8">
+<option value="live">YouTube Live</option><option value="vod">Video YouTube</option><option value="photo">Foto</option><option value="video">Video MP4</option></select></label>
+<div id="filesBox" hidden><label>File khusus penonton<input type="file" name="asset"></label>
+<small id="fileHint"></small><p id="existing"></p>
+<div id="assetPreview" style="background:#17121a;border-radius:14px;overflow:hidden" hidden></div></div>
+<div id="linksBox"><label>Link YouTube (opsional)<input name="youtube" autocomplete="off" placeholder="https://www.youtube.com/live/…"></label>
+<small>Salin link Bagikan dari YouTube. Pilih Tidak Publik (Unlisted) dan izinkan penyematan. Jangan masukkan stream key OBS.</small></div></div>
 <label>Tentang acara<textarea name="description" rows="4" maxlength="1200" placeholder="Ceritakan apa yang akan ditonton dan info penting lainnya."></textarea></label></div>
 <div class="stack"><label>Poster acara<input name="poster" id="poster" type="file" accept="image/jpeg,image/png,image/webp"></label>
 <div class="miniStage" id="miniStage"><span id="sample">Pilih foto untuk pratinjau</span><img id="samplePhoto" alt="Pratinjau poster" hidden></div>
@@ -22,9 +28,9 @@
 <div class="card stack"><h2>Kontrol siaran</h2><label>Pilih acara<select id="pick"></select></label><div id="controls" hidden class="stack">
 <div class="spread"><span class="pill soft" id="state"></span><div class="actions"><button id="editEvent">Edit acara &amp; foto</button><a class="pill mint" target="_blank" rel="noopener" id="viewEvent">Halaman penonton ↗</a></div></div>
 <div class="actions"><button data-state="live">Tandai live</button><button data-state="scheduled" class="soft">Kembali ke ruang tunggu</button><button data-state="ended" class="danger">Akhiri</button></div>
-<p>Mulai siaran di YouTube Studio sebelum memilih Tandai live. Saat selesai, akhiri di sini dan di YouTube. Tombol di sini hanya mengatur akses website.</p>
+<p>Tandai live untuk menampilkan isi card ke pemegang token. Untuk YouTube Live, mulai juga siarannya di YouTube Studio. Video rekaman diputar masing-masing penonton dari awal.</p>
 <form id="issue"><label>Jumlah token (1–100 per batch)<input name="count" type="number" min="1" max="100" value="1" required></label><div><button>Buat token</button></div></form>
 <div class="stack" hidden id="newCodes"><strong id="batchTitle"></strong><small>Salin sekarang. Kode lengkap hanya muncul setelah dibuat. Satu kode untuk satu akun.</small><textarea readonly id="codes" rows="5" aria-label="Kode baru"></textarea><div class="actions"><button id="copy">Salin semua</button><button class="soft" id="save">Unduh TXT</button><button id="clear" class="soft">Sembunyikan</button></div></div>
 <div class="spread"><h2>Riwayat token</h2><button class="soft" id="reload">Perbarui</button></div><div id="passes"></div><div class="actions"><button id="prev" class="soft">Sebelumnya</button><button id="next" class="soft">Berikutnya</button></div></div></div></section>
 <section class="panel card stack" hidden id="links"><h2>Tautan saluran WhatsApp</h2><form id="channel"><label>Link undangan untuk tombol Gabung Saluran<input type="url" name="url" required placeholder="https://whatsapp.com/channel/…"></label><div><button>Simpan tautan</button></div></form></section>
-</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=yt1"></script></body></html>
+</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=card6"></script></body></html>
