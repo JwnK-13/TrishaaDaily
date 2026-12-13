@@ -1,51 +1,82 @@
-const $=s=>document.querySelector(s),gate=$('#gate'),room=$('#room'),form=$('#account');
-let mode='register',playing=null,refreshAt=0,loading=false,stamp='';
-function note(msg=''){$('#msg').textContent=msg;if(msg)$('#msg').scrollIntoView({block:'nearest'})}
-async function api(action,body={}){
- const r=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action,...body})});
- const data=await r.json().catch(()=>({error:'API streaming belum tersedia.'}));
- if(!r.ok||data.error){if(r.status===401&&action!=='login')signedOut();throw Error(data.error||'Coba lagi nanti.')}return data
+'use strict';
+const $=s=>document.querySelector(s),room=$('#room'),form=$('#account'),gate=$('#gate'),dlg=$('#redeem');
+let mode='login',filter='all',data=[],version=0,selected='',stamp='';
+const target=new URLSearchParams(location.search).get('acara');
+const fmt=d=>new Date(d).toLocaleString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
+function note(t=''){$('#msg').textContent=t;if(t)$('#msg').scrollIntoView({block:'nearest'})}
+function signout(){room.hidden=true;gate.hidden=false;dlg.close();data=[];stamp='';filter='all';$('#events').replaceChildren()}
+async function api(action,extra={}){
+ const r=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action,...extra}),cache:'no-store'});
+ const d=await r.json().catch(()=>({error:'API streaming belum siap.'}));
+ if(r.status===401&&action!=='login')signout();
+ if(!r.ok||d.error)throw Error(d.error||'Coba lagi sebentar.');return d
 }
-async function task(fn,btn){if(btn)btn.disabled=true;note();try{await fn()}catch(e){note(e.message)}finally{if(btn)btn.disabled=false}}
-for(const key of ['login','register'])$('#'+key).onclick=()=>{
- mode=key;note();form.querySelector('button').textContent=$('#'+key).textContent;
- form.elements.password.autocomplete=key==='login'?'current-password':'new-password';
- for(const x of ['login','register'])$('#'+x).classList.toggle('active',key===x)
+async function task(fn,b){if(b)b.disabled=true;note();try{await fn()}catch(e){note(e.message)}finally{if(b)b.disabled=false}}
+for(const m of ['register','login'])$('#'+m).onclick=()=>{
+ mode=m;note();$('#hint').hidden=m==='login';$('#heading').textContent=m==='login'?'Selamat datang!':'Yuk, gabung!';
+ form.querySelector('button').textContent=m==='login'?'Masuk ke ruang nonton →':'Buat akun →';
+ form.elements.password.autocomplete=m==='login'?'current-password':'new-password';
+ for(const x of ['login','register'])$('#'+x).classList.toggle('active',m===x)
 };
-form.onsubmit=e=>{e.preventDefault();task(async()=>{await api(mode,Object.fromEntries(new FormData(form)));form.reset();await list()},e.submitter)};
-function stop(){playing=null;$('#screen').replaceChildren();$('#watch').hidden=true}
-function signedOut(){stop();room.hidden=true;gate.hidden=false;stamp='';$('#events').replaceChildren()}
-$('#logout').onclick=()=>task(async()=>{await api('logout');signedOut();$('#login').click()});
-$('#close').onclick=stop;
-async function watch(ev,renew=false){
- const {url}=await api('watch',{event:ev.id});
- if(room.hidden||(renew&&playing!==ev.id))return;
- const frame=document.createElement('iframe');frame.className='player';frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';frame.allowFullscreen=true;frame.title=ev.title;frame.src=url;
- $('#screen').replaceChildren(frame);$('#now').textContent=ev.title;$('#watch').hidden=false;playing=ev.id;refreshAt=Date.now()+27*60000;
- if(!renew)$('#watch').scrollIntoView({block:'center'})
+form.onsubmit=e=>{e.preventDefault();task(async()=>{await api(mode,Object.fromEntries(new FormData(form)));form.reset();await list(true)},e.submitter)};
+$('#logout').onclick=()=>task(async()=>{await api('logout');version++;signout();$('#login').click()},$('#logout'));
+function openToken(ev){
+ selected=ev.id;$('#warning').textContent='';$('#titleToken').textContent=ev.title;$('#activate').reset();dlg.showModal();$('#activate').elements.code.focus()
 }
-function eventCard(ev){
- const box=document.createElement('article'),live=ev.state==='live';
- box.className='card event';box.innerHTML='<div class="spread"><div><span class="pill"></span><h3></h3><small></small></div><div class="actions"></div></div>';
- const badge=box.querySelector('.pill');badge.textContent=live?'● Sedang tayang':'Terjadwal';badge.classList.add(live?'mint':'soft');
- box.querySelector('h3').textContent=ev.title;box.querySelector('small').textContent=new Date(ev.starts).toLocaleString('id-ID',{dateStyle:'full',timeStyle:'short'})+' · waktu perangkat';
- if(ev.open){
-  const btn=document.createElement('button');btn.textContent=live?'▶ Tonton sekarang':'✓ Akses aktif';btn.disabled=!live;btn.onclick=()=>task(()=>watch(ev),btn);box.querySelector('.actions').append(btn)
- }else{
-  const f=document.createElement('form');f.innerHTML='<input aria-label="Token acara" name="code" placeholder="Tempel token acara" required maxlength="50" autocomplete="off"><button>Aktifkan token</button>';
-  f.onsubmit=e=>{e.preventDefault();task(async()=>{await api('redeem',{event:ev.id,code:f.elements.code.value});await list();note('Akses aktif untuk '+ev.title+'.')},e.submitter)};box.append(f)
- }return box
+$('#close').onclick=()=>dlg.close();
+$('#activate').onsubmit=async e=>{
+ e.preventDefault();const b=e.submitter,id=selected;b.disabled=true;$('#warning').textContent='';
+ try{
+  await api('redeem',{event:id,code:$('#activate').elements.code.value});
+  location.assign('/streaming/'+id)
+ }catch(err){if(dlg.open)$('#warning').textContent=err.message;else note(err.message)}
+ finally{b.disabled=false}
+};
+function makeCard(ev){
+ const card=document.createElement('article'),live=ev.state==='live';
+ const ratio=ev.cover?Number(ev.ratio)||1:16/9;
+ card.className='showCard '+(ratio>1?'wide':'tall');
+ card.innerHTML='<div class="artwork"><img class="ambient" alt=""><img class="poster" alt=""></div><div class="caption"><div class="row"><span class="tag"></span><small></small></div><h3></h3><time></time><p></p><div class="enter"></div></div>';
+ const art=card.querySelector('.artwork'),poster=art.querySelector('.poster'),ambient=art.querySelector('.ambient');
+ art.style.setProperty('--ratio',String(ratio));poster.loading=ambient.loading='lazy';
+ poster.onerror=()=>{art.classList.add('missing');art.textContent='✦  TrishaaDaily'};
+ if(!ev.cover)art.classList.add('defaultArt');
+ poster.src=ambient.src=ev.cover||'/img/trisha2.jpg';
+ const tag=card.querySelector('.tag');tag.textContent=live?'●  LIVE':'TERJADWAL';tag.classList.toggle('onair',live);
+ card.querySelector('small').textContent=ev.open?'✓ Akses aktif':'Perlu token';
+ card.querySelector('h3').textContent=ev.title;
+ const time=card.querySelector('time');time.dateTime=ev.starts;time.textContent=fmt(ev.starts);
+ card.querySelector('p').textContent=ev.description;
+ const go=document.createElement(ev.open?'a':'button');go.className='cta';
+ go.textContent=ev.open?(live?'▶  Tonton sekarang':'Masuk ruang tunggu →'):'Masukkan token →';
+ if(ev.open)go.href='/streaming/'+ev.id;else go.onclick=()=>openToken(ev);
+ go.setAttribute('aria-label',go.textContent+' — '+ev.title);card.querySelector('.enter').append(go);return card
 }
-async function list(){
- const data=await api('list');if(!data.username){signedOut();return}
- gate.hidden=true;room.hidden=false;$('#greet').textContent='Halo, '+data.username+'! Pilih acara yang ingin kamu tonton.';
- const current=data.events.find(e=>e.id===playing&&e.open&&e.state==='live');
- if(playing&&!current)stop();
- if(current&&Date.now()>refreshAt){refreshAt=Date.now()+60000;await watch(current,true)}
- const value=JSON.stringify(data.events);if(value===stamp)return;stamp=value;
- const listBox=$('#events');listBox.replaceChildren(...data.events.map(eventCard));
- if(!data.events.length)listBox.innerHTML='<div class="card"><h2>Belum ada jadwal baru</h2><p class="panel">Kalau tanggalnya sudah diumumkan, acara berikutnya akan muncul di sini.</p></div>'
+function render(){
+ const box=$('#events');const events=data.filter(e=>filter==='all'||(filter==='mine'?e.open:e.state==='live'));
+ document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',filter===b.dataset.filter);b.setAttribute('aria-pressed',String(filter===b.dataset.filter))});
+ $('#count').textContent=events.length;box.replaceChildren(...events.map(makeCard));
+ if(!events.length){
+  box.innerHTML='<div class="nothing"><span>✦</span><h3></h3><p></p></div>';
+  box.querySelector('h3').textContent=filter==='mine'?'Belum ada tiket aktif':filter==='live'?'Belum ada yang live':'Panggung lagi disiapkan';
+  box.querySelector('p').textContent=filter==='mine'?'Pilih Semua, lalu masukkan token di acara yang kamu pilih.':'Jadwal baru akan muncul di sini. Sampai ketemu di siaran berikutnya!'
+ }
 }
-$('#refresh').onclick=()=>task(list,$('#refresh'));
-async function update(){if(document.hidden||loading||room.hidden)return;loading=true;try{await list()}catch(e){note(e.message)}finally{loading=false}}
-setInterval(update,45000);document.addEventListener('visibilitychange',update);task(list);
+for(const btn of document.querySelectorAll('[data-filter]'))btn.onclick=()=>{filter=btn.dataset.filter;render()};
+async function list(first=false){
+ const revision=++version;const result=await api('list');if(revision!==version)return;
+ if(!result.username){signout();return}
+ gate.hidden=true;room.hidden=false;$('#initial').textContent=result.username[0].toUpperCase();$('#greet').textContent='Halo, '+result.username+'!';
+ const next=JSON.stringify(result.events);
+ if(stamp!==next){stamp=next;data=result.events.sort((a,b)=>Number(b.state==='live')-Number(a.state==='live'));render()}
+ if(first&&target){
+  const ev=data.find(e=>e.id===target);
+  if(ev?.open)location.replace('/streaming/'+ev.id);
+  else if(ev)openToken(ev)
+ }
+}
+$('#refresh').onclick=()=>task(()=>list(),$('#refresh'));
+const poll=()=>{if(!document.hidden&&!room.hidden&&!dlg.open)list().catch(e=>note(e.message))};
+setInterval(poll,45000);document.addEventListener('visibilitychange',poll);
+window.addEventListener('pageshow',e=>{if(e.persisted)task(()=>list())});
+task(()=>list(true)).finally(()=>{$('#loading').hidden=true;if(room.hidden)gate.hidden=false});

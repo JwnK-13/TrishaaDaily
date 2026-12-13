@@ -67,24 +67,77 @@ async function adminList(show=true,chosen=pick.value){
  if(show)await select()
 }
 submit('#channel',async d=>{await api('channel',{url:d.url.trim()});msg('Tautan saluran tersimpan.')});
-submit('#create',async(d,f)=>{const {event}=await api('create',{...d,input:d.input.trim().toLowerCase(),starts:new Date(d.starts).toISOString()});f.reset();await adminList(true,event.id);msg('Acara terjadwal. Token sudah bisa dibuat.')});
+const editor=$('#create'),field=k=>editor.elements.namedItem(k),pic=$('#samplePhoto');
+let editId=null,cover=null,ratio=null,imageBlob=null,previewURL='',version=0;
+function localDate(iso){
+ const d=new Date(iso);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)
+}
+function preview(url,aspect){
+ if(previewURL)URL.revokeObjectURL(previewURL);
+ previewURL=url?.startsWith('blob:')?url:'';
+ pic.hidden=!url;$('#sample').hidden=!!url;$('#removePhoto').hidden=!url;
+ if(url)pic.src=url;else pic.removeAttribute('src');
+ $('#dimensions').textContent=!url?'JPG, PNG, atau WebP sampai 12 MB. Poster bersifat publik.':
+ aspect<1?'Potret · Kartu vertikal dengan info di bawah foto.':aspect>1?'Lanskap · Kartu lebar dengan info di bawah foto.':'Persegi · Kartu dengan sisi yang sama.';
+}
+function loadForm(ev){
+ version++;editor.reset();editId=ev?.id||null;cover=ev?.cover_path||null;ratio=ev?.cover_ratio||null;imageBlob=null;
+ field('title').value=ev?.title||'';field('starts').value=ev?localDate(ev.starts):'';
+ field('youtube').value=ev?.youtube_id?'https://youtu.be/'+ev.youtube_id:'';
+ field('description').value=ev?.description||'';
+ $('#formTitle').textContent=ev?'Edit acara':'Buat acara';$('#saveEvent').textContent=ev?'Simpan perubahan':'Buat acara';
+ $('#saveEvent').disabled=false;$('#cancelEdit').hidden=!ev;
+ preview(cover?sb.storage.from('photos').getPublicUrl(cover).data.publicUrl:'',ratio);
+}
+$('#editEvent').onclick=()=>{loadForm(selected());$('#editor').scrollIntoView({block:'start',behavior:'smooth'})};
+$('#cancelEdit').onclick=()=>loadForm();
+$('#removePhoto').onclick=()=>{version++;cover=ratio=imageBlob=null;field('poster').value='';preview('');$('#saveEvent').disabled=false};
+$('#poster').onchange=()=>task(async()=>{
+ const f=field('poster').files[0];if(!f)return;
+ const active=++version;$('#saveEvent').disabled=true;
+ try{
+  if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>12*1024*1024)throw Error('Pilih JPG, PNG, atau WebP maksimal 12 MB.');
+  const bitmap=await createImageBitmap(f,{imageOrientation:'from-image'});
+  const scale=Math.min(1,1920/Math.max(bitmap.width,bitmap.height)),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(bitmap.width*scale));c.height=Math.max(1,Math.round(bitmap.height*scale));
+  const ctx=c.getContext('2d');ctx.fillStyle='#fff8fb';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(bitmap,0,0,c.width,c.height);bitmap.close();
+  const result=await new Promise(resolve=>c.toBlob(resolve,'image/jpeg',0.91));
+  if(active!==version)return;
+  if(!result||Math.max(c.width/c.height,c.height/c.width)>10)throw Error('Ukuran poster tidak didukung.');
+  ratio=c.width/c.height;imageBlob=result;preview(URL.createObjectURL(result),ratio)
+ }catch(e){if(active===version)field('poster').value='';throw e}
+ finally{if(active===version)$('#saveEvent').disabled=false}
+});
+submit('#create',async d=>{
+ const event=editId,blob=imageBlob,aspect=ratio;
+ const data={event,title:d.title,description:d.description,youtube:d.youtube,starts:new Date(d.starts).toISOString(),cover,ratio:aspect};
+ const lock=[pick,$('#cancelEdit'),$('#editEvent'),$('#removePhoto'),$('#poster')];lock.forEach(x=>x.disabled=true);
+ try{
+  if(blob){
+   const name='stream-covers/'+crypto.randomUUID()+'.jpg';
+   msg('Mengunggah poster…');
+   await unwrap(sb.storage.from('photos').upload(name,blob,{contentType:'image/jpeg',cacheControl:'3600'}));
+   cover=data.cover=name;imageBlob=null
+  }
+  const result=await api(event?'edit':'create',data);
+  loadForm();await adminList(true,result.event.id);msg(event?'Perubahan disimpan. Token lama tetap berlaku.':'Acara dibuat. Pilih jumlah token di bawah.');
+  $('#pick').scrollIntoView({block:'center'})
+ }finally{lock.forEach(x=>x.disabled=false)}
+});
 function clearCodes(){$('#codes').value='';$('#newCodes').hidden=true}
 async function select(){
  clearCodes();const ev=selected();$('#controls').hidden=!ev;if(!ev)return;
- $('#connect').hidden=!!ev.input_id||ev.state!=='scheduled';$('#connect').reset();
- $('#state').textContent=labels[ev.state]+(ev.input_id?' · Terhubung':' · Belum ada input');$('#issue').hidden=ev.state==='ended';
- for(const b of all('[data-state]'))b.hidden=b.dataset.state===ev.state||(b.dataset.state==='live'&&!ev.input_id);
+ $('#state').textContent=labels[ev.state]+(ev.youtube_id?' · YouTube':' · Link belum diisi');
+ $('#viewEvent').href='/streaming/'+ev.id;
+ $('#issue').hidden=ev.state==='ended';
+ for(const b of all('[data-state]'))b.hidden=b.dataset.state===ev.state||(b.dataset.state==='live'&&!ev.youtube_id);
  offset=0;await passes()
 }
-pick.onchange=()=>task(select);
+pick.onchange=()=>{if(editId&&editId!==pick.value)loadForm();task(select)};
 all('[data-state]').forEach(b=>b.onclick=()=>task(async()=>{
  if(!confirm('Ubah status '+selected().title+' menjadi '+labels[b.dataset.state]+'?'))return;
  await api('state',{event:pick.value,state:b.dataset.state});await adminList()
 },b));
-submit('#connect',async d=>{
- if(!confirm('Hubungkan input ini secara permanen ke acara yang dipilih?'))return;
- await api('connect',{event:pick.value,input:d.input.trim().toLowerCase()});await adminList();msg('Live Input terverifikasi.')
-});
 submit('#issue',async d=>{
  if($('#codes').value&&!confirm('Sudah menyalin kode sebelumnya? Kode lama akan disembunyikan.'))return;
  const ev=selected();pick.disabled=true;
