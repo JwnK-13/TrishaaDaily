@@ -51,7 +51,7 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .vbg{position:fixed;top:0;left:0;right:0;height:88vh;z-index:-1;overflow:hidden;visibility:hidden;pointer-events:none;opacity:.55;-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent)}
-.vbg.on{visibility:visible}.vbg video{display:block;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0;pointer-events:none}.vbg video.r{opacity:1;transition:opacity 1.2s ease}
+.vbg.on{visibility:visible}.vbg video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0;pointer-events:none}.vbg video.r{opacity:1;transition:opacity 1.2s ease}
 .hero h1,.hero p{text-shadow:0 2px 24px rgba(255,248,251,.9)}
 /* Fanbase: merah & emas */
 .fb{--gold:#F2CB6E;--gold2:#C9973A;--red:#4A0E16;position:relative;border-radius:30px;overflow:hidden;background:radial-gradient(120% 80% at 50% 0,#7A1424,#3A0A12 70%);color:#F8E9C4;padding:0 0 34px;box-shadow:0 30px 70px rgba(74,14,22,.35)}
@@ -75,7 +75,7 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 .wa{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:34px;padding:22px 26px;border-radius:var(--r);background:linear-gradient(120deg,#f0fdf4,#fff 60%,var(--soft));border:1px solid #bbf7d0}.wa b{font-size:1.05rem}.wa p{color:var(--mute);font-size:.9rem;margin-top:4px;max-width:420px;line-height:1.5}
 @media(max-width:420px){.bar a{padding:9px 7px;font-size:.64rem}}
 </style></head><body>
-<div class="vbg" id="vbg"><video id="vid" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture disableremoteplayback></video></div><i class="orb o1"></i><i class="orb o2"></i>
+<div class="vbg" id="vbg"><video id="vid" muted playsinline preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture disableremoteplayback></video></div><i class="orb o1"></i><i class="orb o2"></i>
 <nav><a class="brand" href="#home"><i></i>TrishaaDaily</a><div class="menu" id="menu"></div></nav>
 
 <section class="page on" id="home"><div class="hero"><img class="avatar" src="img/logo.jpeg" alt="Trisha"><h1>Jazzlyn Trisha</h1><p>Fanmade website by TrishaaDaily &middot; JKT48 Gen 12</p><a class="btn" href="#profile">Lihat Profil</a> <a class="btn pk" href="#live">Cek Live</a></div>
@@ -167,24 +167,56 @@ setInterval(()=>{if(document.querySelector("#profile.on")&&sx==null){const f=Dat
 document.addEventListener("click",e=>{if(e.target.matches(".photos img")){$("#lb img").src=e.target.src;$("#lb").classList.add("on")}else if(e.target.closest("#lb"))$("#lb").classList.remove("on")});
 addEventListener("keydown",e=>{if(e.key=="Escape")$("#lb").classList.remove("on")});
 
-// MV lokal. Unduh hanya saat Home terlihat dan pengguna mengizinkan animasi.
-const homeVideo=$("#vid"),reduceMotion=matchMedia("(prefers-reduced-motion:reduce)");
-let wantPlay=false;
+// Dua pemutar bergantian agar bagian berikutnya siap sebelum pergantian.
+const reduceMotion=matchMedia("(prefers-reduced-motion:reduce)");
+let wantPlay=false,activeMV=$("#vid"),nextMV=activeMV.cloneNode(false);
+nextMV.removeAttribute("id");
+activeMV.after(nextMV);
 function videoWanted(){return wantPlay&&!document.hidden&&!reduceMotion.matches&&!navigator.connection?.saveData}
-function hideVideo(){homeVideo.classList.remove("r")}
-function vset(){
- if(!videoWanted()){hideVideo();homeVideo.pause();return}
- homeVideo.muted=true;
- if(!homeVideo.hasAttribute("src"))homeVideo.src="./video/background.mp4";
- if(homeVideo.paused)homeVideo.play().catch(()=>{if(homeVideo.paused)hideVideo()});
- else if(homeVideo.readyState>=3)homeVideo.classList.add("r");
+const mvOrder=[1,4,6];
+function nextPart(){return mvOrder[(mvOrder.indexOf(activeMV.partNumber)+1)%mvOrder.length]}
+function prepareMV(el,n){
+ if(el.partNumber===n&&!el.error)return;
+ el.partNumber=n;
+ el.muted=true;
+ el.preload="auto";
+ el.src="./video/mv-"+String(n).padStart(2,"0")+".mp4";
 }
-homeVideo.addEventListener("playing",()=>{
- if(videoWanted())homeVideo.classList.add("r");
- else {hideVideo();homeVideo.pause()}
-});
-homeVideo.addEventListener("pause",()=>{if(homeVideo.paused)hideVideo()});
-homeVideo.addEventListener("error",hideVideo);
+function vset(){
+ if(!videoWanted()){
+  for(const el of [activeMV,nextMV]){el.classList.remove("r");el.pause()}
+  return;
+ }
+ if(!activeMV.partNumber)prepareMV(activeMV,mvOrder[0]);
+ if(activeMV.ended){advanceMV();return}
+ if(activeMV.paused)activeMV.play().catch(()=>{});
+ else if(activeMV.readyState>=3)activeMV.classList.add("r");
+}
+function queueMV(){
+ if(videoWanted()&&activeMV.duration-activeMV.currentTime<10)
+  prepareMV(nextMV,nextPart());
+}
+function advanceMV(){
+ if(!videoWanted())return;
+ prepareMV(nextMV,nextPart());
+ [activeMV,nextMV]=[nextMV,activeMV];
+ activeMV.play().catch(()=>{});
+}
+for(const el of [activeMV,nextMV]){
+ el.addEventListener("timeupdate",()=>{if(el===activeMV)queueMV()});
+ el.addEventListener("ended",()=>{if(el===activeMV)advanceMV()});
+ el.addEventListener("playing",()=>{
+  if(el!==activeMV||!videoWanted()){el.pause();return}
+  el.style.transition=nextMV.classList.contains("r")?"none":"";
+  el.classList.add("r");
+  nextMV.classList.remove("r");
+ });
+ el.addEventListener("error",()=>{
+  if(el!==activeMV)return;
+  if(el.partNumber!==mvOrder[0]&&videoWanted()){prepareMV(el,mvOrder[0]);vset()}
+  else el.classList.remove("r");
+ });
+}
 reduceMotion.addEventListener?.("change",vset);
 navigator.connection?.addEventListener?.("change",vset);
 addEventListener("pageshow",vset);
