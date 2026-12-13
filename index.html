@@ -74,6 +74,15 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 .wab{background:linear-gradient(135deg,#25D366,#128C7E)!important;margin:0!important}.wab:hover{box-shadow:0 12px 28px rgba(37,211,102,.4)!important}.big{padding:15px 34px;font-size:1rem}.note{font-size:.8rem;color:var(--mute);margin-top:12px}
 .wa{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:34px;padding:22px 26px;border-radius:var(--r);background:linear-gradient(120deg,#f0fdf4,#fff 60%,var(--soft));border:1px solid #bbf7d0}.wa b{font-size:1.05rem}.wa p{color:var(--mute);font-size:.9rem;margin-top:4px;max-width:420px;line-height:1.5}
 @media(max-width:420px){.bar a{padding:9px 7px;font-size:.64rem}}
+ 
+.menu a[data-p=saluran],.bar a[data-p=saluran]{background:#d6f7df;color:#11653d;font-weight:800}
+.menu a[data-p=saluran]:is(:hover,.on),.bar a[data-p=saluran].on{background:#a2ebc2;color:#094727}
+.studio{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;margin:18px 0 10px;padding:30px;border-radius:22px;background:radial-gradient(circle at 84% 112%,#ffc5e1,transparent 39%),linear-gradient(120deg,#fff,#ffeaf5);border:1px solid var(--line)}
+.studio small{color:#a33268;text-transform:uppercase;font-size:.7rem;letter-spacing:.15em;font-weight:800}
+.studio h2{margin:9px 0 6px;font-size:clamp(1.2rem,3vw,1.6rem);letter-spacing:-.04em}.studio p{max-width:480px;line-height:1.6;color:#68566a;font-size:.9rem}.studio a.btn{margin:0}
+@media(max-width:1120px){.menu a{font-size:.81rem;padding:8px}}
+@media(max-width:940px){.bar{display:flex;width:min(96vw,570px);justify-content:space-evenly}.menu{display:none}.bar a{font-size:clamp(10px,2.6vw,12px);padding:11px 4px}.menu a[data-p=saluran]{display:block}nav{justify-content:center}}
+@media(max-width:360px){.bar{flex-wrap:wrap;border-radius:22px}.bar a{padding:7px 6px}body{padding-bottom:110px}}
 </style></head><body>
 <div class="vbg" id="vbg"><video id="vid" muted playsinline preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture disableremoteplayback></video></div><i class="orb o1"></i><i class="orb o2"></i>
 <nav><a class="brand" href="#home"><i></i>TrishaaDaily</a><div class="menu" id="menu"></div></nav>
@@ -82,7 +91,8 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 <h2 class="s rv">Tentang Trisha</h2><div class="card rv"><p>Memulai karier sejak 2023, Trisha dikenal ceria, hangat, dan penuh energi di panggung maupun di media sosial.</p><p>Dari trainee hingga member inti, perjalanannya terus ditemani fans yang setia.</p></div>
 <h2 class="s rv">Recent Photos</h2><div class="photos rv" id="recent"></div>
 <h2 class="s rv">Latest Updates <small style="color:var(--mute);font-weight:500;font-size:.8rem" id="upd"></small></h2><div class="grid rv" id="tweets"></div>
-<div class="wa rv"><div><b>Mau info lebih cepat?</b><p>Semua update Trisha dan info website ini paling dulu muncul di saluran WhatsApp.</p></div><a class="btn wab" data-wa target="_blank" rel="noopener">Gabung Saluran</a></div></section>
+<div class="wa rv"><div><b>Mau info lebih cepat?</b><p>Semua update Trisha dan info website ini paling dulu muncul di saluran WhatsApp.</p></div><a class="btn wab" data-wa target="_blank" rel="noopener">Gabung Saluran</a></div>
+<aside class="studio rv"><div><small>✦ &nbsp; Dibuat oleh admin TrishaaDaily</small><h2>Punya ide untuk komunitasmu?</h2><p>Dari website fanbase sampai bot yang rajin kirim kabar terbaru. Ceritain idemu, yuk kita bikin bareng.</p></div><a class="btn" href="/katalog">Lihat katalog &nbsp; →</a></aside></section>
 
 <section class="page" id="profile"><h1 class="t">Profil</h1><p class="sub">Geser kartu untuk lihat kabesha lainnya.</p>
 <div class="kb"><div><div class="stage" id="stage"></div><div class="dots" id="dots"></div></div>
@@ -124,11 +134,11 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 <script>
 // GANTI dengan link undangan saluran WhatsApp kamu
 const WA_URL="https://whatsapp.com/channel/ISI_LINK_SALURAN";
-const $=s=>document.querySelector(s),PG=[["home","Home"],["profile","Profil"],["fanbase","Fanbase"],["gallery","Gallery"],["live","Live"],["social","Sosmed"],["saluran","Saluran"],["about","About"]];
+const $=s=>document.querySelector(s),PG=[["home","Home"],["profile","Profil"],["fanbase","Fanbase"],["gallery","Gallery"],["live","Live"],["social","Sosmed"],["streaming","Streaming"],["about","About"],["saluran","Saluran"]];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-$("#menu").innerHTML=PG.map(p=>`<a href="#${p[0]}" data-p="${p[0]}">${p[1]}</a>`).join("");
-$("#bar").innerHTML=PG.filter(p=>!["fanbase","about"].includes(p[0])).map(p=>`<a href="#${p[0]}" data-p="${p[0]}">${p[1]}</a>`).join("");
-function route(){let h=(location.hash||"#home").slice(1);if(!PG.some(p=>p[0]==h))h="home";
+$("#menu").innerHTML=PG.map(p=>`<a href="${p[0]=='streaming'?'/streaming':'#'+p[0]}" data-p="${p[0]}">${p[1]}</a>`).join("");
+$("#bar").innerHTML=PG.filter(p=>!["fanbase","about"].includes(p[0])).map(p=>`<a href="${p[0]=='streaming'?'/streaming':'#'+p[0]}" data-p="${p[0]}">${p[1]}</a>`).join("");
+function route(){let h=(location.hash||"#home").slice(1);if(h==="streaming"){location.replace("/streaming");return}if(!PG.some(p=>p[0]==h))h="home";
  document.querySelectorAll(".page").forEach(e=>e.classList.toggle("on",e.id==h));$("#vbg").classList.toggle("on",h=="home");wantPlay=h=="home";vset();scrolled();document.querySelectorAll("[data-p]").forEach(a=>a.classList.toggle("on",a.dataset.p==h));scrollTo(0,0);reveal()}
 addEventListener("hashchange",route);
 function reveal(){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("v");io.unobserve(e.target)}}),{threshold:.1});document.querySelectorAll(".page.on .rv:not(.v)").forEach(e=>io.observe(e))}
@@ -223,7 +233,13 @@ addEventListener("pageshow",vset);
 function scrolled(){$("#vbg").style.opacity=Math.max(0,.55*(1-scrollY/(innerHeight*.75)))}
 document.addEventListener("visibilitychange",vset);
 addEventListener("scroll",scrolled,{passive:true});
-document.querySelectorAll("[data-wa]").forEach(a=>a.href=WA_URL);
+function setChannel(url){
+ document.querySelectorAll("[data-wa]").forEach(a=>{
+ if(/^https:\/\/whatsapp\.com\/channel\/[a-zA-Z0-9_-]+$/.test(url)&&!url.includes("ISI_LINK")){a.href=url;a.textContent="Gabung Saluran WhatsApp"}
+ else {a.removeAttribute("href");a.textContent="Tautan saluran belum tersedia"}
+ })}
+setChannel(WA_URL);
+fetch("/api/stream?action=channel").then(r=>r.json()).then(d=>{if(d.url)setChannel(d.url)}).catch(()=>{});
 kb();route();photos();tweets();live();replays();
 setInterval(tweets,3e5);setInterval(live,6e4);setInterval(replays,3e5);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){tweets();live()}});
