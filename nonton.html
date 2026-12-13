@@ -1,6 +1,43 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#fff8fb"><title>Nonton · TrishaaDaily</title><link rel="stylesheet" href="/td.css"><link rel="stylesheet" href="/panggung.css"></head><body class="stage"><header><nav><a class="brand" href="/#home">TrishaaDaily</a><div class="row"><a href="/#home">Home</a><a href="/streaming" class="current">Streaming</a><a class="pill mint" href="/#saluran">Saluran</a></div></nav></header><main class="wrap"><div class="notice" role="status" id="msg"></div><div class="watchNav spread"><a href="/streaming">← &nbsp; Semua acara</a><button class="quiet" id="retry">↻ &nbsp; Perbarui</button></div>
-<article id="show" hidden><div class="screen"><div id="black" role="status">Stream belum online</div><div id="player" hidden></div></div>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#fff8fb"><title>Nonton · TrishaaDaily</title><link rel="stylesheet" href="/td.css"><link rel="stylesheet" href="/panggung.css"><style>
+.deck{--rose:#ffa2d3;background:#09080b;overflow:hidden;color:white;border-radius:22px;box-shadow:0 14px 42px #3d112524}
+.deck .screen{border-radius:0;box-shadow:none}
+.transport{display:flex;align-items:center;gap:10px;min-height:68px;padding:10px 18px;background:linear-gradient(110deg,#211823,#121016);border-top:1px solid #ffffff16}
+.transport button{width:44px;height:44px;flex:none;padding:0;background:transparent;color:#fff;border-radius:50%}
+.transport button:hover{background:#ffffff16;transform:none}.transport button:focus-visible{outline:2px solid var(--rose)}
+.transport svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.transport #toggle{background:var(--rose);color:#2d1423}.transport #toggle:hover{background:#ffc2e1}.transport #toggle svg{fill:currentColor;stroke:none;width:20px}
+#volume{appearance:none;-webkit-appearance:none;cursor:pointer;width:clamp(64px,12vw,135px);min-width:45px;height:32px;flex:0 1 auto;padding:0;border:0;border-radius:6px;background:linear-gradient(to right,var(--rose) var(--v,100%),#ffffff4a var(--v,100%)) center/100% 4px no-repeat;accent-color:var(--rose)}
+#volume::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff}
+#volume::-moz-range-thumb{height:14px;width:14px;border:0;background:#fff;border-radius:50%}
+.signal{display:inline-flex;gap:7px;align-items:center;letter-spacing:.07em;font-size:11px;font-weight:800;margin-left:8px;white-space:nowrap}
+.signal:before{content:"";width:8px;height:8px;border-radius:50%;background:#ff426a;box-shadow:0 0 0 4px #ff426a24}
+.signal.pause:before{background:#d3c9cf;box-shadow:none}.signal.load:before{width:12px;height:12px;background:transparent;border:2px solid #ffffff38;border-top-color:var(--rose);animation:spinTD .75s linear infinite;box-shadow:none}
+.signature{margin-left:auto;font-size:.85rem;letter-spacing:-.035em;color:#fbd5ea;font-weight:800;padding-right:8px}
+#quality{border:1px solid #ffffff35;border-radius:8px;color:#f5e6ee;font-size:12px;padding:3px 9px;white-space:nowrap;font-weight:700}
+#black.loading:before{content:"";width:24px;height:24px;border:3px solid #ffffff35;border-top-color:var(--rose);border-radius:50%;animation:spinTD .75s linear infinite}
+#black.loading{display:flex;align-items:center;justify-content:center;gap:12px}
+@keyframes spinTD{to{transform:rotate(1turn)}}
+.deck.expanded{background:#000;position:fixed;inset:0;z-index:9999;height:100vh;height:100dvh;width:100vw;display:flex;flex-direction:column;border-radius:0;justify-content:center}
+.deck.expanded .screen{flex:1;min-height:0;aspect-ratio:auto}
+.deck.expanded .transport{padding-bottom:max(8px,env(safe-area-inset-bottom));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+body.cinema{overflow:hidden}
+@media(max-width:650px){.signature{display:none}#quality{margin-left:auto;padding:3px 6px;font-size:11px}.transport{gap:4px;min-height:56px;padding:7px 9px}.signal{margin-left:6px;font-size:10px}.transport button{width:38px;height:38px}.deck{border-radius:14px}#volume{width:20vw}}
+@media(max-width:355px){.transport{gap:1px}#volume{width:15vw}.signal{margin-right:4px}#quality{padding:2px 4px}}
+@media(prefers-reduced-motion:reduce){#black.loading:before,.signal.load:before{animation:none}}
+</style>
+</head><body class="stage"><header><nav><a class="brand" href="/#home">TrishaaDaily</a><div class="row"><a href="/#home">Home</a><a href="/streaming" class="current">Streaming</a><a class="pill mint" href="/#saluran">Saluran</a></div></nav></header><main class="wrap"><div class="notice" role="status" id="msg"></div><div class="watchNav spread"><a href="/streaming">← &nbsp; Semua acara</a><button class="quiet" id="retry">↻ &nbsp; Perbarui</button></div>
+<article id="show" hidden><section class="deck" id="deck" aria-label="Pemutar TrishaaDaily">
+<div class="screen"><div id="black" role="status">Stream belum online</div><div id="player" hidden></div></div>
+<div class="transport" id="transport" hidden role="group" aria-label="Kontrol siaran">
+<button type="button" id="toggle" aria-label="Putar" title="Putar"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playPath" d="M6 3L21 12 6 21Z"/></svg></button>
+<button type="button" id="sound" aria-label="Bisukan" title="Bisukan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="soundPath" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/></svg></button>
+<input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume">
+<span class="signal" id="signal" aria-live="polite">LIVE</span>
+<span class="signature">TrishaaDaily</span>
+<span id="quality" title="Kualitas mengikuti YouTube">Auto</span>
+<button type="button" id="expand" title="Layar penuh" aria-label="Layar penuh"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="fullPath" d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
+</div></section>
 <div class="watchInfo"><span class="tag" id="status"></span><h1 id="title"></h1><div class="row"><span id="when"></span><span id="via">YouTube Live</span></div><p id="guide"></p></div>
 <div class="notes" hidden id="notes"><h2>Tentang acara</h2><p id="desc"></p></div>
 </article>
-<div class="card stack" id="lock"><h2 id="lockTitle">Memeriksa akses…</h2><p id="reason"></p><div><a class="cta" id="back" href="/streaming" hidden>Buka ruang nonton →</a></div></div></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">Kembali ke Home ↗</a></footer><script src="/nonton.js?v=yt1"></script></body></html>
+<div class="card stack" id="lock"><h2 id="lockTitle">Memeriksa akses…</h2><p id="reason"></p><div><a class="cta" id="back" href="/streaming" hidden>Buka ruang nonton →</a></div></div></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">Kembali ke Home ↗</a></footer><script src="/nonton.js?v=tdplayer2"></script></body></html>
