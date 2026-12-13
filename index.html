@@ -51,7 +51,7 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .vbg{position:fixed;top:0;left:0;right:0;height:88vh;z-index:-1;overflow:hidden;visibility:hidden;pointer-events:none;opacity:.55;-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent)}
-.vbg.on{visibility:visible}.vbg iframe{position:absolute;top:50%;left:50%;width:max(100vw,157vh);height:calc(max(56.25vw,88.3vh) + 300px);transform:translate(-50%,-50%);border:0;opacity:0;transition:opacity 1.6s}.vbg iframe.r{opacity:1}
+.vbg.on{visibility:visible}.vbg video{display:block;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0;pointer-events:none}.vbg video.r{opacity:1;transition:opacity 1.2s ease}
 .hero h1,.hero p{text-shadow:0 2px 24px rgba(255,248,251,.9)}
 /* Fanbase: merah & emas */
 .fb{--gold:#F2CB6E;--gold2:#C9973A;--red:#4A0E16;position:relative;border-radius:30px;overflow:hidden;background:radial-gradient(120% 80% at 50% 0,#7A1424,#3A0A12 70%);color:#F8E9C4;padding:0 0 34px;box-shadow:0 30px 70px rgba(74,14,22,.35)}
@@ -75,7 +75,7 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 .wa{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:34px;padding:22px 26px;border-radius:var(--r);background:linear-gradient(120deg,#f0fdf4,#fff 60%,var(--soft));border:1px solid #bbf7d0}.wa b{font-size:1.05rem}.wa p{color:var(--mute);font-size:.9rem;margin-top:4px;max-width:420px;line-height:1.5}
 @media(max-width:420px){.bar a{padding:9px 7px;font-size:.64rem}}
 </style></head><body>
-<div class="vbg" id="vbg"><div id="vid"></div></div><i class="orb o1"></i><i class="orb o2"></i>
+<div class="vbg" id="vbg"><video id="vid" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture disableremoteplayback></video></div><i class="orb o1"></i><i class="orb o2"></i>
 <nav><a class="brand" href="#home"><i></i>TrishaaDaily</a><div class="menu" id="menu"></div></nav>
 
 <section class="page on" id="home"><div class="hero"><img class="avatar" src="img/logo.jpeg" alt="Trisha"><h1>Jazzlyn Trisha</h1><p>Fanmade website by TrishaaDaily &middot; JKT48 Gen 12</p><a class="btn" href="#profile">Lihat Profil</a> <a class="btn pk" href="#live">Cek Live</a></div>
@@ -167,15 +167,28 @@ setInterval(()=>{if(document.querySelector("#profile.on")&&sx==null){const f=Dat
 document.addEventListener("click",e=>{if(e.target.matches(".photos img")){$("#lb img").src=e.target.src;$("#lb").classList.add("on")}else if(e.target.closest("#lb"))$("#lb").classList.remove("on")});
 addEventListener("keydown",e=>{if(e.key=="Escape")$("#lb").classList.remove("on")});
 
-// Video latar (muted, tipis, memudar saat scroll). Pakai YouTube IFrame API:
-// video hanya tampil saat benar-benar PLAYING, jadi tampilan pause/tombol YouTube tidak pernah terlihat.
-const VID="U1BDaJkCRKQ";let yp=null,wantPlay=true;
-function vset(){if(!yp||!yp.playVideo)return;try{(wantPlay&&!document.hidden)?yp.playVideo():yp.pauseVideo()}catch(e){}}
+// MV lokal. Unduh hanya saat Home terlihat dan pengguna mengizinkan animasi.
+const homeVideo=$("#vid"),reduceMotion=matchMedia("(prefers-reduced-motion:reduce)");
+let wantPlay=false;
+function videoWanted(){return wantPlay&&!document.hidden&&!reduceMotion.matches&&!navigator.connection?.saveData}
+function hideVideo(){homeVideo.classList.remove("r")}
+function vset(){
+ if(!videoWanted()){hideVideo();homeVideo.pause();return}
+ homeVideo.muted=true;
+ if(!homeVideo.hasAttribute("src"))homeVideo.src="./video/background.mp4";
+ if(homeVideo.paused)homeVideo.play().catch(()=>{if(homeVideo.paused)hideVideo()});
+ else if(homeVideo.readyState>=3)homeVideo.classList.add("r");
+}
+homeVideo.addEventListener("playing",()=>{
+ if(videoWanted())homeVideo.classList.add("r");
+ else {hideVideo();homeVideo.pause()}
+});
+homeVideo.addEventListener("pause",()=>{if(homeVideo.paused)hideVideo()});
+homeVideo.addEventListener("error",hideVideo);
+reduceMotion.addEventListener?.("change",vset);
+navigator.connection?.addEventListener?.("change",vset);
+addEventListener("pageshow",vset);
 function scrolled(){$("#vbg").style.opacity=Math.max(0,.55*(1-scrollY/(innerHeight*.75)))}
-window.onYouTubeIframeAPIReady=()=>{yp=new YT.Player("vid",{videoId:VID,playerVars:{autoplay:1,mute:1,controls:0,loop:1,playlist:VID,playsinline:1,modestbranding:1,rel:0,disablekb:1,fs:0,iv_load_policy:3,cc_load_policy:0},events:{
- onReady:e=>{const f=e.target.getIframe();f.setAttribute("inert","");f.setAttribute("tabindex","-1");f.setAttribute("aria-hidden","true");e.target.mute();vset()},
- onStateChange:e=>{const f=e.target.getIframe();if(e.data===1)f.classList.add("r");else if(e.data===2||e.data===5||e.data===-1||e.data===0){f.classList.remove("r");vset()}}}})};
-if(!matchMedia("(prefers-reduced-motion:reduce)").matches&&!(navigator.connection&&navigator.connection.saveData)){const t=document.createElement("script");t.src="https://www.youtube.com/iframe_api";document.head.appendChild(t)}
 document.addEventListener("visibilitychange",vset);
 addEventListener("scroll",scrolled,{passive:true});
 document.querySelectorAll("[data-wa]").forEach(a=>a.href=WA_URL);
