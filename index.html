@@ -4,6 +4,9 @@
 <link rel="icon" type="image/png" href="img/circlelogo.png">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
 
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/img/circlelogo.png">
+<script>try{const th=JSON.parse(localStorage.getItem("trishaa:theme"));if(["midnight","ayo","snow"].includes(th))document.documentElement.dataset.theme=th}catch{}
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.tdInstallEvent=e})</script>
 <style>
 :root{--p:#FF8DC7;--p2:#FF6BB5;--soft:#FFE5F1;--bg:#FFF8FB;--ink:#2B2230;--mute:#7C6F82;--line:#F6D3E5;--r:22px}
 *{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}
@@ -109,13 +112,84 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 @media(prefers-reduced-motion:reduce){.more button,.more button::after{transition:none}}
 
 
-</style></head><body>
+/* TrishaaDaily • personalisasi */
+:root{--surface:#fff;--accent:#aa306c;--action:#a92a69;--tint:#fff0f7;--deep:#2b2230;--veil:#fff8fbea}
+:root[data-theme=midnight]{color-scheme:dark;--bg:#141526;--surface:#22243b;--ink:#faf5ff;--mute:#ccc6e3;--p:#bcacf8;--p2:#ef9fd3;--line:#40415c;--soft:#35314f;--accent:#ffadd9;--action:#8c3e80;--tint:#302946;--deep:#493c68;--veil:#18192dee}
+:root[data-theme=ayo]{--bg:#fffdef;--surface:#fff;--ink:#142e57;--mute:#526581;--p:#ffcf41;--p2:#1779bc;--soft:#ffefae;--line:#eddca5;--accent:#145888;--action:#175c95;--tint:#fff4be;--deep:#14385c;--veil:#fffef2ed}
+:root[data-theme=snow]{--bg:#f4faff;--surface:white;--ink:#1f3a58;--mute:#506c87;--p:#8acdf4;--p2:#3878c8;--soft:#dbedff;--line:#caddf6;--accent:#305e9c;--action:#3466a1;--tint:#e3f4ff;--deep:#244a79;--veil:#f3faffe8}
+nav,.bar{background:var(--veil)}
+.o1{background:var(--p)}.o2{background:var(--soft)}
+.card,#extraMenu,.salw{background:var(--surface)}
+.bar a,.slide{color:var(--mute)}
+.menu a.on,.bar a.on,.more button.selected,.btn:not(.pk,.wab){background:var(--deep)}
+#extraMenu a.on,.studio small{color:var(--accent)}
+.btn.pk{background:var(--action)}.tw.new,.studio,.wa{background:linear-gradient(115deg,var(--surface),var(--tint))}
+.studio p{color:var(--mute)}
+[data-theme=midnight] .live.on{background:#193333}
+[data-theme=midnight] .kc span{color:#241732}
+[data-theme=midnight] .hero :is(h1,p){text-shadow:none}
+[data-theme=midnight] .vbg video.r{opacity:.42}
+[data-theme=midnight] .bar a[data-p=saluran]{color:#094727}
+[data-theme=midnight] .card a:not(.btn){color:var(--accent)}
+.brand{touch-action:manipulation}
+.brand img{width:32px;height:32px;border-radius:50%;object-fit:cover}
+#tdIntro{pointer-events:none;position:fixed;inset:0;z-index:200;background:var(--bg);display:grid;place-content:center;text-align:center;gap:12px;animation:tdAway .28s .62s both}
+#tdIntro img{width:94px;height:94px;border-radius:50%;margin:auto;animation:tdHop .65s ease both}
+@keyframes tdHop{0%{transform:scale(.7) rotate(-9deg)}60%{transform:scale(1.08) rotate(4deg)}100%{transform:none}}
+@keyframes tdAway{to{opacity:0;visibility:hidden}}
+.tdPrefs,.tdClose{font:inherit;color:var(--ink);cursor:pointer;display:grid;place-items:center;width:40px;height:40px;flex:none;background:var(--surface);border:1px solid var(--line);border-radius:50%}
+.tdPrefs{margin-left:15px}.tdPrefs:hover,.tdClose:hover{background:var(--soft)}
+@media(max-width:940px){.tdPrefs{position:absolute;right:4vw}}
+#tdPanel{background:var(--surface);color:var(--ink);border:1px solid var(--line);width:min(94vw,440px);margin:auto;padding:23px;border-radius:26px;max-height:85dvh;overscroll-behavior:contain}
+#tdPanel::backdrop{background:#21152b60;backdrop-filter:blur(4px)}
+.tdRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tdGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:17px 0 12px}
+.tdGrid button,.tdTool{font:inherit;font-weight:700;font-size:.86rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:11px;cursor:pointer}
+.tdGrid button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-2px}
+.tdGrid b{display:block;border-radius:10px;margin-bottom:7px;height:46px;background:linear-gradient(125deg,var(--a) 40%,var(--b))}
+.tdTool{width:100%;margin:5px 0;background:var(--tint)}
+#tdPanel p,#tdPanel li,.tdSmall{font-size:.84rem;line-height:1.6;color:var(--mute)}
+#tdPanel ol{padding:0;list-style:none}#tdPanel li{padding:9px 0;border-bottom:1px solid var(--line)}
+#tdPanel summary{cursor:pointer;font-weight:700;margin:13px 0}
+#tdFeature{margin:30px auto 6px;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,1fr);align-items:stretch;border:1px solid var(--line);border-radius:26px;background:linear-gradient(120deg,var(--surface),var(--tint));overflow:hidden;box-shadow:0 15px 42px #49313c0b}
+#tdFeature[hidden],.tdNotice[hidden],#tdIntro[hidden]{display:none}
+#tdFeature.noPic{display:block;text-align:center}
+#tdFeature.noPic .tdClock,#tdFeature.noPic .tdLinks{justify-content:center}
+.tdBanner{display:block;object-fit:contain;width:100%;height:100%;max-height:390px;align-self:center;background:var(--soft)}
+.tdInfo{padding:clamp(19px,3vw,33px);min-width:0;overflow-wrap:anywhere}
+.tdKicker{color:var(--accent);font-weight:800;letter-spacing:.13em;text-transform:uppercase;font-size:.7rem}
+.tdInfo h2{margin:9px 0 6px;font-size:clamp(1.38rem,2.2vw,1.95rem);letter-spacing:-.035em;line-height:1.22}
+.tdClock,.tdLinks{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tdClock{margin-top:19px;flex-wrap:nowrap}
+.tdClock>span{display:grid;gap:1px;flex:0 1 69px;text-align:center;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:8px 2px;color:var(--mute);font-size:.71rem}
+.tdClock b{font-size:clamp(1.18rem,3vw,1.6rem);font-variant-numeric:tabular-nums;color:var(--ink)}
+.tdLinks .btn{font-size:.82rem;margin-top:14px;padding:11px 17px}
+.tdNotice{position:fixed;top:82px;right:4vw;z-index:80;background:var(--surface);border:1px solid var(--line);color:var(--ink);box-shadow:0 13px 38px #180b2821;border-radius:20px;width:min(355px,92vw);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tdNotice a{color:var(--accent);font-weight:800}.tdNotice p{font-weight:700;font-size:.91rem}
+#botStatus{display:inline-block;margin-top:14px;padding:9px 14px;border-radius:18px;background:var(--soft);font-size:.82rem;font-weight:700}
+#botStatus[data-healthy=true]{color:#10573e;background:#d8f9e8}
+@media(max-width:740px){#tdFeature{grid-template-columns:1fr;margin-top:20px}.tdBanner{height:auto;max-height:320px}.tdLinks{gap:4px}.tdLinks .btn{padding:11px 13px}}
+@media(prefers-reduced-motion:reduce){#tdIntro{display:none}.page.on,.avatar,.waic{animation:none}}
+.tdBanner[hidden],.tdLinks a[hidden],.tdNotice a[hidden]{display:none}.avatar{touch-action:manipulation}
+@media(min-width:941px) and (max-width:1180px){nav{padding-inline:3vw}}
+#recent{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.2vw,15px)}
+#recent figure{position:relative;min-width:0;isolation:isolate}
+#recent figure a{position:absolute;bottom:10px;left:10px;max-width:calc(100% - 20px);padding:7px 11px;background:rgba(29,19,36,.75);color:#fff;border:1px solid #ffffff42;border-radius:30px;text-decoration:none;font-size:12px;font-weight:700;backdrop-filter:blur(9px)}
+#recent figure a:hover{background:#291d2d}
+#recent img:focus-visible{outline:3px solid var(--ink)}
+@media(max-width:680px){#recent{grid-template-columns:repeat(2,minmax(0,1fr))}#recent figure:first-child:nth-last-child(odd){grid-column:1/-1}#recent figure:first-child:nth-last-child(odd) img{aspect-ratio:4/3;object-position:center 28%}#recent figure a{bottom:6px;left:6px;padding:5px 7px;font-size:10px;max-width:calc(100% - 12px)}#recent img{border-radius:12px}}
+@media(min-width:681px){#recent figure:only-child{grid-column:1/-1;max-width:410px;margin:auto;width:100%}}
+</style></head><body><div id="tdIntro" aria-hidden="true"><img src="img/circlelogo.png" alt=""><strong>TrishaaDaily</strong></div>
 <div class="vbg" id="vbg"><video id="vid" muted playsinline preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture disableremoteplayback></video></div><i class="orb o1"></i><i class="orb o2"></i>
-<nav aria-label="Navigasi utama"><a class="brand" href="#home"><i></i>TrishaaDaily</a><div class="menu" id="menu"></div></nav>
+<nav aria-label="Navigasi utama"><a class="brand" href="#home"><img src="img/circlelogo.png" alt="">TrishaaDaily</a><div class="menu" id="menu"></div><button class="tdPrefs" type="button" aria-haspopup="dialog" aria-label="Personalisasi" title="Personalisasi"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c3 0 1-3.5 3-5s6 1 6-4a9 9 0 0 0-9-9Z"/><circle cx="7.5" cy="12" r=".7"/><circle cx="10" cy="8" r=".7"/><circle cx="15" cy="8.5" r=".7"/></svg></button></nav>
 
 <section class="page on" id="home"><div class="hero"><img class="avatar" src="img/logo.jpeg" alt="Trisha"><h1>Jazzlyn Trisha</h1><p>Fanmade website by TrishaaDaily &middot; JKT48 Gen 12</p><a class="btn" href="#profile">Lihat Profil</a> <a class="btn pk" href="#live">Cek Live</a></div>
+<section id="tdFeature" hidden aria-labelledby="tdEvent"><img class="tdBanner" alt="" hidden>
+<div class="tdInfo"><div class="tdKicker"></div><h2 id="tdEvent"></h2><p class="tdSmall" id="tdDate"></p>
+<div class="tdClock" role="timer" aria-label="Hitung mundur"><span><b>00</b>Hari</span><span><b>00</b>Jam</span><span><b>00</b>Menit</span><span><b>00</b>Detik</span></div>
+<div class="tdLinks"><a class="btn pk" id="tdDetail" hidden>Lihat acara →</a><a class="btn" id="tdCal" download="TrishaaDaily.ics">+ Kalender</a></div></div></section>
 <h2 class="s rv">Tentang Trisha</h2><div class="card rv"><p>Memulai karier sejak 2023, Trisha dikenal ceria, hangat, dan penuh energi di panggung maupun di media sosial.</p><p>Dari trainee hingga member inti, perjalanannya terus ditemani fans yang setia.</p></div>
-<h2 class="s rv">Recent Photos</h2><div class="photos rv" id="recent"></div>
+<h2 class="s rv">Latest Photos</h2><div class="photos rv" id="recent"></div>
 <h2 class="s rv">Latest Updates <small style="color:var(--mute);font-weight:500;font-size:.8rem" id="upd"></small></h2><div class="grid rv" id="tweets"></div>
 <div class="wa rv"><div><b>Mau info lebih cepat?</b><p>Semua update Trisha dan info website ini paling dulu muncul di saluran WhatsApp.</p></div><a class="btn wab" data-wa target="_blank" rel="noopener">Gabung Saluran</a></div>
 <aside class="studio rv"><div><small>✦ &nbsp; Dibuat oleh admin TrishaaDaily</small><h2>Punya ide untuk komunitasmu?</h2><p>Dari website fanbase sampai bot yang rajin kirim kabar terbaru. Ceritain idemu, yuk kita bikin bareng.</p></div><a class="btn" href="/katalog">Lihat katalog &nbsp; →</a></aside></section>
@@ -144,7 +218,7 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 <div class="card soc"><em>X</em><div><b>X / Twitter</b><br><small>@JTrisha_JKT48</small></div><a target="_blank" rel="noopener" href="https://x.com/JTrisha_JKT48">Buka</a></div>
 <div class="card soc"><em>TT</em><div><b>TikTok</b><br><small>@jkt48.trisha</small></div><a target="_blank" rel="noopener" href="https://tiktok.com/@jkt48.trisha">Buka</a></div></div></section>
 
-<section class="page" id="about"><h1 class="t">About &amp; Credit</h1><p class="sub">Tentang website ini.</p><div class="card"><p>Ini <b>fanmade website</b> oleh TrishaaDaily, non-komersial, dibuat sebagai bentuk dukungan. Seluruh foto dan konten milik pihak terkait; akan dihapus bila diminta.</p>
+<section class="page" id="about"><h1 class="t">About &amp; Credit</h1><p class="sub">Tentang website ini.</p><p style="margin-bottom:18px"><span id="botStatus">Bot · Belum ada data</span></p><div class="card"><p>Ini <b>fanmade website</b> oleh TrishaaDaily, non-komersial, dibuat sebagai bentuk dukungan. Seluruh foto dan konten milik pihak terkait; akan dihapus bila diminta.</p>
 <p>TrishaaDaily adalah fanbase kecil berisi update info Trisha lewat saluran WA, bukan fanbase resmi Tact maupun komunitas manapun, dan tidak berafiliasi dengan idol atau agensi.</p>
 <p>Sumber foto: Pinterest, Tact, Trisha, X.</p><p>Kontak: X @jowenk11 &middot; TikTok @jenzz.48</p></div></section>
 
@@ -160,10 +234,22 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 <div class="track" id="track"></div>
 <button class="slide" id="nextNav" type="button" aria-label="Geser menu ke kanan" aria-controls="track"></button>
 </div><div id="lb"><img alt=""></div>
+<dialog id="tdPanel" aria-labelledby="tdTitle">
+<div class="tdRow"><h2 id="tdTitle">Personalisasi</h2><button class="tdClose" type="button" aria-label="Tutup">✕</button></div>
+<p>Pilih tema favoritmu di perangkat ini.</p><div class="tdGrid">
+<button data-skin="sakura"><b style="--a:#ffe5f1;--b:#ff87c3"></b>Pink Sakura</button>
+<button data-skin="midnight"><b style="--a:#201e39;--b:#a47cd2"></b>Midnight</button>
+<button data-skin="ayo"><b style="--a:#81cdff;--b:#ffe254"></b>Ayo Senyumlah</button>
+<button data-skin="snow"><b style="--a:#f4fbff;--b:#99cbff"></b>First Snow</button></div>
+<button class="tdTool" id="tdInstall">Pasang TrishaaDaily</button><p id="tdHelp" hidden></p>
+<details><summary>Aktivitas di perangkat ini</summary><ol id="tdLog"></ol><button class="tdTool" id="tdClear">Hapus riwayat</button><p>Hanya 20 aktivitas terakhir di halaman utama dan menu terkait. Tidak disinkronkan ke akun.</p></details>
+</dialog>
+<aside id="tdToast" role="status" class="tdNotice" hidden><div><p></p><a href="#live" hidden>Buka halaman Live →</a></div><button type="button" aria-label="Tutup pesan" class="tdClose">✕</button></aside>
+<audio id="tdMiaw" src="/miaw.mp3" preload="none"></audio>
 <script src="config.js"></script>
 <script>
 // GANTI dengan link undangan saluran WhatsApp kamu
-const WA_URL="https://whatsapp.com/channel/0029VbBfbK2LdQebMQlVUu0j";
+const WA_URL="https://whatsapp.com/channel/ISI_LINK_SALURAN";
 const $=s=>document.querySelector(s),PG=[["home","Home"],["profile","Profil"],["fanbase","Fanbase"],["gallery","Gallery"],["live","Live"],["social","Sosmed"],["streaming","Streaming"],["about","About"],["saluran","Saluran"]];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const navLinks=items=>items.map(([id,label])=>`<a href="${id==="streaming"?"/streaming":"#"+id}" data-p="${id}">${label}</a>`).join("");
@@ -242,11 +328,46 @@ function reveal(){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIn
 addEventListener("pointermove",e=>{const x=(e.clientX/innerWidth-.5)*40,y=(e.clientY/innerHeight-.5)*40;$(".o1").style.transform=`translate(${x}px,${y}px)`;$(".o2").style.transform=`translate(${-x}px,${-y}px)`});
 // Supabase REST (read-only, anon)
 const ok=()=>window.SB_URL&&!window.SB_URL.includes("XXXX");
-async function q(t,qs){if(!ok())return null;try{const r=await fetch(`${SB_URL}/rest/v1/${t}?${qs}`,{cache:"no-store",headers:SB_ANON.startsWith("eyJ")?{apikey:SB_ANON,Authorization:"Bearer "+SB_ANON}:{apikey:SB_ANON}});return r.ok?await r.json():null}catch(e){return null}}
+async function q(t,qs){if(!ok())return null;try{const r=await fetch(`${SB_URL}/rest/v1/${t}?${qs}`,{signal:typeof AbortSignal!=="undefined"&&AbortSignal.timeout?AbortSignal.timeout(15000):undefined,cache:"no-store",headers:SB_ANON.startsWith("eyJ")?{apikey:SB_ANON,Authorization:"Bearer "+SB_ANON}:{apikey:SB_ANON}});return r.ok?await r.json():null}catch(e){return null}}
 const FB=["tica","tica2","tica3","tica4","kafreya","kafreya2","RAWR","love","kirakirajpg","kirakira2jpg","trisha1","trisha2","trisha3","trisha4","trisha5","trisha6","trisha7","trisha8"].map(n=>({url:`img/${n}.jpg`}));
-function ph(el,list){el.innerHTML=list.map(p=>`<img loading="lazy" src="${esc(p.url)}" alt="${esc(p.caption||"Trisha")}">`).join("")}
-async function photos(){const d=await q("photos","select=url,caption,featured&order=created_at.desc&limit=200");const all=d&&d.length?d:FB;
- ph($("#recent"),(d&&d.length?d.filter(x=>x.featured).concat(d.filter(x=>!x.featured)):FB).slice(0,9));ph($("#all"),all)}
+function ph(el,list){
+ const html=list.map(p=>{
+   const src=p.object_path?SB_URL.replace(/\/+$/,'')+'/storage/v1/object/public/td-home-social/'+p.object_path:p.url;
+   const label=p.platform?p.platform+' · '+new Date(p.posted_at).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short'}):'';
+   const img='<img loading="lazy" tabindex="0" role="button" src="'+esc(src)+'" alt="'+esc(label?'Foto Trisha di '+label:p.caption||'Trisha')+'">';
+   if(!p.platform)return img;
+   return '<figure>'+img+(/^https:\/\/(x\.com|www\.instagram\.com|www\.tiktok\.com)\//.test(p.source_url)?
+     '<a target="_blank" rel="noopener noreferrer" title="Lihat postingan asli" href="'+esc(p.source_url)+'">'+esc(label)+' ↗</a>':'')+'</figure>';
+ }).join('');
+ if(el._shown!==html){el.innerHTML=html;el._shown=html}
+}
+let manual=[],autoPhotos=[],loadingPhotos=false;
+function showLatest(){
+ const fallback=manual.length?[...manual.filter(x=>x.featured),...manual.filter(x=>!x.featured)]:FB;
+ ph($('#recent'),autoPhotos.length?autoPhotos:fallback.slice(0,9));
+}
+async function photos(){
+ const d=await q("photos","select=url,caption,featured&order=created_at.desc&limit=200");
+ if(Array.isArray(d))manual=d;
+ ph($("#all"),manual.length?manual:FB);showLatest()
+}
+async function latestPhotos(){
+ if(loadingPhotos||document.hidden||!$('#home').classList.contains('on'))return;
+ loadingPhotos=true;
+ try{
+ const rows=await q('td_home_social','select=platform,posted_at,source_url,object_path&hidden=eq.false&order=posted_at.desc,position_no.asc,photo_id.asc&limit=9');
+ if(Array.isArray(rows)){
+   autoPhotos=rows.filter(p=>/^[0-9a-f]{64}\.(jpg|webp|png)$/.test(p.object_path));
+   showLatest();
+ }
+ }finally{loadingPhotos=false}
+}
+document.addEventListener('keydown',e=>{
+ if((e.key==='Enter'||e.key===' ')&&e.target.matches('.photos img')){e.preventDefault();e.target.click()}
+});
+document.addEventListener('visibilitychange',latestPhotos);
+addEventListener('hashchange',()=>queueMicrotask(latestPhotos));
+setInterval(latestPhotos,60000);
 const ago=t=>{const m=(Date.now()-new Date(t))/6e4;return m<60?Math.max(1,~~m)+" mnt":m<1440?~~(m/60)+" jam":~~(m/1440)+" hari"};
 const k=n=>n==null?"-":n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+"K":n;
 async function tweets(){const d=await q("tweets","select=*&order=created_at.desc&limit=6");
@@ -254,6 +375,8 @@ async function tweets(){const d=await q("tweets","select=*&order=created_at.desc
  if(d&&d.length){lastSync=Math.max(...d.map(t=>+new Date(t.updated_at||t.created_at)));tick()}}
 let lastSync=0;const tick=()=>{if(lastSync)$("#upd").textContent="data disinkron "+ago(lastSync)+" lalu"};setInterval(tick,3e4);
 async function live(){const d=await q("live_status","select=*&id=eq.1");const s=d&&d[0],on=!!(s&&s.is_live);
+ if(!s)return;
+ dispatchEvent(new CustomEvent("td-idn",{detail:on}));
  $("#livebox").classList.toggle("on",on);$("#ldot").textContent=on?"LIVE SEKARANG":"OFFLINE";$("#lt").textContent=on?(s.title||"Trisha lagi live!"):"Trisha belum live nih";
  $("#lbtn").textContent=on?"Tonton live sekarang!":"Ditunggu live selanjutnya ya!";$("#lbtn").href=on&&s.url?s.url:"https://www.idn.app/jkt48_trisha"}
 async function replays(){const d=await q("replays","select=*&order=created_at.desc&limit=30");
@@ -337,7 +460,152 @@ function setChannel(url){
  })}
 setChannel(WA_URL);
 fetch("/api/stream?action=channel").then(r=>r.json()).then(d=>{if(d.url)setChannel(d.url)}).catch(()=>{});
-kb();route();photos();tweets();live();replays();
+kb();route();latestPhotos();photos();tweets();
+(() => {
+const get=id=>document.getElementById(id), panel=get("tdPanel"), key="trishaa:", motion=matchMedia("(prefers-reduced-motion:reduce)");
+const read=(k,f=null)=>{try{return JSON.parse(localStorage.getItem(key+k))??f}catch{return f}};
+function save(k,v){try{localStorage.setItem(key+k,JSON.stringify(v))}catch{}}
+const wib=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function log(msg){
+ const rows=read('log',[]);
+ if(Array.isArray(rows)&&rows[0]?.msg!==msg)save("log",[{msg,at:Date.now()},...rows].slice(0,20));
+}
+function listLog(){
+ const box=get("tdLog");box.replaceChildren();
+ const rows=read("log",[]);
+ if(!Array.isArray(rows)||!rows.length){box.textContent="Belum ada aktivitas.";return}
+ for(const r of rows){if(!r||!Number.isFinite(r.at))continue;
+ const li=document.createElement('li');li.textContent=r.msg+' · '+wib.format(r.at)+' WIB';box.append(li)}
+}
+get('tdClear').onclick=()=>{save("log",[]);listLog()};
+let toastTimer;
+function toast(msg,link=false){
+ const box=get('tdToast');box.querySelector("p").textContent=msg;box.querySelector('a').hidden=!link;
+ box.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>box.hidden=true,link?12000:4500)
+}
+get('tdToast').onclick=()=>get('tdToast').hidden=true;
+document.querySelector('.tdPrefs').onclick=()=>{listLog();panel.showModal()};
+panel.querySelector('.tdClose').onclick=()=>panel.close();
+panel.addEventListener('click',e=>{if(e.target===panel){const a=panel.getBoundingClientRect();if(e.clientX<a.left||e.clientX>a.right||e.clientY<a.top||e.clientY>a.bottom)panel.close()}});
+function skin(id){
+ const colors={sakura:'#fff8fb',midnight:'#141526',ayo:'#fffdef',snow:'#f4faff'};
+ if(!Object.hasOwn(colors,id))id='sakura';
+ document.documentElement.dataset.theme=id;
+ document.querySelector('meta[name=theme-color]').content=colors[id];
+ panel.querySelectorAll('[data-skin]').forEach(b=>b.setAttribute("aria-pressed",String(id===b.dataset.skin)));
+}
+skin(read("theme","sakura"));
+panel.querySelectorAll("[data-skin]").forEach(b=>b.onclick=()=>{
+ skin(b.dataset.skin);save('theme',b.dataset.skin);log('Tema '+b.textContent);listLog()
+});
+function pageLog(){
+ const page=document.querySelector('.track a.on');if(page)log('Buka '+page.textContent)
+}
+addEventListener('hashchange',pageLog);pageLog();
+document.addEventListener('click',e=>{if(e.target.closest('[data-p=streaming]'))log("Buka Streaming");if(e.target.matches('.photos img'))log('Lihat foto')});
+const intro=get('tdIntro');
+try{if(sessionStorage.getItem('tdSeen')||location.hash&&location.hash!=='#home')intro.hidden=true;sessionStorage.setItem("tdSeen","1")}catch{}
+setTimeout(()=>intro.remove(),1000);
+let taps=0,reset;
+function confetti(){
+ if(motion.matches)return;
+ for(let i=0;i<57;i++){
+ const p=document.createElement('i');p.setAttribute('aria-hidden','true');
+ p.style.cssText='position:fixed;z-index:101;pointer-events:none;top:-18px;left:'+Math.random()*99+'%;width:7px;height:12px;border-radius:2px;background:'+['#fe85b7','#ffc446','#89d9ee','#b69dff'][i%4];
+ document.body.append(p);
+ const anim=p.animate([{transform:'rotate(0)'},{transform:'translate('+Math.round(Math.random()*150-75)+'px,106vh) rotate('+Math.round(Math.random()*800+300)+'deg)'}],{delay:Math.random()*950,duration:1850+Math.random()*1450,easing:'ease-in'});
+ anim.onfinish=()=>p.remove();
+ }
+}
+function secret(){
+ clearTimeout(reset);reset=setTimeout(()=>taps=0,1100);
+ if(++taps<5)return;
+ taps=0;const a=get('tdMiaw');a.currentTime=0;
+ a.play().then(()=>{toast("Ayo Senyumlah, versi miaw! 🐾");confetti();log("Menemukan rahasia miaw")}).catch(()=>toast("Audio miaw belum bisa diputar."));
+}
+document.querySelector(".brand").addEventListener("click",secret);
+document.querySelector(".avatar").addEventListener('click',secret);
+let promptEvent=window.tdInstallEvent;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();promptEvent=e});
+const install=get('tdInstall');
+install.hidden=matchMedia('(display-mode:standalone)').matches||!!navigator.standalone;
+install.onclick=async()=>{
+ const h=get('tdHelp');
+ if(promptEvent){try{await promptEvent.prompt();await promptEvent.userChoice;return}catch{}finally{promptEvent=null}}
+ h.hidden=false;h.textContent="iPhone: buka di Safari, ketuk Bagikan lalu Tambah ke Layar Utama. Android: buka menu ⋮ di Chrome, pilih Tambahkan ke layar utama atau Instal aplikasi. Di PC, cek menu instalasi browser.";
+};
+addEventListener("appinstalled",()=>{install.hidden=true;get('tdHelp').hidden=true});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/td-worker.js').catch(()=>{});
+let liveWas=false;
+window.addEventListener('td-idn',e=>{
+ const on=e.detail;
+ if(on&&!liveWas&&(!read('liveSeen')||Date.now()-read('liveSeen')>3600000)){
+   toast("Trisha lagi live di IDN!",true);save("liveSeen",Date.now())
+ }
+ if(!on)save("liveSeen",0);liveWas=on;
+});
+const card=get('tdFeature'),pic=card.querySelector('img'),clock=card.querySelector('.tdClock'),nums=clock.querySelectorAll('b');
+let items=[],activeKey='',calendarHref='',anniversary='',seenDay='';
+function party(){
+ const day=new Date(Date.now()+7*3600000).toISOString().slice(0,10),md=day.slice(5);
+ if((md==='02-16'||md===anniversary)&&seenDay!==day&&read('party')!==day){
+  seenDay=day;save("party",day);confetti();if(get("tdToast").hidden)toast(md==='02-16'?'Selamat ulang tahun, Trisha! 🎂':'Selamat anniversary! 🎉')
+ }
+}
+function cleanUrl(str){
+ try{const url=new URL(str,location.origin);return str&&url.protocol==='https:'&&!url.username&&!url.password?url.href:''}catch{return ''}
+}
+function calendar(ev,url){
+ const fmt=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z/,'Z');
+ const title=ev.title.replace(/[\r\n]/g,' ').replace(/[\\,;]/g,x=>'\\'+x);
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//TrishaaDaily//Jadwal//ID','BEGIN:VEVENT','UID:'+ev.id+'@trishaa-daily.vercel.app','DTSTAMP:'+fmt(Date.now()),'DTSTART:'+fmt(ev.starts_at),'DTEND:'+fmt(ev.ends_at),'SUMMARY:'+title];
+ if(url)lines.push('URL:'+url);
+ lines.push('END:VEVENT','END:VCALENDAR','');
+ if(calendarHref)URL.revokeObjectURL(calendarHref);
+ calendarHref=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}));
+ get('tdCal').href=calendarHref
+}
+get('tdCal').onclick=()=>log("Simpan acara ke kalender");
+get('tdDetail').onclick=()=>log("Buka detail acara");
+function tickEvent(){
+ const now=Date.now(),ev=items.find(a=>Date.parse(a.ends_at)>now);
+ if(!ev){card.hidden=true;activeKey='';return}
+ const diff=Math.ceil((Date.parse(ev.starts_at)-now)/1000),running=diff<=0;
+ const id=JSON.stringify(ev)+running;
+ if(activeKey!==id){
+ activeKey=id;card.hidden=false;get("tdEvent").textContent=ev.title;
+ const src=cleanUrl(ev.banner_url),link=cleanUrl(ev.link);
+ pic.hidden=!src;card.classList.toggle('noPic',!src);
+ pic.onerror=()=>{pic.hidden=true;card.classList.add('noPic')};
+ if(src)pic.src=src;else pic.removeAttribute('src');
+ card.querySelector('.tdKicker').textContent=running?'Sedang berlangsung':'Agenda terdekat';
+ get('tdDate').textContent=wib.format(new Date(ev.starts_at))+' WIB';
+ const a=get('tdDetail');a.hidden=!link;a.href=link||'#home';
+ clock.style.display=running?'none':'flex';get("tdCal").hidden=running;
+ calendar(ev,link);
+ }
+ if(!running)[Math.floor(diff/86400),Math.floor(diff/3600)%24,Math.floor(diff/60)%60,diff%60].forEach((v,i)=>nums[i].textContent=String(v).padStart(2,'0'));
+}
+let polling=false;
+async function refresh(){
+ if(polling||document.hidden)return;
+ polling=true;
+ try{
+ const [data,state]=await Promise.all([q("td_home_schedule","select=id,title,starts_at,ends_at,banner_url,link&published=eq.true&ends_at=gt."+encodeURIComponent(new Date().toISOString())+"&order=starts_at.asc,id.asc&limit=24"),q("td_home_state","select=*&id=eq.1")]);
+ if(Array.isArray(data)){items=data;tickEvent()}
+ const st=state?.[0];anniversary=st?.anniversary||'';
+ const status=get('botStatus'),age=(Date.now()-Date.parse(st?.bot_seen))/1000;
+ status.dataset.healthy=String(age>=-60&&age<180);
+ status.textContent=!Number.isFinite(age)?"Bot · Belum ada data":age<180&&age>=-60?"Bot · Online":"Bot · Offline atau sinkronisasi tertunda";
+ if(st?.bot_seen)status.title='Sinyal terakhir: '+wib.format(new Date(st.bot_seen))+' WIB';
+ party()
+ }finally{polling=false}
+}
+setInterval(()=>{if(!document.hidden)tickEvent()},1000);
+setInterval(refresh,60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden){tickEvent();refresh()}});
+refresh();setTimeout(party,1050);
+})();
+live();replays();
 setInterval(tweets,3e5);setInterval(live,6e4);setInterval(replays,3e5);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){tweets();live()}});
 </script></body></html>

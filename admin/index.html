@@ -1,9 +1,22 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin · TrishaaDaily</title><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/td.css"><link rel="stylesheet" href="/panggung.css"></head><body class="admin"><header><nav><a class="brand" href="/#home">TrishaaDaily</a><div class="row"><a href="/#home">Home</a><a href="/katalog">Katalog</a><a class="pill mint" href="/#saluran">Saluran</a></div></nav></header><main class="wrap"><div id="msg" class="notice status" role="status"></div>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin · TrishaaDaily</title><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/td.css"><link rel="stylesheet" href="/panggung.css"><style>
+#tabs{display:flex;flex-wrap:wrap;gap:7px}
+#schedule[hidden],#schedule [hidden]{display:none!important}
+#schedule .tdColumns{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:22px}
+#schedule :is(form,.stack,.card,input){min-width:0}
+#schedule :is(label,.stack){display:grid;gap:12px}
+#schedule input{width:100%;max-width:100%;box-sizing:border-box}
+#schedule .tdCheck{display:flex;gap:10px;align-items:center}
+#schedule .tdCheck input{width:18px;height:18px;accent-color:#ce4386}
+#tdList article{padding:16px;border-radius:17px;background:#fff5fa;display:grid;gap:10px;overflow-wrap:anywhere}
+#tdList small{color:#75546b}
+#tdPreview{width:100%;max-height:220px;object-fit:contain;border-radius:14px;background:#fff4fa}
+@media(max-width:800px){#schedule .tdColumns{grid-template-columns:minmax(0,1fr)}}
+#tdSocialList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr));gap:14px;max-height:480px;overflow:auto}#tdSocialList article{display:grid;gap:6px;min-width:0}#tdSocialList img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px}#tdSocialList button{padding:9px;font-size:.8rem}</style></head><body class="admin"><header><nav><a class="brand" href="/#home">TrishaaDaily</a><div class="row"><a href="/#home">Home</a><a href="/katalog">Katalog</a><a class="pill mint" href="/#saluran">Saluran</a></div></nav></header><main class="wrap"><div id="msg" class="notice status" role="status"></div>
 <form id="signin" class="compact card"><span class="eyebrow">TrishaaDaily · Admin</span><h1>Selamat datang</h1><label>Email admin<input type="email" name="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button>Masuk ke dashboard</button></form>
 <section hidden id="app">
 <div class="intro spread"><div><span class="eyebrow">TrishaaDaily / Admin</span><h1>Kelola konten</h1></div><button id="logout" class="soft">Keluar</button></div>
-<div class="tabs" id="tabs"><button data-tab="gallery">Galeri</button><button data-tab="replay">Replay</button><button data-tab="live">Streaming</button><button data-tab="links">Saluran</button></div>
-<section class="panel stack" id="gallery"><form id="upload" class="card"><h2>Tambah foto</h2><p>Unggah beberapa foto sekaligus. Sematkan foto pilihan agar tampil lebih awal di Home.</p><input name="photos" aria-label="Pilih foto" type="file" accept="image/*" multiple required><div><button>Unggah foto</button></div></form><div class="card stack"><h2 id="photoCount">Galeri</h2><div id="photos" class="photos"></div></div></section>
+<div class="tabs" id="tabs"><button data-tab="gallery">Galeri</button><button data-tab="replay">Replay</button><button data-tab="live">Streaming</button><button data-tab="schedule">Jadwal</button><button data-tab="links">Saluran</button></div>
+<section class="panel stack" id="gallery"><section class="card stack"><div class="spread"><h2>Latest Photos</h2><button class="soft" id="tdSocialRefresh">Perbarui</button></div><p>Home menampilkan 9 foto terbaru dari bot. Sembunyikan foto di sini untuk mengeluarkannya dari Home. File tetap ada di penyimpanan publik sampai dirotasi.</p><div id="tdSocialList"></div></section><form id="upload" class="card"><h2>Tambah foto</h2><p>Unggah beberapa foto sekaligus. Pin mengatur urutan cadangan di Home saat foto otomatis kosong.</p><input name="photos" aria-label="Pilih foto" type="file" accept="image/*" multiple required><div><button>Unggah foto</button></div></form><div class="card stack"><h2 id="photoCount">Galeri</h2><div id="photos" class="photos"></div></div></section>
 <section class="panel two" id="replay" hidden><form id="addReplay" class="card"><h2>Tambah replay</h2><label>Judul<input name="title" required placeholder="Live Trisha"></label><label>Tanggal dan jam<input name="date_text" placeholder="13 Des 2026 · 19.00 WIB"></label><label>Platform<input name="platform" value="IDN"></label><label>Link replay<input name="url" type="url" pattern="https://.+" placeholder="https://…" required></label><label>Catatan (opsional)<input name="note"></label><button>Simpan replay</button></form><div class="card stack"><h2>Daftar replay</h2><div id="replays"></div></div></section>
 <section class="panel stack" id="live" hidden>
 <div class="card stack" id="editor"><div class="spread"><h2 id="formTitle">Buat acara</h2><a href="/streaming" target="_blank" rel="noopener" class="pill soft">Lihat jadwal ↗</a></div>
@@ -32,5 +45,25 @@
 <form id="issue"><label>Jumlah token (1–100 per batch)<input name="count" type="number" min="1" max="100" value="1" required></label><div><button>Buat token</button></div></form>
 <div class="stack" hidden id="newCodes"><strong id="batchTitle"></strong><small>Salin sekarang. Kode lengkap hanya muncul setelah dibuat. Satu kode untuk satu akun.</small><textarea readonly id="codes" rows="5" aria-label="Kode baru"></textarea><div class="actions"><button id="copy">Salin semua</button><button class="soft" id="save">Unduh TXT</button><button id="clear" class="soft">Sembunyikan</button></div></div>
 <div class="spread"><h2>Riwayat token</h2><button class="soft" id="reload">Perbarui</button></div><div id="passes"></div><div class="actions"><button id="prev" class="soft">Sebelumnya</button><button id="next" class="soft">Berikutnya</button></div></div></div></section>
+<section class="panel stack" id="schedule" hidden>
+<div class="tdColumns">
+<form id="tdEdit" class="card stack">
+<span class="eyebrow">Home · WIB</span><h2 id="tdHeading">Tambah jadwal</h2>
+<p>Home menampilkan satu acara terdekat sampai waktu selesai. Acara berikutnya muncul otomatis.</p>
+<label>Nama acara<input required name="title" maxlength="110" placeholder="Contoh • Live IDN bareng Trisha"></label>
+<label>Mulai (WIB)<input required type="datetime-local" name="starts"></label>
+<label>Selesai (WIB)<input required type="datetime-local" name="ends"></label>
+<label>Banner (opsional)<input type="file" name="banner" accept="image/jpeg,image/png,image/webp"></label>
+<small>JPG, PNG atau WebP hingga 5 MB. Banner horizontal paling pas.</small>
+<img id="tdPreview" hidden alt="Pratinjau banner">
+<label class="tdCheck" id="tdRemoveWrap" hidden><input type="checkbox" name="remove"> Lepas banner lama</label>
+<label>Tautan acara (opsional)<input type="text" name="link" placeholder="/streaming atau https://…"></label>
+<label class="tdCheck"><input type="checkbox" name="published" checked> Tampilkan di Home</label>
+<div class="actions"><button type="submit">Simpan jadwal</button><button type="button" id="tdCancel" class="soft">Batal</button></div>
+</form>
+<div class="stack"><div class="card stack"><div class="spread"><h2>Daftar jadwal</h2><button class="soft" id="tdReload">Perbarui</button></div><div id="tdList" class="stack"></div></div>
+<form class="card stack" id="tdAnniv"><h2>Confetti anniversary</h2><p>Ulang tahun Trisha otomatis setiap 16 Februari. Untuk perayaan tambahan, pilih tanggal. Tahun diabaikan.</p>
+<label>Tanggal anniversary<input type="date" name="anniv"></label><div class="actions"><button>Simpan tanggal</button><button class="soft" type="button" id="tdOff">Nonaktifkan</button></div></form></div>
+</div></section>
 <section class="panel card stack" hidden id="links"><h2>Tautan saluran WhatsApp</h2><form id="channel"><label>Link undangan untuk tombol Gabung Saluran<input type="url" name="url" required placeholder="https://whatsapp.com/channel/…"></label><div><button>Simpan tautan</button></div></form></section>
-</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=card6"></script></body></html>
+</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=home3"></script></body></html>

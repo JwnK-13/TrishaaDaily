@@ -14,6 +14,7 @@ async function tab(t){
  for(const b of all('[data-tab]')){const on=b.dataset.tab===t;b.classList.toggle('active',on);$('#'+b.dataset.tab).hidden=!on}
  if(t==='gallery')await photos();
  else if(t==='replay')await replays();
+ else if(t==='schedule')await tdLoad();
  else await adminList(t==='live')
 }
 all('[data-tab]').forEach(b=>b.onclick=()=>task(()=>tab(b.dataset.tab)));
@@ -34,7 +35,32 @@ submit('#upload',async(_,f)=>{
  }
  f.reset();await photos();msg('Foto tersimpan.')
 });
+async function tdSocial(){
+ const box=$('#tdSocialList');box.textContent='Memuat foto…';
+ try {
+  const rows=await unwrap(sb.from('td_home_social').select('*').order('posted_at',{ascending:false}).order('position_no').limit(30));
+  box.textContent=rows.length?'':'Belum ada foto otomatis. Home memakai foto galeri.';
+  for(const row of rows){
+   const item=el('article',''),img=new Image();
+   img.src=sb.storage.from('td-home-social').getPublicUrl(row.object_path).data.publicUrl;
+   img.alt=row.platform;img.loading='lazy';
+   const go=el('a',row.platform+' ↗');
+   if(/^https:\/\/(x\.com|www\.instagram\.com|www\.tiktok\.com)\//.test(row.source_url)){
+    go.href=row.source_url;go.target='_blank';go.rel='noopener noreferrer'
+   }
+   const toggle=btn(row.hidden?'Tampilkan':'Sembunyikan',async()=>{
+    await unwrap(sb.from('td_home_social').update({hidden:!row.hidden}).eq('photo_id',row.photo_id).select('photo_id').single());
+    await tdSocial()
+   },'soft');
+   item.append(img,go,el('small',tdFmt(row.posted_at)),toggle);
+   if(row.hidden)img.style.opacity='.45';
+   box.append(item)
+  }
+ }catch(e){box.textContent='Cek 01-home-fix.sql dan akses foto otomatis. '+e.message}
+}
+$('#tdSocialRefresh').onclick=()=>task(tdSocial);
 async function photos(){
+ void tdSocial();
  const rows=await unwrap(sb.from('photos').select('*').order('created_at',{ascending:false}));
  $('#photoCount').textContent='Galeri · '+rows.length+' foto';$('#photos').replaceChildren();
  for(const p of rows){
@@ -214,4 +240,102 @@ async function passes(){
 }
 $('#prev').onclick=()=>task(()=>{offset=Math.max(0,offset-50);return passes()});
 $('#next').onclick=()=>task(()=>{offset+=50;return passes()});$('#reload').onclick=()=>task(passes);
+
+const tdForm=$('#tdEdit'),tdPreview=$('#tdPreview');
+let editing=null,blobUrl='',tdBusy=false;
+const tdTime=iso=>new Date(Date.parse(iso)+7*3600000).toISOString().slice(0,16);
+const tdISO=value=>new Date(value+'+07:00').toISOString();
+const tdFmt=iso=>new Date(iso).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'})+' WIB';
+function tdShow(){
+ if(blobUrl)URL.revokeObjectURL(blobUrl);
+ const file=tdForm.elements.banner.files[0];
+ blobUrl=file?URL.createObjectURL(file):'';
+ const src=blobUrl||(tdForm.elements.remove.checked?'':editing?.banner_url);
+ tdPreview.hidden=!src;
+ if(src)tdPreview.src=src;else tdPreview.removeAttribute('src');
+ $('#tdRemoveWrap').hidden=!editing?.banner_url||!!file;
+}
+function tdEdit(row=null){
+ tdForm.reset();editing=row;
+ $('#tdHeading').textContent=row?'Edit jadwal':'Tambah jadwal';
+ if(row){
+  const f=tdForm.elements;f.title.value=row.title;f.starts.value=tdTime(row.starts_at);f.ends.value=tdTime(row.ends_at);
+  f.published.checked=row.published;f.link.value=row.link||'';
+ }
+ tdShow()
+}
+tdForm.elements.banner.onchange=tdShow;tdForm.elements.remove.onchange=tdShow;
+$('#tdCancel').onclick=()=>tdEdit();
+$('#tdReload').onclick=()=>task(tdLoad);
+async function tdLoad(){
+ const box=$('#tdList');box.textContent='Memuat jadwal…';
+ try{
+ const owner=await unwrap(sb.rpc('td_home_owner'));
+ if(!owner)throw Error('UID akun ini belum terdaftar sebagai admin jadwal.');
+ const [rows,st]=await Promise.all([unwrap(sb.from('td_home_schedule').select('*').order('starts_at')),unwrap(sb.from('td_home_state').select('anniversary').eq('id',1).single())]);
+ $('#tdAnniv').elements.anniv.value=st.anniversary?'2000-'+st.anniversary:'';
+ box.textContent=rows.length?'':'Belum ada jadwal. Home tampil seperti biasa.';
+ for(const row of rows){
+  const item=el('article',''),links=el('div','','actions'),now=Date.now();
+  const state=!row.published?'Draf':Date.parse(row.ends_at)<=now?'Selesai':Date.parse(row.starts_at)<=now?'Berlangsung':'Terbit';
+  item.append(el('small',state+' · '+tdFmt(row.starts_at)),el('strong',row.title),el('small','Sampai '+tdFmt(row.ends_at)));
+  links.append(btn('Edit',async()=>{tdEdit(row);tdForm.scrollIntoView({block:'center'});tdForm.elements.title.focus()},'soft'),
+   btn(row.published?'Sembunyikan':'Terbitkan',async()=>{
+    await unwrap(sb.from('td_home_schedule').update({published:!row.published}).eq('id',row.id).select('id').single());
+    if(editing?.id===row.id)tdForm.elements.published.checked=!row.published;
+    await tdLoad()
+   },'soft'),
+   btn('Hapus',async()=>{
+    if(!confirm('Hapus jadwal “'+row.title+'”?'))return;
+    await unwrap(sb.from('td_home_schedule').delete().eq('id',row.id).select('id').single());
+    if(editing?.id===row.id)tdEdit();
+    if(row.banner_path)await tdCleanup(row.banner_path);
+    await tdLoad()
+   },'danger'));
+  item.append(links);box.append(item)
+ }
+ }catch(e){box.textContent='Cek pemasangan 01-home-fix.sql dan UID admin. '+e.message;throw e}
+}
+async function tdCleanup(path){
+ if(!/^[0-9a-f-]+\.(png|jpg|webp)$/.test(path))return;
+ const {error}=await sb.storage.from('td-home-banners').remove([path]);
+ if(error)msg('Perubahan tersimpan. Cek banner lama di Storage.')
+}
+submit('#tdEdit',async(d,f)=>{
+ if(tdBusy)return;
+ const current=editing, file=f.elements.banner.files[0];
+ const title=d.title.trim(),starts_at=tdISO(d.starts),ends_at=tdISO(d.ends);
+ if(!title||ends_at<=starts_at)throw Error('Isi nama acara dan pastikan waktu selesai setelah mulai.');
+ let link=null;
+ if(d.link.trim()){
+  const u=new URL(d.link.trim(),location.origin);
+  if(u.protocol!=='https:'||u.username||u.password)throw Error('Pakai link HTTPS atau /streaming.');
+  link=u.href;
+ }
+ const allowed={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+ if(file&&(!allowed[file.type]||file.size>5242880))throw Error('Gunakan JPG, PNG, atau WebP maksimal 5 MB.');
+ let banner_path=d.remove?null:current?.banner_path||null,banner_url=d.remove?null:current?.banner_url||null;
+ tdBusy=true;
+ try{
+  if(file){
+   const storage=sb.storage.from('td-home-banners');
+   banner_path=crypto.randomUUID()+'.'+allowed[file.type];
+   await unwrap(storage.upload(banner_path,file,{contentType:file.type}));
+   banner_url=storage.getPublicUrl(banner_path).data.publicUrl;
+  }
+  const input={title,starts_at,ends_at,published:!!d.published,link,banner_path,banner_url};
+  const table=sb.from('td_home_schedule');
+  const result=await (current?table.update(input).eq('id',current.id):table.insert(input)).select('id').single();
+  if(result.error)throw result.error;
+  if(editing===current)tdEdit();
+  msg('Jadwal tersimpan. Home diperbarui dalam satu menit.');
+  if(current?.banner_path&&current.banner_path!==banner_path)await tdCleanup(current.banner_path);
+  await tdLoad()
+ }finally{tdBusy=false}
+});
+submit('#tdAnniv',async d=>{
+ await unwrap(sb.from('td_home_state').update({anniversary:d.anniv?d.anniv.slice(5):null}).eq('id',1).select('id').single());
+ msg(d.anniv?'Tanggal anniversary tersimpan.':'Confetti anniversary dinonaktifkan.')
+});
+$('#tdOff').onclick=()=>{$('#tdAnniv').elements.anniv.value='';$('#tdAnniv').requestSubmit()};
 task(async()=>{if(!window.supabase||!window.SB_URL||!window.SB_ANON)throw Error('Periksa koneksi dan config.js.');sb=supabase.createClient(SB_URL,SB_ANON);await start()});
