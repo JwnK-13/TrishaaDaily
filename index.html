@@ -73,19 +73,45 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 .pts{display:grid;gap:10px;text-align:left;margin:6px 0 26px}.pts div{padding:14px 16px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}.pts b{display:block;font-size:.95rem}.pts span{color:var(--mute);font-size:.88rem;line-height:1.5}
 .wab{background:linear-gradient(135deg,#25D366,#128C7E)!important;margin:0!important}.wab:hover{box-shadow:0 12px 28px rgba(37,211,102,.4)!important}.big{padding:15px 34px;font-size:1rem}.note{font-size:.8rem;color:var(--mute);margin-top:12px}
 .wa{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:34px;padding:22px 26px;border-radius:var(--r);background:linear-gradient(120deg,#f0fdf4,#fff 60%,var(--soft));border:1px solid #bbf7d0}.wa b{font-size:1.05rem}.wa p{color:var(--mute);font-size:.9rem;margin-top:4px;max-width:420px;line-height:1.5}
-@media(max-width:420px){.bar a{padding:9px 7px;font-size:.64rem}}
+
  
 .menu a[data-p=saluran],.bar a[data-p=saluran]{background:#d6f7df;color:#11653d;font-weight:800}
 .menu a[data-p=saluran]:is(:hover,.on),.bar a[data-p=saluran].on{background:#a2ebc2;color:#094727}
 .studio{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;margin:18px 0 10px;padding:30px;border-radius:22px;background:radial-gradient(circle at 84% 112%,#ffc5e1,transparent 39%),linear-gradient(120deg,#fff,#ffeaf5);border:1px solid var(--line)}
 .studio small{color:#a33268;text-transform:uppercase;font-size:.7rem;letter-spacing:.15em;font-weight:800}
 .studio h2{margin:9px 0 6px;font-size:clamp(1.2rem,3vw,1.6rem);letter-spacing:-.04em}.studio p{max-width:480px;line-height:1.6;color:#68566a;font-size:.9rem}.studio a.btn{margin:0}
-@media(max-width:1120px){.menu a{font-size:.81rem;padding:8px}}
-@media(max-width:940px){.bar{display:flex;width:min(96vw,570px);justify-content:space-evenly}.menu{display:none}.bar a{font-size:clamp(10px,2.6vw,12px);padding:11px 4px}.menu a[data-p=saluran]{display:block}nav{justify-content:center}}
-@media(max-width:360px){.bar{flex-wrap:wrap;border-radius:22px}.bar a{padding:7px 6px}body{padding-bottom:110px}}
+.menu{align-items:center;white-space:nowrap;margin-left:auto}
+.more{position:relative}
+.more button{font:500 .92rem 'Plus Jakarta Sans',system-ui,sans-serif;display:flex;align-items:center;gap:7px;padding:8px 14px;cursor:pointer;color:var(--mute);background:transparent;border:0;border-radius:99px;transition:.2s}
+.more button:hover,.more button[aria-expanded=true]{background:var(--soft);color:var(--ink)}
+.more button.selected{background:var(--ink);color:white}
+.more button::after,.slide::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(45deg);margin-top:-3px;transition:transform .2s}
+.more button[aria-expanded=true]::after{transform:rotate(225deg);margin-top:3px}
+#extraMenu{position:absolute;right:0;top:calc(100% + 12px);width:187px;max-height:calc(100dvh - 88px);overflow-y:auto;padding:7px;border:1px solid var(--line);border-radius:19px;background:#fff;box-shadow:0 14px 36px #5020381a}
+#extraMenu a{display:flex;align-items:center;min-height:42px;border-radius:13px;color:var(--ink)}
+#extraMenu a.on{color:#932757;background:var(--soft);font-weight:700}
+#extraMenu a.on::after{content:"";margin-left:auto;width:7px;height:7px;border-radius:50%;background:#e95198}
+.menu :focus-visible,.bar :focus-visible{outline:2px solid #aa336e;outline-offset:-2px}
+@media(max-width:940px){
+ nav{justify-content:center}
+ .menu{display:none}
+ body{padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+ .bar{display:flex;width:min(96vw,640px);align-items:center;padding:5px;gap:0;background:rgba(255,255,255,.95)}
+ .track{display:flex;flex:1;min-width:0;gap:3px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity;border-radius:99px}
+ .track::-webkit-scrollbar{display:none}
+ .bar a{flex:none;display:flex;align-items:center;min-height:44px;font-size:.8rem;white-space:nowrap;padding:10px 13px;scroll-snap-align:center;color:#68576c}
+ .slide{background:none;border:none;display:grid;place-items:center;padding:0;width:30px;height:44px;flex:none;border-radius:99px;color:#96325f;cursor:pointer}
+ .slide::after{transform:rotate(-45deg);margin:0 3px 0 0;width:7px;height:7px}
+ .slide:first-child::after{transform:rotate(135deg);margin:0 0 0 3px}
+ .slide:disabled{opacity:.22;cursor:default}
+ .slide:active:not(:disabled){background:var(--soft)}
+}
+@media(prefers-reduced-motion:reduce){.more button,.more button::after{transition:none}}
+
+
 </style></head><body>
 <div class="vbg" id="vbg"><video id="vid" muted playsinline preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture disableremoteplayback></video></div><i class="orb o1"></i><i class="orb o2"></i>
-<nav><a class="brand" href="#home"><i></i>TrishaaDaily</a><div class="menu" id="menu"></div></nav>
+<nav aria-label="Navigasi utama"><a class="brand" href="#home"><i></i>TrishaaDaily</a><div class="menu" id="menu"></div></nav>
 
 <section class="page on" id="home"><div class="hero"><img class="avatar" src="img/logo.jpeg" alt="Trisha"><h1>Jazzlyn Trisha</h1><p>Fanmade website by TrishaaDaily &middot; JKT48 Gen 12</p><a class="btn" href="#profile">Lihat Profil</a> <a class="btn pk" href="#live">Cek Live</a></div>
 <h2 class="s rv">Tentang Trisha</h2><div class="card rv"><p>Memulai karier sejak 2023, Trisha dikenal ceria, hangat, dan penuh energi di panggung maupun di media sosial.</p><p>Dari trainee hingga member inti, perjalanannya terus ditemani fans yang setia.</p></div>
@@ -104,7 +130,7 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 <div class="chips"><span>Berdiri 2023</span><span>Birthday Project</span><span>Support Event</span><span>Charity &amp; Donation</span></div>
 <div class="acts"><div class="act"><svg viewBox="0 0 24 24"><path d="M12 8v13M4 12h16v9H4zM3 8h18v4H3zM12 8s-1-5-4-5-2 5 4 5zm0 0s1-5 4-5 2 5-4 5z"/></svg><h3>Birthday Project</h3><p>Kejutan dan dukungan untuk hari ulang tahun Trisha.</p></div>
 <div class="act"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.7 6.7 19.6l1.1-6L3.4 9.4l6-.8z"/></svg><h3>Support Event</h3><p>Hadir dan mendukung Trisha di setiap acara.</p></div>
-<div class="act"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 5.8-8 11-8 11z"/></svg><h3>Charity &amp; Donation</h3><p>Berbagi kebaikan bersama.</p></div></div>
+<div class="act"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 018-2.8A4.5 4.5 0 0120 10c0 5.8-8 11-8 11z"/></svg><h3>Charity &amp; Donation</h3><p>Berbagi kebaikan atas nama Trisha.</p></div></div>
 <div class="cta"><a target="_blank" rel="noopener" href="https://x.com/Tact_id">Join Fanbase</a></div></div></section>
 
 <section class="page" id="gallery"><h1 class="t">Gallery</h1><p class="sub">Ketuk foto untuk memperbesar.</p><div class="photos" id="all"></div></section>
@@ -129,17 +155,88 @@ footer{text-align:center;color:var(--mute);font-size:.82rem;padding:30px}
 <a class="btn wab big" data-wa target="_blank" rel="noopener">Gabung Saluran WhatsApp</a><p class="note">Gratis. Cukup buka tautan, lalu tekan Ikuti.</p></div></section>
 
 <footer>&copy; 2026 TrishaaDaily &middot; Fanmade, bukan situs resmi</footer>
-<div class="bar" id="bar"></div><div id="lb"><img alt=""></div>
+<div class="bar" id="bar" role="navigation" aria-label="Menu utama">
+<button class="slide" id="prevNav" type="button" aria-label="Geser menu ke kiri" aria-controls="track" disabled></button>
+<div class="track" id="track"></div>
+<button class="slide" id="nextNav" type="button" aria-label="Geser menu ke kanan" aria-controls="track"></button>
+</div><div id="lb"><img alt=""></div>
 <script src="config.js"></script>
 <script>
 // GANTI dengan link undangan saluran WhatsApp kamu
-const WA_URL="https://whatsapp.com/channel/ISI_LINK_SALURAN";
+const WA_URL="https://whatsapp.com/channel/0029VbBfbK2LdQebMQlVUu0j";
 const $=s=>document.querySelector(s),PG=[["home","Home"],["profile","Profil"],["fanbase","Fanbase"],["gallery","Gallery"],["live","Live"],["social","Sosmed"],["streaming","Streaming"],["about","About"],["saluran","Saluran"]];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-$("#menu").innerHTML=PG.map(p=>`<a href="${p[0]=='streaming'?'/streaming':'#'+p[0]}" data-p="${p[0]}">${p[1]}</a>`).join("");
-$("#bar").innerHTML=PG.filter(p=>!["fanbase","about"].includes(p[0])).map(p=>`<a href="${p[0]=='streaming'?'/streaming':'#'+p[0]}" data-p="${p[0]}">${p[1]}</a>`).join("");
+const navLinks=items=>items.map(([id,label])=>`<a href="${id==="streaming"?"/streaming":"#"+id}" data-p="${id}">${label}</a>`).join("");
+const mainIds=["home","profile","gallery","streaming"];
+$("#menu").innerHTML=navLinks(PG.filter(([id])=>mainIds.includes(id)))+
+  `<div class="more"><button type="button" id="moreBtn" aria-expanded="false" aria-controls="extraMenu">Lainnya</button>
+   <div id="extraMenu" hidden>${navLinks(PG.filter(([id])=>!mainIds.includes(id)&&id!=="saluran"))}</div></div>`+
+  navLinks(PG.filter(([id])=>id==="saluran"));
+const moreBtn=$("#moreBtn"), extra=$("#extraMenu"), track=$("#track"), prevNav=$("#prevNav"), nextNav=$("#nextNav");
+track.innerHTML=navLinks(PG);
+const menuGallery=$('#menu [data-p="gallery"]'), menuProfile=$('#menu [data-p="profile"]'), menuStream=$('#menu [data-p="streaming"]');
+function adaptDesktop(){
+ const compact=matchMedia("(max-width: 1200px)").matches;
+ const narrow=matchMedia("(max-width: 1030px)").matches;
+ const fan=extra.querySelector('[data-p="fanbase"]');
+ if(compact!==extra.contains(menuGallery)){
+  if(compact)fan.after(menuGallery);else menuStream.before(menuGallery);
+ }
+ if(narrow!==extra.contains(menuProfile)){
+  if(narrow)fan.before(menuProfile);else $("#menu [data-p=home]").after(menuProfile);
+ }
+ moreBtn.classList.toggle("selected",!!extra.querySelector(".on"));
+}
+adaptDesktop();
+function showExtra(open){
+ extra.hidden=!open;
+ moreBtn.setAttribute("aria-expanded",String(open));
+}
+moreBtn.addEventListener("click",()=>showExtra(extra.hidden));
+document.addEventListener("click",e=>{
+ if(!extra.hidden&&(!moreBtn.parentElement.contains(e.target)||extra.contains(e.target)))showExtra(false);
+});
+document.addEventListener("focusin",e=>{
+ if(!moreBtn.parentElement.contains(e.target))showExtra(false);
+});
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&!extra.hidden){showExtra(false);moreBtn.focus()}
+});
+const navMotion=()=>matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth";
+function updateArrows(){
+ prevNav.disabled=track.scrollLeft<=1;
+ nextNav.disabled=track.scrollLeft+track.clientWidth>=track.scrollWidth-1;
+}
+function slideNav(direction){
+ track.scrollBy({left:direction*Math.max(90,track.clientWidth*.72),behavior:navMotion()});
+}
+prevNav.onclick=()=>slideNav(-1);
+nextNav.onclick=()=>slideNav(1);
+track.addEventListener("scroll",updateArrows,{passive:true});
+function revealNav(animate=false){
+ const item=track.querySelector(".on");
+ if(!track.clientWidth||!item)return;
+ const a=item.getBoundingClientRect(),b=track.getBoundingClientRect();
+ if(a.left<b.left-1||a.right>b.right+1){
+  track.scrollBy({left:(a.left+a.right-b.left-b.right)/2,behavior:animate?navMotion():"instant"});
+ }
+ updateArrows();
+}
+function selectNav(h){
+ showExtra(false);
+ document.querySelectorAll(".menu a[data-p],.track a[data-p]").forEach(a=>{
+  const active=a.dataset.p===h;
+  a.classList.toggle("on",active);
+  if(active)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
+ });
+ moreBtn.classList.toggle("selected",!!extra.querySelector(".on"));
+ revealNav(true);
+}
+addEventListener("resize",()=>{showExtra(false);adaptDesktop();revealNav()});
+document.fonts?.ready.then(()=>revealNav());
+
 function route(){let h=(location.hash||"#home").slice(1);if(h==="streaming"){location.replace("/streaming");return}if(!PG.some(p=>p[0]==h))h="home";
- document.querySelectorAll(".page").forEach(e=>e.classList.toggle("on",e.id==h));$("#vbg").classList.toggle("on",h=="home");wantPlay=h=="home";vset();scrolled();document.querySelectorAll("[data-p]").forEach(a=>a.classList.toggle("on",a.dataset.p==h));scrollTo(0,0);reveal()}
+ document.querySelectorAll(".page").forEach(e=>e.classList.toggle("on",e.id==h));$("#vbg").classList.toggle("on",h=="home");wantPlay=h=="home";vset();scrolled();selectNav(h);scrollTo(0,0);reveal()}
 addEventListener("hashchange",route);
 function reveal(){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("v");io.unobserve(e.target)}}),{threshold:.1});document.querySelectorAll(".page.on .rv:not(.v)").forEach(e=>io.observe(e))}
 addEventListener("pointermove",e=>{const x=(e.clientX/innerWidth-.5)*40,y=(e.clientY/innerHeight-.5)*40;$(".o1").style.transform=`translate(${x}px,${y}px)`;$(".o2").style.transform=`translate(${-x}px,${-y}px)`});
