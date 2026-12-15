@@ -27,15 +27,12 @@
  :host([data-cinema]) b,:host([data-cinema]) button{color:#ffb9db}
  :host([data-cinema]) button:hover{background:#ffffff18}
  @media(max-height:480px),(max-width:510px){aside{padding:10px;gap:7px;font-size:13px;border-radius:15px;grid-template-columns:24px 1fr 28px}svg{width:24px;height:24px;padding:4px}b{font-size:11.5px}p{max-height:34dvh}}
- button.enable{display:block;font:700 12px/1.4 system-ui;width:auto;height:auto;padding:7px 12px;margin-top:9px;background:#ffdaeb;color:#812550!important;border-radius:16px}
- button.enable[hidden]{display:none!important}
- :host([data-cinema]) button.enable:hover{background:#ffdaeb}
  @media(min-width:900px) and (min-height:520px),(min-width:800px) and (hover:hover) and (pointer:fine){
- :host{top:50%;left:50%;right:auto;transform:translate(-50%,-50%);width:min(410px,90vw)}
+ :host{top:max(20px,env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%);width:min(410px,90vw)}
  aside{font-size:16px;line-height:1.55;grid-template-columns:36px minmax(0,1fr) 32px;padding:18px 15px 18px 18px;gap:12px;border-radius:21px;box-shadow:0 14px 44px #2d0f2729,0 3px 8px #230f210d}
  b{font-size:14px;margin-bottom:5px}svg{width:36px;height:36px;padding:7px}button{width:32px;height:32px;line-height:32px}}
  </style>
- <aside role="status" aria-live="polite" aria-atomic="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9h5l10-5v15L8 14H3zM8 9v5m-3 0 2 6h4l-2-5M21 10v3"/></svg><div style="min-width:0"><b>Pemberitahuan dari Admin</b><p tabindex="0" dir="auto"></p><button type="button" class="enable" hidden>Aktifkan suara</button></div><button type="button" aria-label="Tutup pengumuman">×</button></aside>`;
+ <aside role="status" aria-live="polite" aria-atomic="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9h5l10-5v15L8 14H3zM8 9v5m-3 0 2 6h4l-2-5M21 10v3"/></svg><div style="min-width:0"><b>Pemberitahuan dari Admin</b><p tabindex="0" dir="auto"></p></div><button type="button" aria-label="Tutup pengumuman">×</button></aside>`;
  host.hidden=true;
  const card=shadow.querySelector('aside'),copy=shadow.querySelector('p');
  function mount(){
@@ -54,7 +51,7 @@
  for(const evt of ['pointerdown','click','keydown','focusin'])host.addEventListener(evt,e=>e.stopPropagation());
 
  // Buka audio dalam interaksi pengguna, termasuk saat Safari melanjutkan tab.
- const enable=shadow.querySelector('.enable');
+ let pending=null;
  let audio,level,primed=false;
  function unlock(){
    try{
@@ -62,9 +59,9 @@
        const Audio=window.AudioContext||window.webkitAudioContext;
        if(!Audio)return;
        audio=new Audio();level=audio.createGain();level.gain.value=0.85;level.connect(audio.destination);primed=false;
-       audio.onstatechange=()=>{if(audio.state!=='running')primed=false};
+       audio.onstatechange=()=>{if(audio.state!=='running')primed=false;else ringPending()};
      }
-     if(audio.state!=='running')audio.resume().catch(()=>{});
+     if(audio.state!=='running')audio.resume().then(ringPending).catch(()=>{});else ringPending();
      if(!primed){
        const buf=audio.createBufferSource();
        buf.buffer=audio.createBuffer(1,32,audio.sampleRate);
@@ -83,7 +80,7 @@
    try{
      if(watching())localStorage.setItem(tabKey,String(Date.now()+14000));else localStorage.removeItem(tabKey);
    }catch{}
-   if(watching()){enable.hidden=true;if(level)level.gain.value=0;}
+   if(watching()){pending=null;if(level)level.gain.value=0;}
  }
  if(deck){
    new MutationObserver(report).observe(deck,{attributes:true,attributeFilter:['data-watching']});
@@ -118,25 +115,20 @@
    }
    return true;
  }
- function tone(){
-   enable.hidden=true;
-   if(hush())return;
-   if(ding())return;
-   enable.textContent='Aktifkan suara';enable.hidden=false;
+ function ringPending(){
+   if(!pending)return;
+   if(current!==pending||host.hidden||current.end<=Date.now()||hush()){pending=null;return}
+   if(audio?.state==='running'&&level){pending=null;try{ding()}catch{}}
  }
- enable.onclick=async()=>{
-   const shown=current;
-   if(hush()){enable.hidden=true;return}
+ function tone(){
+   pending=null;
+   if(hush())return;
+   pending=current;
    unlock();
-   try{
-     if(audio&&audio.state!=='running')await audio.resume();
-     if(!shown||shown!==current||hush())return;
-     if(ding()){enable.hidden=true;return}
-   }catch{}
-   enable.textContent='Cek izin suara situs';
- };
+   ringPending();
+ }
  window.addEventListener('storage',e=>{
-   if(e.key?.startsWith('td:playing:')&&hush()){enable.hidden=true;if(level)level.gain.value=0}
+   if(e.key?.startsWith('td:playing:')&&hush()){pending=null;if(level)level.gain.value=0}
  });
  const seenKey='td:bulletins:v1';
  let seen=[],rows=[],current=null,closeTimer,until=0,rest=0,held=false,inFlight=false,taskTimer,failures=0;
@@ -152,7 +144,7 @@
    until=Math.min(Date.now()+rest,current.end);closeTimer=setTimeout(close,Math.max(0,until-Date.now()))
  }
  function close(){
-   clearTimeout(closeTimer);current=null;held=false;host.hidden=true;
+   clearTimeout(closeTimer);pending=null;current=null;held=false;host.hidden=true;
    setTimeout(next,180)
  }
  function next(){
@@ -193,7 +185,7 @@
    }
  }
  document.addEventListener('visibilitychange',()=>{
-   if(document.hidden){clearTimeout(taskTimer);pause();if(level)level.gain.value=0}else{resume();poll()}
+   if(document.hidden){clearTimeout(taskTimer);pending=null;pause();if(level)level.gain.value=0}else{resume();poll()}
  });
  window.addEventListener('pagehide',()=>{clearTimeout(taskTimer);try{localStorage.removeItem(tabKey)}catch{}});
  window.addEventListener('pageshow',e=>{if(e.persisted){report();poll()}});
@@ -201,4 +193,4 @@
  window.addEventListener('td:bulletin-change',poll);
  poll();
 })();
-                                                                                                                                                                               
+                                                                                             
