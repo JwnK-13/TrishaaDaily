@@ -27,8 +27,15 @@
  :host([data-cinema]) b,:host([data-cinema]) button{color:#ffb9db}
  :host([data-cinema]) button:hover{background:#ffffff18}
  @media(max-height:480px),(max-width:510px){aside{padding:10px;gap:7px;font-size:13px;border-radius:15px;grid-template-columns:24px 1fr 28px}svg{width:24px;height:24px;padding:4px}b{font-size:11.5px}p{max-height:34dvh}}
+ button.enable{display:block;font:700 12px/1.4 system-ui;width:auto;height:auto;padding:7px 12px;margin-top:9px;background:#ffdaeb;color:#812550!important;border-radius:16px}
+ button.enable[hidden]{display:none!important}
+ :host([data-cinema]) button.enable:hover{background:#ffdaeb}
+ @media(min-width:900px) and (min-height:520px),(min-width:800px) and (hover:hover) and (pointer:fine){
+ :host{top:50%;left:50%;right:auto;transform:translate(-50%,-50%);width:min(410px,90vw)}
+ aside{font-size:16px;line-height:1.55;grid-template-columns:36px minmax(0,1fr) 32px;padding:18px 15px 18px 18px;gap:12px;border-radius:21px;box-shadow:0 14px 44px #2d0f2729,0 3px 8px #230f210d}
+ b{font-size:14px;margin-bottom:5px}svg{width:36px;height:36px;padding:7px}button{width:32px;height:32px;line-height:32px}}
  </style>
- <aside role="status" aria-live="polite" aria-atomic="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9h5l10-5v15L8 14H3zM8 9v5m-3 0 2 6h4l-2-5M21 10v3"/></svg><div style="min-width:0"><b>Pemberitahuan dari Admin</b><p tabindex="0" dir="auto"></p></div><button type="button" aria-label="Tutup pengumuman">×</button></aside>`;
+ <aside role="status" aria-live="polite" aria-atomic="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9h5l10-5v15L8 14H3zM8 9v5m-3 0 2 6h4l-2-5M21 10v3"/></svg><div style="min-width:0"><b>Pemberitahuan dari Admin</b><p tabindex="0" dir="auto"></p><button type="button" class="enable" hidden>Aktifkan suara</button></div><button type="button" aria-label="Tutup pengumuman">×</button></aside>`;
  host.hidden=true;
  const card=shadow.querySelector('aside'),copy=shadow.querySelector('p');
  function mount(){
@@ -46,15 +53,26 @@
  for(const evt of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(evt,mount);
  for(const evt of ['pointerdown','click','keydown','focusin'])host.addEventListener(evt,e=>e.stopPropagation());
 
- // Dua nada pendek bertekstur lembut. Browser memerlukan interaksi pengguna.
- let audio,level;
+ // Buka audio dalam interaksi pengguna, termasuk saat Safari melanjutkan tab.
+ const enable=shadow.querySelector('.enable');
+ let audio,level,primed=false;
  function unlock(){
    try{
-     if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();level=audio.createGain();level.connect(audio.destination)}
-     if(audio.state==='suspended')audio.resume().catch(()=>{});
+     if(!audio||audio.state==='closed'){
+       const Audio=window.AudioContext||window.webkitAudioContext;
+       if(!Audio)return;
+       audio=new Audio();level=audio.createGain();level.gain.value=0.85;level.connect(audio.destination);primed=false;
+       audio.onstatechange=()=>{if(audio.state!=='running')primed=false};
+     }
+     if(audio.state!=='running')audio.resume().catch(()=>{});
+     if(!primed){
+       const buf=audio.createBufferSource();
+       buf.buffer=audio.createBuffer(1,32,audio.sampleRate);
+       buf.connect(audio.destination);buf.start(0);primed=true;
+     }
    }catch{}
  }
- for(const e of ['pointerdown','keydown','touchend'])document.addEventListener(e,unlock,{capture:true,passive:true});
+ for(const e of ['pointerdown','pointerup','keydown','touchend','click'])document.addEventListener(e,unlock,{capture:true,passive:true});
  const watching=()=>{
    const video=deck?.querySelector('#player video');
    return deck?.dataset.watching==='yes'||!!(video&&!video.paused&&!video.ended);
@@ -65,7 +83,7 @@
    try{
      if(watching())localStorage.setItem(tabKey,String(Date.now()+14000));else localStorage.removeItem(tabKey);
    }catch{}
-   if(watching()&&level)level.gain.value=0;
+   if(watching()){enable.hidden=true;if(level)level.gain.value=0;}
  }
  if(deck){
    new MutationObserver(report).observe(deck,{attributes:true,attributeFilter:['data-watching']});
@@ -84,16 +102,42 @@
    }catch{}
    return false;
  }
- function tone(){
-   if(hush()||audio?.state!=='running'||!level)return;
-   level.gain.value=1;
-   for(const [delay,hz] of [[0,392],[.085,523.25]]){
-     const t=audio.currentTime+delay,osc=audio.createOscillator(),amp=audio.createGain();
-     osc.type='sine';osc.frequency.setValueAtTime(hz*.97,t);osc.frequency.linearRampToValueAtTime(hz,t+.04);
-     amp.gain.setValueAtTime(0,t);amp.gain.linearRampToValueAtTime(.064,t+.032);amp.gain.exponentialRampToValueAtTime(.0001,t+.33);
-     osc.connect(amp);amp.connect(level);osc.start(t);osc.stop(t+.35);
+ // Satu ketukan bel meja dengan resonansi logam yang memudar.
+ function ding(){
+   if(hush()||audio?.state!=='running'||!level)return false;
+   const t=audio.currentTime+.012;
+   level.gain.value=.85;
+   for(const [hz,g,d] of [[1174.7,.177,1.7],[1177.8,.068,1.45],[2320,.058,.73],[3135,.039,.47],[4641,.022,.22],[6720,.018,.065],[584,.034,.034]]){
+     const osc=audio.createOscillator(),amp=audio.createGain();
+     osc.type='sine';osc.frequency.setValueAtTime(hz,t);
+     amp.gain.setValueAtTime(0,t);amp.gain.linearRampToValueAtTime(g,t+.003);
+     amp.gain.exponentialRampToValueAtTime(g*.32,t+d*.24);
+     amp.gain.exponentialRampToValueAtTime(.0001,t+d);
+     osc.connect(amp);amp.connect(level);osc.start(t);osc.stop(t+d+.015);
+     osc.onended=()=>{osc.disconnect();amp.disconnect()};
    }
+   return true;
  }
+ function tone(){
+   enable.hidden=true;
+   if(hush())return;
+   if(ding())return;
+   enable.textContent='Aktifkan suara';enable.hidden=false;
+ }
+ enable.onclick=async()=>{
+   const shown=current;
+   if(hush()){enable.hidden=true;return}
+   unlock();
+   try{
+     if(audio&&audio.state!=='running')await audio.resume();
+     if(!shown||shown!==current||hush())return;
+     if(ding()){enable.hidden=true;return}
+   }catch{}
+   enable.textContent='Cek izin suara situs';
+ };
+ window.addEventListener('storage',e=>{
+   if(e.key?.startsWith('td:playing:')&&hush()){enable.hidden=true;if(level)level.gain.value=0}
+ });
  const seenKey='td:bulletins:v1';
  let seen=[],rows=[],current=null,closeTimer,until=0,rest=0,held=false,inFlight=false,taskTimer,failures=0;
  try{const saved=JSON.parse(sessionStorage.getItem(seenKey));if(Array.isArray(saved))seen=saved.slice(-120)}catch{}
@@ -123,7 +167,7 @@
    closeTimer=setTimeout(close,Math.max(0,until-Date.now()));
    try{tone()}catch{}
  }
- shadow.querySelector('button').onclick=close;
+ shadow.querySelector('[aria-label="Tutup pengumuman"]').onclick=close;
  card.onpointerenter=e=>{if(e.pointerType==='mouse')pause()};card.onpointerleave=resume;
  card.addEventListener('focusin',pause);card.addEventListener('focusout',resume);
  card.addEventListener('touchstart',pause,{passive:true});card.addEventListener('touchend',resume,{passive:true});
@@ -149,7 +193,7 @@
    }
  }
  document.addEventListener('visibilitychange',()=>{
-   if(document.hidden){clearTimeout(taskTimer);pause()}else{resume();poll()}
+   if(document.hidden){clearTimeout(taskTimer);pause();if(level)level.gain.value=0}else{resume();poll()}
  });
  window.addEventListener('pagehide',()=>{clearTimeout(taskTimer);try{localStorage.removeItem(tabKey)}catch{}});
  window.addEventListener('pageshow',e=>{if(e.persisted){report();poll()}});
@@ -157,4 +201,4 @@
  window.addEventListener('td:bulletin-change',poll);
  poll();
 })();
-                                                                                                                                                           
+                                                                                                                                                                               
