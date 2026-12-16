@@ -1,4 +1,4 @@
-import {randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto';
+import {randomBytes,createHmac,createHash,scrypt,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
 import {isIP} from 'node:net';
 const E=process.env, base=E.SUPABASE_URL?.replace(/\/$/,''),key=E.SUPABASE_SERVICE_ROLE_KEY;
@@ -9,7 +9,7 @@ const id=x=>{ensure(typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x));return x};
 const svc=()=>({apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{})});
 async function db(path,method='GET',body,prefer='return=representation'){
  const r=await fetch(base+'/rest/v1/'+path,{method,headers:{...svc(),'Content-Type':'application/json',Prefer:prefer},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)});
- ensure(r.status!==409,'Username sudah dipakai.',409);
+ ensure(r.status!==409,path.startsWith('td_events')?'Hanya satu acara OBS boleh live.':'Username sudah dipakai.',409);
  ensure(r.ok,'Database streaming belum siap. Periksa SQL dan konfigurasi server.',503);
  return r.status===204?null:r.json();
 }
@@ -62,13 +62,27 @@ function mediaFields(m){
   used.add(h);return {path:f.path,h}
  })}
 }
+function liveConfig(){
+ const url=E.TD_LIVE_URL?.replace(/\/$/,'');
+ ensure(/^https:\/\/[a-z0-9.-]+$/i.test(url)&&/^[a-f0-9]{64}$/.test(E.TD_LIVE_SECRET||''),'Periksa TD_LIVE_URL dan TD_LIVE_SECRET di Vercel.',503);
+ return url;
+}
+async function relay(cmd,event,extra={}){
+ const url=liveConfig();
+ const r=await fetch(url+'/control',{method:'POST',redirect:'error',headers:{authorization:'Bearer '+E.TD_LIVE_SECRET,'content-type':'application/json'},body:JSON.stringify({cmd,event,...extra}),signal:AbortSignal.timeout(8500)}).catch(()=>null);
+ ensure(r,'PC live tidak terjangkau. Cek Caddy, DNS, dan jaringan.',503);
+ const result=await r.json().catch(()=>null);
+ ensure(r.ok&&result?.ok,result?.error||'Cek controller dan secret di PC.',503);
+ return result;
+}
 function fields(b){
+ if(b.obs===true){liveConfig();ensure(!b.media&&!b.youtube&&!b.vod,'Pilih satu sumber.')}
  ensure(typeof b.title==='string'&&b.title.trim().length>=2&&b.title.length<=100&&Number.isFinite(Date.parse(b.starts)),'Isi judul dan tanggal acara.');
  const desc=String(b.description??'').trim();
  ensure(desc.length<=1200,'Deskripsi maksimal 1.200 karakter.');
  const cover=b.cover||null,ratio=Number(b.ratio);
  if(cover)ensure(typeof cover==='string'&&/^stream-covers\/[a-f0-9-]{36}\.jpg$/.test(cover)&&Number.isFinite(ratio)&&ratio>0&&ratio<100,'Foto tidak valid.');
- return {title:b.title.trim(),starts:new Date(b.starts).toISOString(),description:desc,cover_path:cover,cover_ratio:cover?ratio:null,media:mediaFields(b.media),youtube_id:b.media?null:youtubeId(b.youtube),youtube_vod:!b.media&&b.vod===true};
+ return {title:b.title.trim(),starts:new Date(b.starts).toISOString(),description:desc,cover_path:cover,cover_ratio:cover?ratio:null,obs_live:b.obs===true,media:mediaFields(b.media),youtube_id:b.media?null:youtubeId(b.youtube),youtube_vod:!b.media&&b.vod===true};
 }
 function publicEvent(e){
  return {id:e.id,title:e.title,starts:e.starts,state:e.state,description:e.description||'',
@@ -125,16 +139,41 @@ async function run(req,res){
   if(a==='admin.revoke'){await db('td_passes?id=eq.'+id(b.pass),'PATCH',{revoked:true});return {}}
   const eid=id(b.event),[ev]=await db('td_events?id=eq.'+eid);
   ensure(ev,'Acara tidak ditemukan.',404);
+  if(a==='admin.obs'){
+   ensure(ev.obs_live,'Pilih acara OBS.');
+   ensure(['status','start','stop','scene','mute','unmute'].includes(b.cmd),'Perintah tidak tersedia.');
+   ensure(b.cmd!=='start'||ev.state!=='ended','Acara sudah selesai.');
+   if(b.cmd!=='status'){
+    const other=await db('td_events?obs_live=is.true&state=eq.live&id=neq.'+eid+'&select=id&limit=1');
+    ensure(!other.length,'Ada acara OBS lain yang live.',409);
+   }
+   return relay(b.cmd,eid,{scene:b.scene});
+  }
   if(a==='admin.edit'){
+   ensure(ev.state!=='live'||!!ev.obs_live===(b.obs===true),'Kembali ke ruang tunggu sebelum mengganti sumber OBS.');
    ensure(!ev.media||'media' in b,'Muat ulang halaman admin untuk mengedit card.');
    const patch=fields(b);
-   ensure(ev.state!=='live'||patch.media||patch.youtube_id,'Kembalikan acara ke Terjadwal sebelum menghapus link.');
+   ensure(ev.state!=='live'||patch.obs_live||patch.media||patch.youtube_id,'Kembalikan acara ke Terjadwal sebelum menghapus link.');
    const rows=await db('td_events?id=eq.'+eid+'&state=eq.'+ev.state,'PATCH',patch);
    ensure(rows.length===1,'Status berubah. Muat ulang acara.');
    return {event:rows[0]};
   }
   if(a==='admin.state'){
    ensure(['live','scheduled','ended'].includes(b.state));
+   if(ev.obs_live){
+    if(b.state==='live'){
+     await relay('ready',eid);
+     const rows=await db('td_events?id=eq.'+eid+'&obs_live=is.true&state=eq.'+ev.state,'PATCH',{state:'live'});
+     ensure(rows.length,'Muat ulang acara.',409);
+     try{await relay('open',eid)}catch(err){
+      await db('td_events?id=eq.'+eid+'&state=eq.live','PATCH',{state:'scheduled'});throw err
+     }
+     return {};
+    }
+    await db('td_events?id=eq.'+eid,'PATCH',{state:b.state});
+    try{await relay('close',eid)}catch{return {warning:'Status tersimpan. Sambungan lama habis dalam 85 detik. Hentikan OBS di PC.'}}
+    return {};
+   }
    if(b.state==='live')ensure(ev.media||ev.youtube_id,'Simpan media atau link YouTube di Edit acara terlebih dahulu.');
    await db('td_events?id=eq.'+eid,'PATCH',{state:b.state});return {};
   }
@@ -178,9 +217,9 @@ async function run(req,res){
  ensure(s,'Silakan masuk lagi.',401);
  const viewer=s.viewer;
  if(a==='list'){
-  const [events,access]=await Promise.all([db('td_events?state=neq.ended&select=id,title,starts,state,cover_path,cover_ratio,description,youtube_id,media,youtube_vod&order=starts.asc'),db('td_passes?viewer=eq.'+viewer+'&revoked=is.false&select=event_id')]);
+  const [events,access]=await Promise.all([db('td_events?state=neq.ended&select=id,title,starts,state,cover_path,cover_ratio,description,youtube_id,media,youtube_vod,obs_live&order=starts.asc'),db('td_passes?viewer=eq.'+viewer+'&revoked=is.false&select=event_id')]);
   return {username:s.td_viewers.username,events:await Promise.all(events.map(async e=>{
-   const ready=e.state==='live'&&(e.media||(e.youtube_id&&(e.youtube_vod||['manual','online'].includes(await signal(e.youtube_id)))));
+   const ready=e.state==='live'&&(e.obs_live||e.media||(e.youtube_id&&(e.youtube_vod||['manual','online'].includes(await signal(e.youtube_id)))));
    return {...publicEvent(e),state:ready?'live':'scheduled',open:access.some(t=>t.event_id===e.id)};
   }))};
  }
@@ -199,6 +238,12 @@ async function run(req,res){
   ensure(pass,'Akses acara ini tidak aktif.',403);
   const [ev]=await db('td_events?id=eq.'+eid);
   ensure(ev,'Acara tidak ditemukan.',404);
+  if(ev.state==='live'&&ev.obs_live){
+   const url=liveConfig();
+   const ticket=createHmac('sha256',E.TD_LIVE_SECRET).update(eid+':'+old).digest('hex');
+   const {epoch}=await relay('grant',eid,{ticket});
+   return {event:publicEvent(ev),mode:'obs',src:url+'/watch/'+epoch+'/'+ticket+'/index.m3u8'};
+  }
   if(ev.state==='live'&&ev.media){
    const m=mediaFields(ev.media);
    const files=await Promise.all(m.files.map(async f=>({...f,url:await signed(f.path)})));
