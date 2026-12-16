@@ -119,38 +119,98 @@ function resetBar(preserveFull){
 
 let obsVideo=null,hlsLib;
 function loadHls(){
- if(!hlsLib)hlsLib=new Promise((resolve,reject)=>{
-  const js=document.createElement('script');
-  js.src='https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js';
-  js.onload=()=>resolve(window.Hls);js.onerror=()=>{hlsLib=null;reject(Error('Player gagal dimuat'))};
-  document.head.append(js)
- });
+ if(window.Hls)return Promise.resolve(window.Hls);
+ if(!hlsLib)hlsLib=(async()=>{
+  for(const src of ['https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js','https://unpkg.com/hls.js@1.6.13/dist/hls.min.js']){
+   await new Promise(done=>{
+    const js=document.createElement('script'),timer=setTimeout(()=>{js.remove();done()},6500);
+    js.src=src;js.onload=js.onerror=()=>{clearTimeout(timer);done()};document.head.append(js)
+   });
+   if(window.Hls)return window.Hls
+  }
+  hlsLib=null;return null
+ })();
  return hlsLib
 }
 async function displayObs(src,force){
  if(!force&&obsVideo?.src===src&&!obsVideo.failed)return;
  stop();
- const node=document.createElement('video'),session=obsVideo={node,src};
- node.controls=true;node.playsInline=true;node.muted=true;node.autoplay=true;
- $('#player').replaceChildren(node);$('#player').hidden=false;black.hidden=true;
- $('#status').textContent='LIVE';$('#status').classList.add('onair');
- const guide=$('#guide');
- guide.textContent='Menyambungkan siaran…';
- const fail=()=>{if(obsVideo===session){session.failed=true;guide.textContent='Video terputus. Tekan Perbarui atau tunggu percobaan otomatis.'}};
- node.onerror=fail;
- node.onplaying=()=>{if(obsVideo===session){session.failed=false;guide.textContent='Gunakan kontrol video untuk suara dan layar penuh.'}};
- node.oncanplay=()=>{node.oncanplay=null;node.play().catch(()=>{if(obsVideo===session)guide.textContent='Ketuk putar untuk menonton.'})};
- if(node.canPlayType('application/vnd.apple.mpegurl')){node.src=src;return}
- try{
-  const H=await loadHls();if(obsVideo!==session)return;
-  if(!H?.isSupported())return fail();
-  const engine=session.engine=new H({lowLatencyMode:false,liveSyncDurationCount:3});
-  engine.on(H.Events.ERROR,(_,e)=>{if(e.fatal)fail()});
-  engine.loadSource(src);engine.attachMedia(node)
- }catch{fail()}
+ const node=document.createElement('video'),s=obsVideo={node,src},box=$('#player'),note=document.createElement('div');
+ note.style.cssText='position:absolute;top:10px;left:10px;max-width:92%;background:#251526e6;color:white;padding:8px 12px;border-radius:12px;pointer-events:none;font:500 13px/1.5 system-ui;z-index:3';
+ note.role='status';
+ node.controls=true;node.playsInline=true;node.muted=true;node.autoplay=true;node.crossOrigin='anonymous';
+ box.replaceChildren(node,note);box.hidden=false;black.hidden=true;
+ const guide=$('#guide'),current=()=>obsVideo===s;
+ const say=(text,ok=false)=>{
+  if(!current())return;
+  note.textContent=text;note.hidden=ok;guide.textContent=text;
+  $('#status').textContent=ok?'LIVE':'TD 3 · VIDEO';
+  $('#status').classList.toggle('onair',ok)
+ };
+ say('TD 3 · Menghubungkan pemutar…');
+ const H=await loadHls();if(!current())return;
+ const native=!!node.canPlayType('application/vnd.apple.mpegurl');
+ const mse=!!H?.isSupported();
+ let attempt=0,serial=0;
+ function run(){
+  if(!current())return;
+  const turn=++serial,valid=()=>current()&&serial===turn;
+  const useH=mse&&(!native||attempt%2===0);
+  let stage='daftar video',played=false,awaitTap=false;
+  const fail=reason=>{
+   if(!valid())return;
+   ++serial;clearTimeout(s.timer);
+   s.engine?.destroy();s.engine=null;
+   if(++attempt>=3){s.failed=true;say('TD 3 · '+reason+' · Tekan Perbarui atau tunggu percobaan otomatis.');return}
+   say('TD 3 · '+reason+' · Menghubungkan ulang '+attempt+'/2');
+   s.timer=setTimeout(run,1500*attempt)
+  };
+  function arm(){
+   clearTimeout(s.timer);
+   s.timer=setTimeout(()=>{if(valid()&&!awaitTap&&!(played&&node.paused))fail('Macet saat '+stage)},18000)
+  }
+  if(!useH&&!native){s.failed=true;return say('TD 3 · Pemutar HLS gagal dimuat. Cek blokir CDN atau coba browser lain.')}
+  node.onerror=null;node.pause();node.removeAttribute('src');node.load();
+  say('TD 3 · Memuat playlist '+(useH?'HLS.js':'native')+'…');
+  node.onerror=()=>fail('Media '+(node.error?.code||'?')+' saat '+stage);
+  node.onplaying=()=>{
+   if(!valid())return;
+   played=true;attempt=0;awaitTap=false;clearTimeout(s.timer);
+   say('Siaran berjalan. Ketuk ikon volume untuk mengaktifkan suara.',true)
+  };
+  node.onwaiting=()=>{if(valid()&&played&&!node.paused){stage='buffer video';say('TD 3 · Menunggu data video…');arm()}};
+  node.oncanplay=()=>{
+   if(!valid()||played)return;
+   node.play().catch(err=>{
+    if(!valid()||played||err.name==='AbortError')return;
+    if(err.name!=='NotAllowedError')return fail('Browser gagal memutar video');
+    awaitTap=true;clearTimeout(s.timer);say('TD 3 · Ketuk ▶ untuk mulai menonton.')
+   })
+  };
+  arm();
+  if(!useH){node.src=src;return}
+  try{
+   const h=s.engine=new H({lowLatencyMode:false,liveSyncDurationCount:3,maxBufferLength:14,enableWorker:false});
+   h.on(H.Events.MEDIA_ATTACHED,()=>{if(valid())h.loadSource(src)});
+   h.on(H.Events.MANIFEST_PARSED,()=>{if(valid()&&!played){stage='mengambil segmen';say('TD 3 · Playlist diterima, memuat video…')}});
+   h.on(H.Events.FRAG_LOADED,(_,data)=>{
+    if(valid()&&!played){stage='decoding';say('TD 3 · Video diterima, membuka gambar…')}
+   });
+   h.on(H.Events.ERROR,(_,e)=>{
+    if(!valid())return;
+    const reason=e.details+(e.response?.code?' HTTP '+e.response.code:'');
+    if(e.fatal||e.response?.code===403)return fail(reason);
+    if(!played)say('TD 3 · '+reason+' · Mencoba lagi…')
+   });
+   h.attachMedia(node)
+  }catch{fail('Inisialisasi HLS gagal')}
+ }
+ run()
 }
+
+
 function stop(preserveFull=false){
- if(obsVideo){const o=obsVideo;obsVideo=null;o.engine?.destroy();o.node.pause();o.node.removeAttribute('src');o.node.load()}
+ if(obsVideo){const o=obsVideo;obsVideo=null;clearTimeout(o.timer);o.engine?.destroy();o.node.pause();o.node.removeAttribute('src');o.node.load()}
  clearFile();
  resetBar(preserveFull);
  generation++;video='';try{player?.destroy()}catch{}player=null;
