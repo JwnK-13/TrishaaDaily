@@ -312,7 +312,14 @@ async function sync(force=false){
   document.title=e.title+' · TrishaaDaily';$('#title').textContent=e.title;$('#when').textContent=new Date(e.starts).toLocaleString('id-ID',{dateStyle:'full',timeStyle:'short'})+' · waktu perangkat';
   $('#desc').textContent=e.description;$('#notes').hidden=!e.description;
   if(force||!d.video)failed='';
-  if(d.mode==='obs'){await displayObs(d.src,force);return}
+  if(d.mode==='obs'){
+   const t=d.permit;
+   const reply=await fetch(t.url+'/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(t),signal:AbortSignal.timeout(8500),redirect:'error'});
+   const grant=await reply.json();
+   if(seq!==request)return;
+   if(!reply.ok||!grant.ok){offline('Menunggu siaran',grant.error||'Coba lagi sebentar.');return}
+   await displayObs(t.url+grant.path,force);return
+  }
   if(obsVideo)stop();
   if(d.mode==='media'){displayMedia(d.media);return}
   isVod=!!d.vod;
@@ -321,7 +328,7 @@ async function sync(force=false){
   else if(d.mode==='unknown')offline('Status belum tersedia','Koneksi ke YouTube bermasalah. Mencoba lagi otomatis.');
   else if(d.mode==='unavailable')offline('Stream belum online','Video belum tersedia atau penyematan dinonaktifkan.');
   else offline()
- }catch{if(seq===request)locked('Koneksi terputus','Akses belum bisa diperiksa. Tekan Perbarui untuk mencoba lagi.')}
+ }catch{if(seq===request&&obsVideo){$('#guide').textContent='Menyambungkan ulang…';return}if(seq===request)locked('Koneksi terputus','Akses belum bisa diperiksa. Tekan Perbarui untuk mencoba lagi.')}
  finally{if(seq===request){busy=false;$('#retry').disabled=false}}
 }
 $('#retry').onclick=()=>sync(true);

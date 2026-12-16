@@ -205,25 +205,56 @@ submit('#create',async d=>{
  }finally{lock.forEach(x=>x.disabled=false);asset.disabled=!["video","photo"].includes(source.value)}
 });
 function clearCodes(){$('#codes').value='';$('#newCodes').hidden=true}
-const obsButtons=all('[data-obs]');
-for(const button of obsButtons)button.onclick=async()=>{
- const cmd=button.dataset.obs, event=pick.value;
- if(cmd==='stop'&&!confirm('Hentikan pengiriman OBS dari PC?'))return;
- if(cmd==='start'&&!confirm('Kirim scene aktif OBS ke server lokal?'))return;
- if(cmd==='scene'&&!$('#obsScene').value){msg('Cek status dulu.');return}
- const info=$('#obsInfo');info.textContent='Menghubungi PC…';
- obsButtons.forEach(b=>b.disabled=true);
+const obsButtons=all('[data-obs]'),obsInfo=$('#obsInfo');
+let obsToken,checking=false,lastGood=0,obsBusy=false;
+async function controller(t){
+ const res=await fetch(t.url+'/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(t),signal:AbortSignal.timeout(9500),redirect:'error'}).catch(()=>null);
+ if(!res)throw Error('Jalur publik belum merespons. Cek Funnel, TD_LIVE_URL dan domain website di setup.');
+ const r=await res.json().catch(()=>({}));
+ if(!res.ok||!r.ok)throw Error(r.error||'Controller HTTP '+res.status);
+ return r
+}
+function displayObsStatus(r){
+ const sel=$('#obsScene'),keep=sel.value;
+ if(JSON.stringify([...sel.options].map(o=>o.value))!==JSON.stringify(r.scenes))
+  sel.replaceChildren(...r.scenes.map(x=>new Option(x,x,false,x===(r.scenes.includes(keep)?keep:r.current))));
+ lastGood=Date.now();
+ const live=selected()?.state==='live';
+ $('#obsTools').hidden=!(live&&r.opened&&r.connected&&r.active);
+ $('[data-obs="open"]').hidden=!live||r.opened;
+ obsInfo.style.color=r.ready?'#136240':'#805000';
+ obsInfo.textContent=['PC terhubung',r.connected?(r.active?'OBS mengirim':'OBS standby'):r.problem,r.detail,r.current,r.muted==null?'':r.muted?'Mic mati':'Mic aktif',live?(r.opened?r.viewers+' sesi':'Klik Sambungkan ulang'):'',new Date().toLocaleTimeString('id-ID')].filter(Boolean).join(' · ')
+}
+async function monitorObs(force=false){
+ if(checking||obsBusy||!selected()?.obs_live||document.hidden||!$('#obsDesk').getClientRects().length)return;
+ checking=true;
+ const event=pick.value;
  try{
-  const r=await api('obs',{event,cmd,scene:$('#obsScene').value});
+  if(force||!obsToken||obsToken.event!==event||Date.now()-obsToken.time>60000)
+   obsToken={event,time:Date.now(),permit:await api('obs',{event,cmd:'status'})};
+  const r=await controller(obsToken.permit);
+  if(pick.value===event&&!obsBusy)displayObsStatus(r)
+ }catch(e){
   if(pick.value!==event)return;
-  $('#obsScene').replaceChildren(...r.scenes.map(x=>new Option(x,x,false,x===r.current)));
-  info.textContent=(r.active?'OBS mengirim':'OBS standby')+' · '+r.current+' · '+r.viewers+' sesi aktif (85 detik terakhir)'+(r.muted==null?'':r.muted?' · Mic mati':' · Mic aktif');
- }catch(e){if(pick.value===event)info.textContent=e.message}
- finally{obsButtons.forEach(b=>b.disabled=false)}
-};
+  obsToken=null;
+  if(lastGood&&Date.now()-lastGood<12000){obsInfo.style.color='#805000';obsInfo.textContent='Menunggu pembaruan · data terakhir '+new Date(lastGood).toLocaleTimeString('id-ID')}
+  else{obsInfo.style.color='#93284f';obsInfo.textContent=e.message;$('#obsTools').hidden=true}
+ }finally{checking=false}
+}
+setInterval(()=>monitorObs(),3000);
+for(const button of obsButtons)button.onclick=()=>task(async()=>{
+ const cmd=button.dataset.obs,event=pick.value;
+ if(cmd==='status')return monitorObs(true);
+ if(obsBusy)return;
+ obsBusy=true;
+ try{await controller(await api('obs',{cmd,event,scene:$('#obsScene').value}))}
+ finally{obsBusy=false;monitorObs()}
+},button);
 async function select(){
  clearCodes();const ev=selected();$('#controls').hidden=!ev;if(!ev)return;
- $('#obsDesk').hidden=!ev.obs_live;$('#obsInfo').textContent='Klik Cek status untuk memuat scene.';$('#obsScene').replaceChildren();
+ $('#obsDesk').hidden=!ev.obs_live;obsInfo.textContent='Memeriksa PC, OBS dan HLS…';$('#obsScene').replaceChildren();
+ lastGood=0;$('#obsTools').hidden=true;$('[data-obs="open"]').hidden=true;
+ if(ev.obs_live)monitorObs(true);
  $('#state').textContent=labels[ev.state]+(ev.obs_live?' · OBS':ev.media?' · '+(ev.media.kind==='photo'?'Foto':'MP4'):ev.youtube_id?' · YouTube':' · Link belum diisi');
  $('#viewEvent').href='/streaming/'+ev.id;
  $('#issue').hidden=ev.state==='ended';
@@ -233,7 +264,17 @@ async function select(){
 pick.onchange=()=>{if(editId&&editId!==pick.value)loadForm();task(select)};
 all('[data-state]').forEach(b=>b.onclick=()=>task(async()=>{
  if(!confirm('Ubah status '+selected().title+' menjadi '+labels[b.dataset.state]+'?'))return;
- const result=await api('state',{event:pick.value,state:b.dataset.state});await adminList();if(result.warning)msg(result.warning)
+ const event=pick.value,state=b.dataset.state;
+ if(selected().obs_live&&state==='live'){
+  const status=await controller(await api('obs',{event,cmd:'status'}));
+  if(pick.value!==event)return;
+  displayObsStatus(status);
+  if(!status.ready)throw Error('Video belum siap. '+status.detail+'. Periksa Start Streaming di OBS.');
+ }
+ const result=await api('state',{event,state});
+ let warning='';
+ if(result.permit)try{await controller(result.permit)}catch(e){warning=state==='live'?'Status live tersimpan. Klik Sambungkan ulang. '+e.message:'Akses lama kedaluwarsa maksimal 85 detik. Hentikan siaran di OBS.'}
+ await adminList();if(warning)msg(warning)
 },b));
 submit('#issue',async d=>{
  if($('#codes').value&&!confirm('Sudah menyalin kode sebelumnya? Kode lama akan disembunyikan.'))return;

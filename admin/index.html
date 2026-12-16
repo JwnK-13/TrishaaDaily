@@ -66,9 +66,9 @@
 <div class="spread"><span class="pill soft" id="state"></span><div class="actions"><button id="editEvent">Edit acara &amp; foto</button><a class="pill mint" target="_blank" rel="noopener" id="viewEvent">Halaman penonton ↗</a></div></div>
 <div id="obsDesk" hidden style="background:#fff3f8;border:1px solid #efcadc;border-radius:18px;padding:1rem;color:#422137">
 <h3>Kontrol OBS</h3><p id="obsInfo" role="status"></p>
-<div class="actions"><button type="button" data-obs="status" class="soft">Cek status</button><button type="button" data-obs="start">Mulai OBS</button><button type="button" data-obs="stop" class="danger">Stop OBS</button></div>
-<div class="actions" style="margin-top:12px"><select id="obsScene" aria-label="Scene OBS" style="max-width:100%;padding:9px;border-radius:12px"></select><button type="button" class="soft" data-obs="scene">Pakai scene</button><button type="button" class="soft" data-obs="mute">Bisukan mic</button><button type="button" class="soft" data-obs="unmute">Aktifkan mic</button></div>
-<p>Cek gambar di OBS, lalu pilih Tandai live untuk membuka akses. Akhiri menutup akses. Stop OBS menghentikan pengiriman dari PC.</p></div>
+<div class="actions"><button type="button" data-obs="status" class="soft">Perbarui</button><button type="button" data-obs="open" hidden>Sambungkan ulang</button></div>
+<div id="obsTools" hidden><div class="actions" style="margin-top:12px"><select id="obsScene" aria-label="Scene OBS" style="max-width:100%;padding:9px;border-radius:12px"></select><button type="button" class="soft" data-obs="scene">Pakai scene</button><button type="button" class="soft" data-obs="mute">Bisukan mic</button><button type="button" class="soft" data-obs="unmute">Aktifkan mic</button></div>
+</div><p>Mulai di OBS. Saat HLS siap, pilih Tandai live. Setelah Akhiri, klik Stop Streaming di OBS.</p></div>
 <div class="actions"><button data-state="live">Tandai live</button><button data-state="scheduled" class="soft">Kembali ke ruang tunggu</button><button data-state="ended" class="danger">Akhiri</button></div>
 <p>Tandai live untuk menampilkan isi card ke pemegang token. Untuk YouTube Live, mulai juga siarannya di YouTube Studio. Video rekaman diputar masing-masing penonton dari awal.</p>
 <form id="issue"><label>Jumlah token (1–100 per batch)<input name="count" type="number" min="1" max="100" value="1" required></label><div><button>Buat token</button></div></form>
@@ -117,4 +117,4 @@
 <div id="newsList" class="stack"></div><button id="newsMore" class="soft" hidden>Tampilkan lebih banyak</button></section>
 </section>
 <section class="panel card stack" hidden id="links"><h2>Tautan saluran WhatsApp</h2><form id="channel"><label>Link undangan untuk tombol Gabung Saluran<input type="url" name="url" required placeholder="https://whatsapp.com/channel/…"></label><div><button>Simpan tautan</button></div></form></section>
-</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=obs01"></script><script src="/pengumuman.js?v=1" data-area="admin"></script></body></html>
+</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=obs02"></script><script src="/pengumuman.js?v=1" data-area="admin"></script></body></html>
