@@ -231,8 +231,138 @@ function setupObs(s){
 }
 
 
+// Mobile: start with the same source as desktop. Monitor actual advancement, not just "playing".
+function mobilePlayer(s,say,current){
+ const n=s.node,base=s.src,diag=$('#tdReport'),test=$('#tdTest'),swap=$('#tdSwap');
+ const native=!!(n.canPlayType('application/vnd.apple.mpegurl')||n.canPlayType('application/x-mpegURL'));
+ const url=h=>h?base.replace(/index\.m3u8$/,'q'+h+'/index.m3u8'):base;
+ let serial=0,usingNative=native,tries=0,steady=0,userPause=false,stalls=[],lastStall=0;
+ const lower=()=>[240,144,360,480].find(x=>s.options.includes(x)&&x<(s.level||s.sourceHeight)&&!s.rejected.has(x));
+ $('#tdMobile').hidden=false;
+ if(!native)swap.hidden=true;else swap.hidden=false;
+ test.onclick=async()=>{
+  if(!current())return;
+  const lines=['v5.1 · '+(usingNative?'Bawaan':'HLS.js')+' · '+(s.level?s.level+'p':'Asli')];
+  function report(t){lines.push(t);if(current())diag.textContent=lines.join('\n')}
+  test.disabled=true;
+  let stage='Playlist';
+  try{
+   const address=url(s.level),now=performance.now();
+   const get=async link=>{
+    const r=await fetch(link,{signal:AbortSignal.timeout(16000),cache:'no-store',redirect:'error'});
+    if(!r.ok)throw Error('HTTP '+r.status);
+    return r
+   };
+   const list=await (await get(address)).text();
+   const chunks=[...list.matchAll(/#EXTINF:([\d.]+)[^\n]*\n([a-zA-Z0-9_-]+\.ts)\s*/g)];
+   if(!list.startsWith('#EXTM3U')||!chunks.length)throw Error('Daftar segmen tidak valid');
+   report('Playlist OK · '+chunks.length+' segmen · '+Math.round(performance.now()-now)+' ms');
+   const [,duration,name]=chunks.at(-1);
+   stage='Video';
+   const begin=performance.now(),bytes=new Uint8Array(await (await get(new URL(name,address))).arrayBuffer());
+   const seconds=(performance.now()-begin)/1000;
+   if(bytes[0]!==71||bytes[188]!==71)throw Error('Data TS tidak valid');
+   report('Video '+Number(duration).toFixed(1)+' dtk diunduh dalam '+seconds.toFixed(2)+' dtk · '+Math.round(bytes.length/1000)+' kB');
+   report(seconds>Number(duration)?'Unduhan sampel lebih lambat dari durasi video. Coba 240p.':'Sampel diterima tepat waktu. Jika layar macet, coba ganti pemutar.');
+  }catch(e){report(stage+' · '+(e.name==='TimeoutError'?'timeout':e.message.startsWith('HTTP')||e.name==='Error'?e.message:'koneksi gagal'))}
+  finally{if(current()){report('Video '+n.videoWidth+'×'+n.videoHeight+' · ready '+n.readyState+' · error '+(n.error?.code||0));test.disabled=false}}
+ };
+ test.disabled=false;diag.textContent='';
+ swap.onclick=()=>{tries=0;start(!usingNative)};
+ s.defaultLevel=0;
+ s.change=h=>{tries=0;s.rejected.clear();s.level=h;start(usingNative)};
+ async function start(preferNative){
+  if(!current())return;
+  const tag=++serial,valid=()=>current()&&tag===serial;
+  usingNative=preferNative&&native;
+  const modeName=usingNative?'Bawaan':'HLS.js';
+  swap.textContent=usingNative?'Coba HLS.js':'Coba bawaan';
+  clearTimeout(s.timer);s.loading=true;s.failed=false;userPause=false;
+  s.engine?.destroy();s.engine=null;
+  n.onwaiting=n.onplaying=n.oncanplay=n.onerror=n.onpause=n.onplay=null;
+  n.pause();n.removeAttribute('src');n.load();
+  n.preload='auto';n.defaultMuted=true;
+  const src=url(s.level);
+  let last=0,progress=Date.now(),started=false,stage='playlist',tap=false;
+  stalls=[];lastStall=0;steady=0;
+  const title=modeName+' · '+(s.level?s.level+'p':'asli');
+  say(title+' · Menghubungkan…');obsState('wait');
+  function retry(reason,slow=false){
+   if(!valid())return;
+   ++serial;clearTimeout(s.timer);s.loading=true;
+   s.engine?.destroy();s.engine=null;
+   const h=lower();
+   let next=usingNative;
+   if(++tries>3){
+    s.failed=true;s.loading=false;n.onpause=null;n.pause();
+    say(reason+' · Pilih Tes video atau ketuk putar.');obsState('error');
+    return
+   }
+   if(slow&&h&&s.auto&&(started||tries>=2)){
+    s.level=h
+   }else if(s.level&&!started&&(/502|503|timeout/i.test(reason)||slow)){
+    s.rejected.add(s.level);s.level=0
+   }else if(native)next=!usingNative;
+   else if(s.auto&&h)s.level=h;
+   say(reason+' · Mencoba '+(next?'bawaan':'HLS.js')+' '+(s.level?s.level+'p':'asli'));
+   s.timer=setTimeout(()=>start(next),700)
+  }
+  function watch(){
+   if(!valid())return;
+   const now=Date.now();
+   if(document.hidden||userPause||tap){progress=now;steady=0}
+   else if(n.currentTime>last+0.04&&n.videoWidth>0&&!n.paused){
+    progress=now;last=n.currentTime;
+    if(!started||s.loading){
+     started=true;s.loading=false;obsState('play');observeLive(s);
+     say(title+' · Ketuk video untuk kontrol.',true)
+    }
+    if(!steady)steady=now;
+    if(now-steady>15000)tries=0
+   }else{
+    if(now-progress>2400)steady=0;
+    if(now-progress>(started?8500:s.level?18500:11500))return retry('Macet saat '+stage,true)
+   }
+   s.timer=setTimeout(watch,900)
+  }
+  function play(){
+   if(!valid())return;
+   n.play().catch(e=>{
+    if(!valid()||e.name==='AbortError')return;
+    if(e.name!=='NotAllowedError')return retry('Putar gagal '+e.name);
+    tap=true;s.loading=false;obsState('pause');say('Ketuk ▶ untuk menonton.')
+   })
+  }
+  n.onplay=()=>{if(valid()){tap=false;userPause=false;progress=Date.now();s.loading=true;obsState('wait')}};
+  n.onpause=()=>{if(valid()&&started&&!n.error&&!n.ended&&!document.hidden){userPause=true;s.loading=false;obsState('pause');observeLive(s);say('Dijeda · Ketuk ▶ atau Ke live.',true)}};
+  n.onplaying=()=>{if(valid()){userPause=false;tap=false;stage='pemutaran'}};
+  n.oncanplay=()=>{if(valid()&&!started&&!tap&&!userPause)play()};
+  n.onwaiting=()=>{
+   if(!valid()||!started||userPause||n.paused)return;
+   stage='buffer';s.loading=true;obsState('wait');say(title+' · Menunggu data video…');
+   const now=Date.now();stalls=stalls.filter(t=>now-t<40000);
+   if(now-lastStall>2000){lastStall=now;stalls.push(now)}
+   if(stalls.length>=2&&s.auto&&lower())retry('Buffer berulang',true)
+  };
+  n.onerror=()=>retry('Media '+(n.error?.code||'?')+' · '+stage);
+  if(usingNative){n.removeAttribute('crossorigin');n.src=src;watch();play();return}
+  n.crossOrigin='anonymous';const H=await loadHls();if(!valid())return;
+  if(!H?.isSupported())return retry('HLS.js tidak tersedia');
+  try{
+   const h=s.engine=new H({lowLatencyMode:false,enableWorker:false,liveSyncDurationCount:3,maxBufferLength:16,backBufferLength:4,manifestLoadingTimeOut:16000});
+   h.on(H.Events.MEDIA_ATTACHED,()=>{if(valid())h.loadSource(src)});
+   h.on(H.Events.MANIFEST_PARSED,()=>{if(valid()&&!started){stage='segmen';say(title+' · Playlist OK, memuat video…')}});
+   h.on(H.Events.FRAG_LOADED,()=>{if(valid()&&!started){stage='decoding';say(title+' · Video diterima…')}});
+   h.on(H.Events.ERROR,(_,e)=>{if(valid()&&(e.fatal||[403,502,503].includes(e.response?.code)))retry(e.details+' '+(e.response?.code||''))});
+   progress=Date.now();watch();h.attachMedia(n)
+  }catch{retry('HLS.js gagal dimulai')}
+ }
+ start(native)
+}
+
+
 async function displayObs(src,force,options=[],sourceHeight=0){
- if(!force&&obsVideo?.src===src&&!obsVideo.failed)return;
+ if(!force&&obsVideo?.src===src&&(!obsVideo.failed||obsVideo.mobile))return;
  stop();
  const node=document.createElement('video'),s=obsVideo={node,src,level:0,options:options.filter(h=>[144,240,360,480,720,1080].includes(h)),sourceHeight,loading:true},box=$('#player'),note=document.createElement('div');
  note.id='tdHint';
@@ -251,6 +381,7 @@ async function displayObs(src,force,options=[],sourceHeight=0){
   $('#status').classList.toggle('onair',ok)
  };
  setupObs(s);say('Menghubungkan pemutar…');
+ if(phone){s.mobile=true;s.level=0;mobilePlayer(s,say,current);return}
  const H=await loadHls();if(!current())return;
  const native=!!node.canPlayType('application/vnd.apple.mpegurl');
  const mse=!!H?.isSupported();
@@ -340,6 +471,7 @@ async function displayObs(src,force,options=[],sourceHeight=0){
 
 function stop(preserveFull=false){
  if(obsVideo){const o=obsVideo;obsVideo=null;
+ $('#tdMobile').hidden=true;$('#tdTest').onclick=$('#tdSwap').onclick=null;
  deck.classList.remove('obs','tdIdle');delete deck.dataset.stateTd;
  tdSplash.hidden=true;tdWait.hidden=true;mode.hidden=false;variants.replaceChildren();variants.hidden=true;
  clearTimeout(o.timer);o.engine?.destroy();o.node.pause();o.node.removeAttribute('src');o.node.load()}
