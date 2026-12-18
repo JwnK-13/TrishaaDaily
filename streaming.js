@@ -1,6 +1,6 @@
 'use strict';
 const $=s=>document.querySelector(s),room=$('#room'),form=$('#account'),gate=$('#gate'),dlg=$('#redeem');
-let mode='login',filter='all',data=[],version=0,selected='',stamp='';
+let mode='login',filter='all',data=[],version=0,selected='',stamp='',guest=false;
 const target=new URLSearchParams(location.search).get('acara');
 const fmt=d=>new Date(d).toLocaleString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
 function note(t=''){$('#msg').textContent=t;if(t)$('#msg').scrollIntoView({block:'nearest'})}
@@ -19,8 +19,9 @@ for(const m of ['register','login'])$('#'+m).onclick=()=>{
  for(const x of ['login','register'])$('#'+x).classList.toggle('active',m===x)
 };
 form.onsubmit=e=>{e.preventDefault();task(async()=>{await api(mode,Object.fromEntries(new FormData(form)));form.reset();await list(true)},e.submitter)};
-$('#logout').onclick=()=>task(async()=>{await api('logout');version++;signout();$('#login').click()},$('#logout'));
+$('#logout').onclick=()=>task(async()=>{if(!guest)await api('logout');version++;guest=false;signout();$('#login').click()},$('#logout'));
 function openToken(ev){
+ if(guest){note('Masuk atau buat akun dulu untuk memakai token.');return}
  selected=ev.id;$('#warning').textContent='';$('#titleToken').textContent=ev.title;$('#activate').reset();dlg.showModal();$('#activate').elements.code.focus()
 }
 $('#close').onclick=()=>dlg.close();
@@ -43,7 +44,7 @@ function makeCard(ev){
  if(!ev.cover)art.classList.add('defaultArt');
  poster.src=ambient.src=ev.cover||'/img/trisha2.jpg';
  const tag=card.querySelector('.tag');tag.textContent=live?'●  LIVE':'TERJADWAL';tag.classList.toggle('onair',live);
- card.querySelector('small').textContent=ev.open?'✓ Akses aktif':'Perlu token';
+ card.querySelector('small').textContent=ev.free?'Terbuka untuk semua':ev.open?'✓ Akses aktif':'Perlu token';
  card.querySelector('h3').textContent=ev.title;
  const time=card.querySelector('time');time.dateTime=ev.starts;time.textContent=fmt(ev.starts);
  card.querySelector('p').textContent=ev.description;
@@ -53,7 +54,7 @@ function makeCard(ev){
  go.setAttribute('aria-label',go.textContent+' — '+ev.title);card.querySelector('.enter').append(go);return card
 }
 function render(){
- const box=$('#events');const events=data.filter(e=>filter==='all'||(filter==='mine'?e.open:e.state==='live'));
+ const box=$('#events');const events=data.filter(e=>filter==='all'||(filter==='mine'?(e.open&&!e.free):e.state==='live'));
  document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',filter===b.dataset.filter);b.setAttribute('aria-pressed',String(filter===b.dataset.filter))});
  $('#count').textContent=events.length;box.replaceChildren(...events.map(makeCard));
  if(!events.length){
@@ -65,8 +66,11 @@ function render(){
 for(const btn of document.querySelectorAll('[data-filter]'))btn.onclick=()=>{filter=btn.dataset.filter;render()};
 async function list(first=false){
  const revision=++version;const result=await api('list');if(revision!==version)return;
- if(!result.username){signout();return}
- gate.hidden=true;room.hidden=false;$('#initial').textContent=result.username[0].toUpperCase();$('#greet').textContent='Halo, '+result.username+'!';
+ guest=!result.username;
+ if(guest&&!(result.events||[]).length){signout();return}
+ gate.hidden=true;room.hidden=false;
+ $('#initial').textContent=guest?'T':result.username[0].toUpperCase();$('#greet').textContent=guest?'Halo, tamu!':'Halo, '+result.username+'!';
+ $('#logout').textContent=guest?'Masuk / buat akun ↗':'Keluar ↗';
  const next=JSON.stringify(result.events);
  if(stamp!==next){stamp=next;data=result.events.sort((a,b)=>Number(b.state==='live')-Number(a.state==='live'));render()}
  if(first&&target){

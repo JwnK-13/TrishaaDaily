@@ -60,6 +60,7 @@
 <div class="miniStage" id="miniStage"><span id="sample">Pilih foto untuk pratinjau</span><img id="samplePhoto" alt="Pratinjau poster" hidden></div>
 <small id="dimensions">JPG, PNG, atau WebP sampai 12 MB. Foto tetap utuh sesuai orientasi. Poster bersifat publik.</small>
 <div><button type="button" class="soft" id="removePhoto" hidden>Hapus poster</button></div></div></div>
+<label class="row"><input type="checkbox" name="free">Tanpa token (terbuka untuk semua)</label><small>Dicentang: siapa pun yang punya link bisa menonton tanpa token. Tidak dicentang: pakai token seperti biasa.</small>
 <label class="row"><input type="checkbox" name="permitted" required>Saya memiliki izin menayangkan konten ini.</label>
 <div class="actions"><button id="saveEvent">Buat acara</button><button type="button" class="soft" id="cancelEdit" hidden>Batal edit</button></div></form></div>
 <div class="card stack"><h2>Kontrol siaran</h2><label>Pilih acara<select id="pick"></select></label><div id="controls" hidden class="stack">
@@ -71,7 +72,7 @@
 </div><p>Mulai di OBS. Saat HLS siap, pilih Tandai live. Setelah Akhiri, klik Stop Streaming di OBS.</p></div>
 <div class="actions"><button data-state="live">Tandai live</button><button data-state="scheduled" class="soft">Kembali ke ruang tunggu</button><button data-state="ended" class="danger">Akhiri</button></div>
 <p>Tandai live untuk menampilkan isi card ke pemegang token. Untuk YouTube Live, mulai juga siarannya di YouTube Studio. Video rekaman diputar masing-masing penonton dari awal.</p>
-<form id="issue"><label>Jumlah token (1–100 per batch)<input name="count" type="number" min="1" max="100" value="1" required></label><div><button>Buat token</button></div></form>
+<p id="freeNote" hidden><strong>Acara ini terbuka untuk semua.</strong> Tidak perlu token.</p><form id="issue"><label>Jumlah token (1–100 per batch)<input name="count" type="number" min="1" max="100" value="1" required></label><div><button>Buat token</button></div></form>
 <div class="stack" hidden id="newCodes"><strong id="batchTitle"></strong><small>Salin sekarang. Kode lengkap hanya muncul setelah dibuat. Satu kode untuk satu akun.</small><textarea readonly id="codes" rows="5" aria-label="Kode baru"></textarea><div class="actions"><button id="copy">Salin semua</button><button class="soft" id="save">Unduh TXT</button><button id="clear" class="soft">Sembunyikan</button></div></div>
 <div class="spread"><h2>Riwayat token</h2><button class="soft" id="reload">Perbarui</button></div><div id="passes"></div><div class="actions"><button id="prev" class="soft">Sebelumnya</button><button id="next" class="soft">Berikutnya</button></div></div></div></section>
 <section class="panel stack" id="schedule" hidden>

@@ -162,7 +162,7 @@ function loadForm(ev){
  version++;editor.reset();savedMedia=ev?.media||null;source.value=ev?.obs_live?"obs":savedMedia?.kind||(ev?.youtube_vod?'vod':'live');renderSource();editId=ev?.id||null;cover=ev?.cover_path||null;ratio=ev?.cover_ratio||null;imageBlob=null;
  field('title').value=ev?.title||'';field('starts').value=ev?localDate(ev.starts):'';
  field('youtube').value=ev?.youtube_id?'https://youtu.be/'+ev.youtube_id:'';
- field('description').value=ev?.description||'';
+ field('description').value=ev?.description||'';field('free').checked=!!ev?.free;
  $('#formTitle').textContent=ev?'Edit acara':'Buat acara';$('#saveEvent').textContent=ev?'Simpan perubahan':'Buat acara';
  $('#saveEvent').disabled=false;$('#cancelEdit').hidden=!ev;
  preview(cover?sb.storage.from('photos').getPublicUrl(cover).data.publicUrl:'',ratio);
@@ -188,7 +188,7 @@ $('#poster').onchange=()=>task(async()=>{
 });
 submit('#create',async d=>{
  const event=editId,blob=imageBlob,aspect=ratio;
- const data={event,title:d.title,description:d.description,youtube:d.youtube,starts:new Date(d.starts).toISOString(),cover,ratio:aspect};
+ const data={event,free:field('free').checked,title:d.title,description:d.description,youtube:d.youtube,starts:new Date(d.starts).toISOString(),cover,ratio:aspect};
  const kind=source.value,files=[...asset.files];data.vod=kind==="vod";data.obs=kind==="obs";
  const lock=[source,asset,pick,$('#cancelEdit'),$('#editEvent'),$('#removePhoto'),$('#poster')];lock.forEach(x=>x.disabled=true);
  try{
@@ -257,7 +257,7 @@ async function select(){
  if(ev.obs_live)monitorObs(true);
  $('#state').textContent=labels[ev.state]+(ev.obs_live?' · OBS':ev.media?' · '+(ev.media.kind==='photo'?'Foto':'MP4'):ev.youtube_id?' · YouTube':' · Link belum diisi');
  $('#viewEvent').href='/streaming/'+ev.id;
- $('#issue').hidden=ev.state==='ended';
+ $('#issue').hidden=ev.state==='ended'||!!ev.free;$('#freeNote').hidden=!ev.free;
  for(const b of all('[data-state]'))b.hidden=b.dataset.state===ev.state||(b.dataset.state==='live'&&!ev.obs_live&&!ev.media&&!ev.youtube_id);
  offset=0;await passes()
 }
