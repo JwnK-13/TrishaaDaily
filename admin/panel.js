@@ -430,7 +430,7 @@ async function loadNews(){
   box.textContent=rows.length?'':'Belum ada pengumuman.';
   const rank={Aktif:0,Terjadwal:1,Selesai:2,Dibatalkan:2};
   for(const row of rows.slice(0,newsLimit).sort((a,b)=>rank[newsStatus(a)]-rank[newsStatus(b)])){
-   const state=newsStatus(row),item=el('article',''),actions=el('div','','actions');
+   const state=newsStatus(row),item=el('article',''),actions=el('div','','actions');item.dataset.bulletinId=String(row.id);
    item.dataset.state=state;
    const end=new Date(Date.parse(row.starts_at)+row.minutes*60000).toISOString();
    item.append(el('strong',state+' · '+newsAudience(row.audience)),el('p',row.body),el('small',tdFmt(row.starts_at)+' hingga '+tdFmt(end)));
@@ -480,4 +480,4 @@ newsForm.onsubmit=async e=>{
 };
 setInterval(()=>{if(!document.hidden&&!$('#app').hidden&&!$('#tdNews').hidden&&!$('#newsList').contains(document.activeElement))loadNews()},30000);
 
-task(async()=>{if(!window.supabase||!window.SB_URL||!window.SB_ANON)throw Error('Periksa koneksi dan config.js.');sb=supabase.createClient(SB_URL,SB_ANON);await start()});
+task(async()=>{if(!window.supabase||!window.SB_URL||!window.SB_ANON)throw Error('Periksa koneksi dan config.js.');sb=supabase.createClient(SB_URL,SB_ANON);window.tdAdminSupabase=sb;window.tdFeatureSession=async()=>{const {data}=await sb.auth.getSession();return data.session?.access_token||''};await start()});

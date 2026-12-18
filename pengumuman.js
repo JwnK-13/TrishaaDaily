@@ -19,7 +19,7 @@
  *{box-sizing:border-box}
  aside{font:500 14px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;position:relative;display:grid;grid-template-columns:30px 1fr 28px;align-items:start;gap:10px;padding:13px 10px 13px 13px;background:linear-gradient(115deg,#fff2f8fa,#fffdfefc 62%);border:1px solid #f5cedf;border-radius:18px;color:#352536;box-shadow:0 8px 30px #370d251e,0 2px 5px #4210280c;pointer-events:auto}
  b{display:block;font-size:12px;color:#982f62;letter-spacing:.01em;margin-bottom:3px}
- p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap;max-height:min(32dvh,235px);overflow:auto;overscroll-behavior:contain}
+ p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap;max-height:min(32dvh,235px);overflow:auto;overscroll-behavior:contain}#tdBulletinBtns{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}#tdBulletinBtns button{font:700 12px system-ui;border:0;border-radius:10px;padding:8px 11px;cursor:pointer}#tdBulletinBtns .green{background:#d9f5e4;color:#17633b}#tdBulletinBtns .red{background:#ffe1e4;color:#9b2637}
  svg{background:#ffdeed;color:#ab336c;padding:6px;border-radius:10px;width:30px;height:30px}
  button{font:normal 21px/28px system-ui;border:0;border-radius:50%;background:transparent;color:#775267;cursor:pointer;padding:0;width:28px;height:28px}
  button:hover,button:focus-visible{background:#f9e2ee}
@@ -32,7 +32,7 @@
  aside{font-size:16px;line-height:1.55;grid-template-columns:36px minmax(0,1fr) 32px;padding:18px 15px 18px 18px;gap:12px;border-radius:21px;box-shadow:0 14px 44px #2d0f2729,0 3px 8px #230f210d}
  b{font-size:14px;margin-bottom:5px}svg{width:36px;height:36px;padding:7px}button{width:32px;height:32px;line-height:32px}}
  </style>
- <aside role="status" aria-live="polite" aria-atomic="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9h5l10-5v15L8 14H3zM8 9v5m-3 0 2 6h4l-2-5M21 10v3"/></svg><div style="min-width:0"><b>Pemberitahuan dari Admin</b><p tabindex="0" dir="auto"></p></div><button type="button" aria-label="Tutup pengumuman">×</button></aside>`;
+ <aside role="status" aria-live="polite" aria-atomic="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9h5l10-5v15L8 14H3zM8 9v5m-3 0 2 6h4l-2-5M21 10v3"/></svg><div style="min-width:0"><b>Pemberitahuan dari Admin</b><p tabindex="0" dir="auto"></p><div id="tdBulletinBtns"></div></div><button type="button" aria-label="Tutup pengumuman">×</button></aside>`;
  host.hidden=true;
  const card=shadow.querySelector('aside'),copy=shadow.querySelector('p');
  function mount(){
@@ -143,6 +143,12 @@
    held=false;clearTimeout(closeTimer);
    until=Math.min(Date.now()+rest,current.end);closeTimer=setTimeout(close,Math.max(0,until-Date.now()))
  }
+ async function addBulletinButtons(item){
+   const box=shadow.querySelector('#tdBulletinBtns');box.replaceChildren();
+   try{const r=await fetch('/api/features',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action:'bulletin.buttons',id:String(item.id)})});if(!r.ok)return;const cfg=await r.json();if(!cfg.buttons_enabled)return;
+    for(const [choice,label,cls] of [['green',cfg.button_green_label,'green'],['red',cfg.button_red_label,'red']]){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=async()=>{b.disabled=true;try{const v=await fetch('/api/features',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},credentials:'same-origin',body:JSON.stringify({action:'bulletin.vote',id:String(item.id),choice})});const d=await v.json();if(!v.ok)throw Error(d.error||'Tidak dapat menyimpan pilihan.');box.textContent='Pilihan kamu sudah tercatat.';for(const x of box.querySelectorAll('button'))x.disabled=true}catch(e){b.disabled=false;box.textContent=e.message}};box.append(b)}
+   }catch{}
+ }
  function close(){
    clearTimeout(closeTimer);pending=null;current=null;held=false;host.hidden=true;
    setTimeout(next,180)
@@ -153,7 +159,7 @@
    if(!item)return;
    current=item;seen.push(item.id);seen=seen.slice(-120);
    try{sessionStorage.setItem(seenKey,JSON.stringify(seen))}catch{}
-   mount();copy.textContent=item.body;host.hidden=false;copy.scrollTop=0;
+   mount();copy.textContent=item.body;host.hidden=false;copy.scrollTop=0;addBulletinButtons(item);
    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)card.animate?.([{opacity:0,transform:'translateY(-7px)'},{opacity:1,transform:'none'}],{duration:215,easing:'ease-out'});
    until=Math.min(item.end,Date.now()+Math.max(9000,3000+item.body.length*66));
    closeTimer=setTimeout(close,Math.max(0,until-Date.now()));
