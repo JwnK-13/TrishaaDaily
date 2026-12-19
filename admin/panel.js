@@ -10,6 +10,7 @@ async function api(action,body={}){
  const r=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1',Authorization:'Bearer '+session.access_token},body:JSON.stringify({...body,action:'admin.'+action})});
  const data=await r.json().catch(()=>({error:'Cek API streaming di Vercel.'}));if(!r.ok||data.error)throw Error(data.error||'Coba lagi.');return data
 }
+window.tdAdminApi=api;
 async function tab(t){
  for(const b of all('[data-tab]')){const on=b.dataset.tab===t;b.classList.toggle('active',on);$('#'+b.dataset.tab).hidden=!on}
  if(t==='gallery')await photos();
@@ -251,7 +252,7 @@ for(const button of obsButtons)button.onclick=()=>task(async()=>{
  finally{obsBusy=false;monitorObs()}
 },button);
 async function select(){
- clearCodes();const ev=selected();$('#controls').hidden=!ev;if(!ev)return;
+ clearCodes();const ev=selected();window.dispatchEvent(new CustomEvent('td:selected',{detail:ev||null}));$('#controls').hidden=!ev;if(!ev)return;
  $('#obsDesk').hidden=!ev.obs_live;obsInfo.textContent='Memeriksa PC, OBS dan HLS…';$('#obsScene').replaceChildren();
  lastGood=0;$('#obsTools').hidden=true;$('[data-obs="open"]').hidden=true;
  if(ev.obs_live)monitorObs(true);
@@ -430,7 +431,7 @@ async function loadNews(){
   box.textContent=rows.length?'':'Belum ada pengumuman.';
   const rank={Aktif:0,Terjadwal:1,Selesai:2,Dibatalkan:2};
   for(const row of rows.slice(0,newsLimit).sort((a,b)=>rank[newsStatus(a)]-rank[newsStatus(b)])){
-   const state=newsStatus(row),item=el('article',''),actions=el('div','','actions');item.dataset.bulletinId=String(row.id);
+   const state=newsStatus(row),item=el('article',''),actions=el('div','','actions');
    item.dataset.state=state;
    const end=new Date(Date.parse(row.starts_at)+row.minutes*60000).toISOString();
    item.append(el('strong',state+' · '+newsAudience(row.audience)),el('p',row.body),el('small',tdFmt(row.starts_at)+' hingga '+tdFmt(end)));
@@ -480,4 +481,4 @@ newsForm.onsubmit=async e=>{
 };
 setInterval(()=>{if(!document.hidden&&!$('#app').hidden&&!$('#tdNews').hidden&&!$('#newsList').contains(document.activeElement))loadNews()},30000);
 
-task(async()=>{if(!window.supabase||!window.SB_URL||!window.SB_ANON)throw Error('Periksa koneksi dan config.js.');sb=supabase.createClient(SB_URL,SB_ANON);window.tdAdminSupabase=sb;window.tdFeatureSession=async()=>{const {data}=await sb.auth.getSession();return data.session?.access_token||''};await start()});
+task(async()=>{if(!window.supabase||!window.SB_URL||!window.SB_ANON)throw Error('Periksa koneksi dan config.js.');sb=supabase.createClient(SB_URL,SB_ANON);await start()});

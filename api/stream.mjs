@@ -107,6 +107,45 @@ async function signal(video){
 const sessName='__Host-tdwatch';
 function cookie(res,v,age=31536000){res.setHeader('Set-Cookie',sessName+'='+v+'; Path=/; Max-Age='+age+'; Secure; HttpOnly; SameSite=Lax')}
 async function derive(p,s){return promisify(scrypt)(p,s,32,{N:32768,r:8,p:3,maxmem:67108864})}
+
+// ===== Live chat =====
+const uid=v=>hash('chat:'+v).slice(0,12);
+const cleanChat=t=>String(t??'').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060\ufeff]/g,'').replace(/\s+/g,' ').trim();
+const chatOk=new Map();let rolesMemo={t:0,v:{}};
+async function chatRoles(fresh=false){
+ if(!fresh&&rolesMemo.t>Date.now())return rolesMemo.v;
+ const m={admin:{k:'owner',l:'',c:''}};
+ for(const r of await db('td_roles?select=viewer,kind,label,color&limit=500'))m[uid(r.viewer)]={k:r.kind,l:r.label||'',c:r.color||''};
+ rolesMemo={t:Date.now()+(fresh?0:5000),v:m};return m;
+}
+async function chatAccess(viewer,eid){
+ const [ev]=await db('td_events?id=eq.'+eid+'&select=id,free,state');
+ ensure(ev,'Acara tidak ditemukan.',404);
+ ensure(!ev.free,'Live chat hanya untuk acara dengan token.',403);
+ const k=viewer+eid;
+ if(!(chatOk.get(k)>Date.now())){
+  const [pass]=await db('td_passes?event_id=eq.'+eid+'&viewer=eq.'+viewer+'&revoked=is.false&select=id&limit=1');
+  ensure(pass,'Akses acara ini tidak aktif.',403);
+  if(chatOk.size>3000)chatOk.clear();
+  chatOk.set(k,Date.now()+20000);
+ }
+ return ev;
+}
+async function chatFetch(eid,b,admin){
+ const after=Number.isInteger(b.after)&&b.after>0?b.after:0,floor=Number.isInteger(b.floor)&&b.floor>0?b.floor:0;
+ const sel='&select=id,viewer,username,is_admin,body,deleted,created_at',hide=admin?'':'&deleted=is.false';
+ const rows=after?await db('td_chat?event_id=eq.'+eid+'&id=gt.'+after+hide+sel+'&order=id.asc&limit=100')
+  :(await db('td_chat?event_id=eq.'+eid+hide+sel+'&order=id.desc&limit=60')).reverse();
+ const del=floor?(await db('td_chat?event_id=eq.'+eid+'&deleted=is.true&id=gte.'+floor+'&select=id&limit=200')).map(x=>x.id):[];
+ return {msgs:rows.map(r=>({id:r.id,u:r.is_admin?'admin':uid(r.viewer),n:r.username,t:r.body,at:r.created_at,x:r.deleted||undefined})),del,roles:await chatRoles()};
+}
+async function viewerByName(name){
+ const u=String(name||'').trim().toLowerCase();
+ ensure(/^[a-z0-9_]{3,24}$/.test(u),'Username tidak valid.');
+ const [v]=await db('td_viewers?username=eq.'+u+'&select=id');
+ ensure(v,'Username tidak ditemukan.',404);return v.id;
+}
+
 async function run(req,res){
  res.setHeader('Cache-Control','private, no-store');
  ensure(base&&key,'Streaming belum diaktifkan di Vercel.',503);
@@ -128,6 +167,43 @@ async function run(req,res){
    return {path,token:await signed(path,true)}
   }
   if(a==='admin.list')return {events:await db('td_events?order=starts.desc&limit=200'),channel:(await db('td_settings?id=eq.1'))[0]?.channel||''};
+  if(a==='admin.chat.list'){
+   const eid=id(b.event);
+   const [data,tos,rl]=await Promise.all([chatFetch(eid,b,true),db('td_timeouts?until=gt.'+enc(iso())+'&select=until,td_viewers(username)&limit=100'),db('td_roles?select=kind,label,color,td_viewers(username)&limit=200')]);
+   return {...data,timeouts:tos.map(x=>({n:x.td_viewers?.username,until:x.until})),roleList:rl.map(x=>({n:x.td_viewers?.username,k:x.kind,l:x.label||'',c:x.color||''}))};
+  }
+  if(a==='admin.chat.send'){
+   const eid=id(b.event),text=cleanChat(b.text),name=cleanChat(b.name).slice(0,24)||'Admin';
+   ensure(text.length>=1&&text.length<=200,'Pesan 1–200 karakter.');
+   const [ev]=await db('td_events?id=eq.'+eid+'&select=id');ensure(ev,'Acara tidak ditemukan.',404);
+   return {id:(await db('td_chat','POST',{event_id:eid,username:name,is_admin:true,body:text}))[0].id};
+  }
+  if(a==='admin.chat.delete'){
+   ensure(Number.isInteger(b.msg)&&b.msg>0);
+   await db('td_chat?id=eq.'+b.msg,'PATCH',{deleted:true});return {};
+  }
+  if(a==='admin.chat.purge'){
+   const v=await viewerByName(b.username),eid=id(b.event);
+   await db('td_chat?event_id=eq.'+eid+'&viewer=eq.'+v+'&deleted=is.false','PATCH',{deleted:true});return {};
+  }
+  if(a==='admin.chat.timeout'){
+   const v=await viewerByName(b.username),m=b.minutes;
+   ensure(Number.isInteger(m)&&m>=0&&m<=43200,'Durasi tidak valid.');
+   if(m===0)await db('td_timeouts?viewer=eq.'+v,'DELETE');
+   else await db('td_timeouts','POST',{viewer:v,until:iso(m*60)},'resolution=merge-duplicates,return=representation');
+   return {};
+  }
+  if(a==='admin.chat.role'){
+   const v=await viewerByName(b.username);
+   ensure(['none','moderator','owner','custom'].includes(b.kind),'Peran tidak valid.');
+   if(b.kind==='none')await db('td_roles?viewer=eq.'+v,'DELETE');
+   else{
+    const label=cleanChat(b.label).slice(0,16),color=/^#[0-9a-fA-F]{6}$/.test(b.color||'')?b.color:'#a63269';
+    ensure(b.kind!=='custom'||label,'Isi nama peran custom.');
+    await db('td_roles','POST',{viewer:v,kind:b.kind,label:b.kind==='custom'?label:null,color:b.kind==='custom'?color:null,updated_at:iso()},'resolution=merge-duplicates,return=representation');
+   }
+   rolesMemo.t=0;return {};
+  }
   if(a==='admin.channel'){
    ensure(/^https:\/\/whatsapp\.com\/channel\/[a-zA-Z0-9_-]{8,100}$/.test(b.url),'Gunakan tautan undangan saluran WhatsApp.');
    await db('td_settings','POST',{id:1,channel:b.url},'resolution=merge-duplicates,return=representation');return {};
@@ -207,6 +283,25 @@ async function run(req,res){
  if(!s&&a==='list')return {username:null,events:await shape(await db('td_events?state=neq.ended&free=is.true&select='+cols+'&order=starts.asc'),[])};
  ensure(s||a==='watch','Silakan masuk lagi.',401);
  const viewer=s?.viewer;
+
+ if(a==='chat.list'||a==='chat.send'){
+  const eid=id(b.event);
+  ensure(viewer,'Silakan masuk lagi.',401);
+  const ev=await chatAccess(viewer,eid);
+  if(a==='chat.list'){
+   const [data,[to]]=await Promise.all([chatFetch(eid,b,false),db('td_timeouts?viewer=eq.'+viewer+'&until=gt.'+enc(iso())+'&select=until&limit=1')]);
+   return {...data,me:{to:to?.until||null,n:s.td_viewers.username},ended:ev.state==='ended'};
+  }
+  const text=cleanChat(b.text);
+  ensure(text.length>=1&&text.length<=200,'Pesan 1–200 karakter.');
+  ensure(ev.state!=='ended','Siaran sudah selesai.',403);
+  const [[to],last]=await Promise.all([db('td_timeouts?viewer=eq.'+viewer+'&until=gt.'+enc(iso())+'&select=until&limit=1').then(x=>[x[0]]),db('td_chat?viewer=eq.'+viewer+'&select=created_at&order=id.desc&limit=5')]);
+  ensure(!to,'Kamu sedang di-timeout oleh admin.',403);
+  ensure(!last[0]||Date.now()-Date.parse(last[0].created_at)>1200,'Pelan-pelan ya.',429);
+  ensure(!last[4]||Date.now()-Date.parse(last[4].created_at)>20000,'Terlalu cepat, tunggu sebentar.',429);
+  const [row]=await db('td_chat','POST',{event_id:eid,viewer,username:s.td_viewers.username,body:text});
+  return {id:row.id};
+ }
  if(a==='list'){
   const [events,access]=await Promise.all([db('td_events?state=neq.ended&select='+cols+'&order=starts.asc'),db('td_passes?viewer=eq.'+viewer+'&revoked=is.false&select=event_id')]);
   return {username:s.td_viewers.username,events:await shape(events,access)};
