@@ -12,8 +12,12 @@ async function api(action,body={}){
 }
 window.tdAdminApi=api;
 async function tab(t){
+ if(rpBusy){msg('Tunggu sampai unggahan replay selesai.');return}
+ if(t!=='live')rpClear();
+
  for(const b of all('[data-tab]')){const on=b.dataset.tab===t;b.classList.toggle('active',on);$('#'+b.dataset.tab).hidden=!on}
  if(t==='gallery')await photos();
+ else if(t==='feedbackAdmin')await window.tdFeedbackAdmin();
  else if(t==='replay')await replays();
  else if(t==='schedule')await tdLoad();
  else if(t==='tdNews')await loadNews();
@@ -89,7 +93,7 @@ async function replays(){
 const pick=$('#pick'),selected=()=>events.find(e=>e.id===pick.value),labels={live:'Live',scheduled:'Terjadwal',ended:'Selesai'};
 async function adminList(show=true,chosen=pick.value){
  const data=await api('list');events=data.events;$('#channel').elements.url.value=data.channel;
- pick.replaceChildren(...events.map(e=>new Option(e.title+' · '+new Date(e.starts).toLocaleString('id-ID'),e.id)));
+ pick.replaceChildren(...events.map(e=>new Option('['+(e.replayActive?'Replay':labels[e.state])+'] '+e.title+' · '+new Date(e.starts).toLocaleString('id-ID'),e.id)));
  if(!events.length)pick.append(new Option('Belum ada acara',''));
  if(events.some(e=>e.id===chosen))pick.value=chosen;
  if(show)await select()
@@ -252,18 +256,18 @@ for(const button of obsButtons)button.onclick=()=>task(async()=>{
  finally{obsBusy=false;monitorObs()}
 },button);
 async function select(){
- clearCodes();const ev=selected();window.dispatchEvent(new CustomEvent('td:selected',{detail:ev||null}));$('#controls').hidden=!ev;if(!ev)return;
- $('#obsDesk').hidden=!ev.obs_live;obsInfo.textContent='Memeriksa PC, OBS dan HLS…';$('#obsScene').replaceChildren();
+ clearCodes();const ev=selected();window.dispatchEvent(new CustomEvent('td:selected',{detail:ev||null}));$('#controls').hidden=!ev;void replaySelect(ev);if(!ev)return;
+ $('#obsDesk').hidden=!ev.obs_live||ev.state==='ended';obsInfo.textContent='Memeriksa PC, OBS dan HLS…';$('#obsScene').replaceChildren();
  lastGood=0;$('#obsTools').hidden=true;$('[data-obs="open"]').hidden=true;
  if(ev.obs_live)monitorObs(true);
  $('#state').textContent=labels[ev.state]+(ev.obs_live?' · OBS':ev.media?' · '+(ev.media.kind==='photo'?'Foto':'MP4'):ev.youtube_id?' · YouTube':' · Link belum diisi');
  $('#viewEvent').href='/streaming/'+ev.id;
  $('#issue').hidden=ev.state==='ended'||!!ev.free;$('#freeNote').hidden=!ev.free;
- for(const b of all('[data-state]'))b.hidden=b.dataset.state===ev.state||(b.dataset.state==='live'&&!ev.obs_live&&!ev.media&&!ev.youtube_id);
+ for(const b of all('#controls [data-state]'))b.hidden=b.dataset.state===ev.state||(b.dataset.state==='live'&&!ev.obs_live&&!ev.media&&!ev.youtube_id);
  offset=0;await passes()
 }
 pick.onchange=()=>{if(editId&&editId!==pick.value)loadForm();task(select)};
-all('[data-state]').forEach(b=>b.onclick=()=>task(async()=>{
+all('#controls [data-state]').forEach(b=>b.onclick=()=>task(async()=>{
  if(!confirm('Ubah status '+selected().title+' menjadi '+labels[b.dataset.state]+'?'))return;
  const event=pick.value,state=b.dataset.state;
  if(selected().obs_live&&state==='live'){
@@ -480,5 +484,154 @@ newsForm.onsubmit=async e=>{
  finally{newsBusy=false;previewNews()}
 };
 setInterval(()=>{if(!document.hidden&&!$('#app').hidden&&!$('#tdNews').hidden&&!$('#newsList').contains(document.activeElement))loadNews()},30000);
+
+
+// Replay privat terpisah dari katalog replay publik.
+const rp=k=>$('#rp'+k);
+let replayRow=null,rpSeq=0,rpObject='',rpBusy=false;
+function rpClear(){
+ const v=rp('Preview');v.onloadedmetadata=v.onerror=null;v.pause();v.removeAttribute('src');v.load();v.hidden=true;
+ if(rpObject)URL.revokeObjectURL(rpObject);rpObject='';
+ rp('Meta').textContent='';rp('Progress').hidden=true
+}
+function rpMethod(){
+ rpClear();
+ const m=rp('Method').value;
+ for(const [name,type,inputs] of [['External','link',['Url','Alt']],['Local','upload',['File']],['Stored','storage',['Path']]]){
+  rp(name).hidden=m!==type;
+  for(const k of inputs){rp(k).disabled=m!==type;rp(k).required=m===type&&k!=='Alt'}
+ }
+ rp('Res').hidden=m==='upload';rp('Height').disabled=m==='upload';rp('Height').required=m!=='upload';
+ rp('Check').hidden=m==='storage'
+}
+function rpView(){
+ const ev=selected(),on=replayRow?.active;
+ rp('Form').hidden=true;rp('Edit').hidden=false;rp('Hide').hidden=!on;
+ rp('Heading').textContent=on?'Replay tersedia · '+replayRow.source.h+'p':'Replay acara';
+ rp('Edit').textContent=on?'Edit replay':replayRow?'Terbitkan kembali':'Buat replay';
+ rp('Status').textContent=(ev.free?'Acara gratis. Semua orang dapat menonton dan mengunduh.':'Tiket lama tetap berlaku. Hanya akun dengan akses aktif yang dapat membuka replay.')+(on?' Tautan acara tetap sama.':' Sumber siaran asli tetap tersimpan.');
+ ev.replayActive=!!on;
+ if(pick.selectedOptions?.[0])pick.selectedOptions[0].textContent='['+(on?'Replay':labels[ev.state])+'] '+ev.title+' · '+new Date(ev.starts).toLocaleString('id-ID');
+ if(on)$('#state').textContent='Replay · MP4';
+ for(const b of all('#controls [data-state]'))b.disabled=!!on;
+ rpClear()
+}
+async function replaySelect(ev){
+ const seq=++rpSeq;
+ rpClear();replayRow=null;
+ rp('Box').hidden=ev?.state!=='ended';rp('Form').hidden=rp('Edit').hidden=rp('Hide').hidden=true;
+ for(const b of all('#controls [data-state]'))b.disabled=false;
+ if(rp('Box').hidden)return;
+ rp('Status').textContent='Memeriksa replay…';
+ try{
+  const result=await api('replay.get',{event:ev.id});
+  if(seq!==rpSeq||pick.value!==ev.id)return;
+  replayRow=result.replay;rpView()
+ }catch(e){if(seq===rpSeq)rp('Status').textContent=e.message+' Cek migrasi 01-replay-feedback.sql.'}
+}
+rp('Edit').onclick=()=>{
+ const v=replayRow?.source;
+ rp('Form').reset();rp('Form').hidden=false;rp('Edit').hidden=rp('Hide').hidden=true;
+ rp('Method').value=v?.type||'link';rp('Url').value=v?.url||'';rp('Alt').value=v?.download||'';
+ rp('Path').value=v?.path||'';rp('Height').value=v?.h||720;
+ rp('Save').textContent=replayRow?.active?'Simpan replay':'Terbitkan replay';
+ rpMethod();rp('Method').focus()
+};
+rp('Cancel').onclick=rpView;rp('Method').onchange=rpMethod;
+for(const k of ['File','Url'])rp(k).onchange=rpClear;
+rp('Check').onclick=()=>{
+ rpClear();
+ const v=rp('Preview'),m=rp('Method').value;
+ let src=rp('Url').value.trim();
+ if(m==='upload'){
+  const f=rp('File').files[0];if(!f){rp('Meta').textContent='Pilih file dulu.';return}
+  src=rpObject=URL.createObjectURL(f)
+ }else if(!/^https:\/\//i.test(src)){rp('Meta').textContent='Masukkan URL HTTPS.';return}
+ rp('Meta').textContent='Membaca video…';
+ v.onloadedmetadata=()=>{
+  if(!v.videoHeight){rp('Meta').textContent='Tidak ada gambar video.';return}
+  rp('Height').value=v.videoHeight;
+  rp('Meta').textContent=v.videoHeight+'p · '+Math.ceil(v.duration/60)+' menit'
+ };
+ v.onerror=()=>{rp('Meta').textContent='Tidak dapat memutar file. Periksa URL dan format MP4.'};
+ v.hidden=false;v.src=src
+};
+async function rpUpload(file){
+ if(!file||!file.size||!/\.mp4$/i.test(file.name))throw Error('Pilih file MP4.');
+ const probe=el('video',''),blob=URL.createObjectURL(file);
+ try{
+  await new Promise((ok,fail)=>{
+   const timer=setTimeout(()=>fail(Error('Metadata video tidak terbaca.')),18000);
+   probe.onloadedmetadata=()=>{clearTimeout(timer);ok()};
+   probe.onerror=()=>{clearTimeout(timer);fail(Error('MP4 tidak dapat dibuka.'))};
+   probe.preload='metadata';probe.src=blob
+  })
+ }finally{URL.revokeObjectURL(blob)}
+ if(!probe.videoHeight||!Number.isFinite(probe.duration))throw Error('Pilih rekaman MP4 yang valid.');
+ const h=probe.videoHeight;
+ const {path,token}=await api('upload',{ext:'mp4'});
+ const progress=rp('Progress');progress.hidden=false;progress.value=0;
+ const endpoint=window.SB_URL.replace(/\/$/,'')+'/storage/v1/upload/resumable';
+ const meta={bucketName:'td-card-v1',objectName:path,contentType:'video/mp4',cacheControl:'0'};
+ const headers={'Tus-Resumable':'1.0.0','x-signature':token};
+ const request=async(url,method,extra={},body)=>fetch(url,{method,headers:{...headers,...extra},body,redirect:'error',signal:AbortSignal.timeout(180000)});
+ const problem=r=>Error('Unggahan gagal (HTTP '+r.status+'). Cek batas ukuran file dan kuota bucket. Untuk video besar, coba URL MP4.');
+ const init=await request(endpoint,'POST',{'Upload-Length':String(file.size),'Upload-Metadata':Object.entries(meta).map(([k,v])=>k+' '+btoa(v)).join(',')});
+ if(!init.ok||!init.headers.get('Location'))throw problem(init);
+ const link=new URL(init.headers.get('Location'),endpoint),host=new URL(endpoint);
+ if(link.protocol!=='https:'||!(link.origin===host.origin||link.hostname===host.hostname.replace('.supabase.co','.storage.supabase.co')))throw Error('Alamat unggahan tidak sesuai.');
+ let offset=0,tries=0;
+ while(offset<file.size){
+  const end=Math.min(file.size,offset+6*1024*1024);
+  try{
+   const r=await request(link,'PATCH',{'Upload-Offset':String(offset),'Content-Type':'application/offset+octet-stream'},file.slice(offset,end));
+   if(!r.ok||Number(r.headers.get('Upload-Offset'))!==end)throw problem(r);
+   offset=end;tries=0
+  }catch(e){
+   if(++tries>3)throw e;
+   await new Promise(ok=>setTimeout(ok,tries*1200));
+   const r=await request(link,'HEAD');
+   const next=Number(r.headers.get('Upload-Offset'));
+   if(!r.ok||!Number.isSafeInteger(next)||next<offset||next>end)throw e;
+   offset=next
+  }
+  progress.value=100*offset/file.size;rp('Status').textContent='Mengunggah rekaman · '+Math.floor(progress.value)+'%'
+ }
+ return {type:'storage',path,h}
+}
+function rpLock(locked){
+ rpBusy=locked;
+ for(const b of [pick,$('#editEvent'),$('#saveEvent'),...all('#controls [data-state]'),...rp('Form').elements])b.disabled=locked;
+ if(!locked){
+  if(!rp('Form').hidden)rpMethod();
+  for(const b of all('#controls [data-state]'))b.disabled=!!replayRow?.active
+ }
+}
+rp('Form').onsubmit=async e=>{
+ e.preventDefault();if(rpBusy)return;
+ const event=pick.value,type=rp('Method').value,h=Number(rp('Height').value);
+ let source=type==='link'?{type,h,url:rp('Url').value.trim(),download:rp('Alt').value.trim()}:{type,h,path:rp('Path').value.trim()};
+ const file=rp('File').files[0];
+ if(!confirm('Terbitkan replay “'+selected().title+'” '+(selected().free?'untuk umum':'untuk pemegang tiket acara ini')+'? Video dapat diunduh.'))return;
+ rpLock(true);rp('Status').textContent='Menyiapkan replay…';
+ try{
+  if(type==='upload'){
+   source=await rpUpload(file);
+   rp('Method').value='storage';rp('Path').value=source.path;rp('Height').value=source.h
+  }
+  const result=await api('replay.publish',{event,source});
+  if(event!==pick.value)return;
+  replayRow=result.replay;rpView();msg('Replay terbit. Penonton bisa memakai halaman acara yang sama.')
+ }catch(e){rp('Status').textContent=e.message}
+ finally{rpLock(false)}
+};
+rp('Hide').onclick=()=>task(async()=>{
+ const event=pick.value;
+ if(!confirm('Sembunyikan replay? Tiket dan file tetap disimpan.'))return;
+ await api('replay.hide',{event});
+ if(pick.value===event)await select()
+},rp('Hide'));
+window.addEventListener('beforeunload',e=>{if(rpBusy){e.preventDefault();e.returnValue=''}});
+
 
 task(async()=>{if(!window.supabase||!window.SB_URL||!window.SB_ANON)throw Error('Periksa koneksi dan config.js.');sb=supabase.createClient(SB_URL,SB_ANON);await start()});

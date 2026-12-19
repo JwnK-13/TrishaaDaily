@@ -580,8 +580,17 @@ async function play(code,preserveFull=false){
  }catch(e){fail(e.message)}
 }
 let local=null;
+const downloadMP4=$('#mp4Download');
+if(valid)$('#eventFeedback').href='/feedback?acara='+encodeURIComponent(id);
+function fileDownload(h){
+ downloadMP4.hidden=!h;
+ if(!h){downloadMP4.removeAttribute('href');return}
+ downloadMP4.href='/api/stream?action=download&event='+encodeURIComponent(id)+'&h='+h;
+ downloadMP4.textContent='↓  Unduh MP4 · '+h+'p'
+}
 const seek=$('#seek'),variants=$('#variants');
 function clearFile(){
+ fileDownload(0);
  if(!local)return;
  const n=local.node;local=null;
  if(n.tagName==='VIDEO'){n.pause();n.removeAttribute('src');n.load()}
@@ -621,6 +630,7 @@ function filePanel(){
 function changeVersion(f,resumeAt,playAfter){
  const item=local,n=item.node;
  const time=resumeAt??n.currentTime,running=playAfter??!n.paused;
+ fileDownload(f.h);
  item.h=f.h;item.started=Date.now();q.textContent=f.h+'p';q.title='Kualitas video';
  n.onloadedmetadata=()=>{
   if(local!==item||item.h!==f.h)return;
@@ -631,7 +641,7 @@ function changeVersion(f,resumeAt,playAfter){
  n.src=f.url;n.load()
 }
 function displayMedia(data){
- const key=data.files.map(f=>f.path).join('/');
+ const key=(data.replay?'replay/':'')+data.files.map(f=>f.path).join('/');
  if(local?.key===key){
   local.files=data.files;
   if(local.failed){
@@ -644,7 +654,7 @@ function displayMedia(data){
  stop();manual=false;
  const photo=data.kind==='photo',n=document.createElement(photo?'img':'video');
  const item=local={...data,key,node:n,started:Date.now()};
- const type=photo?'Foto':'Video';
+ const type=photo?'Foto':data.replay?'Replay':'Video';
  $('#status').textContent=type;$('#status').classList.remove('onair');
  $('#guide').textContent='Ketuk layar untuk menampilkan atau menyembunyikan kontrol.';
  black.hidden=true;deck.classList.add('file');
@@ -657,7 +667,7 @@ function displayMedia(data){
  };
  n.onerror=()=>{
   if(local!==item)return;
-  if(Date.now()-item.started>780000){item.failed=true;item.started=Date.now();sync(true);return}
+  if(Date.now()-item.started>720000){item.failed=true;item.started=Date.now();sync(true);return}
   offline('Media tidak bisa dibuka','Periksa koneksi atau format file. Tekan Perbarui untuk mencoba kembali.')
  };
  ready=true;
@@ -683,9 +693,9 @@ async function sync(force=false){
  try{
   const res=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action:'watch',event:id}),cache:'no-store',signal:AbortSignal.timeout(15000)});
   const d=await res.json();if(seq!==request)return;
-  if(!res.ok&&res.status>=500&&obsVideo&&!force){$('#guide').textContent='Mencoba memperbarui sesi…';return}
+  if(!res.ok&&res.status>=500&&(obsVideo||local)&&!force){$('#guide').textContent='Mencoba memperbarui sesi…';return}
   if(!res.ok){locked(res.status===401?'Masuk untuk menonton':res.status===403?'Akses belum aktif':'Acara belum tersedia',d.error||'Coba lagi nanti.');return}
-  const e=d.event;$('#lock').hidden=true;show.hidden=false;
+  const e=d.event;$('#lock').hidden=true;show.hidden=false;show.classList.toggle('rp-playing',!!d.media?.replay);
   document.title=e.title+' · TrishaaDaily';$('#title').textContent=e.title;$('#when').textContent=new Date(e.starts).toLocaleString('id-ID',{dateStyle:'full',timeStyle:'short'})+' · waktu perangkat';
   $('#desc').textContent=e.description;$('#notes').hidden=!e.description;
   if(force||!d.video)failed='';
@@ -707,7 +717,7 @@ async function sync(force=false){
   else if(d.mode==='unknown')offline('Status belum tersedia','Koneksi ke YouTube bermasalah. Mencoba lagi otomatis.');
   else if(d.mode==='unavailable')offline('Stream belum online','Video belum tersedia atau penyematan dinonaktifkan.');
   else offline()
- }catch{if(seq===request&&obsVideo){$('#guide').textContent='Menyambungkan ulang…';return}if(seq===request)locked('Koneksi terputus','Akses belum bisa diperiksa. Tekan Perbarui untuk mencoba lagi.')}
+ }catch{if(seq===request&&(obsVideo||local)){$('#guide').textContent='Menyambungkan ulang…';return}if(seq===request)locked('Koneksi terputus','Akses belum bisa diperiksa. Tekan Perbarui untuk mencoba lagi.')}
  finally{if(seq===request){busy=false;$('#retry').disabled=false}}
 }
 $('#retry').onclick=()=>sync(true);

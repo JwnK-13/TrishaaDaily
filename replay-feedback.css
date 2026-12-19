@@ -1,0 +1,37 @@
+/* Ruang nonton, replay dan feedback */
+.rp-box{padding:20px;border:1px solid #f0bfd6;border-radius:20px;background:linear-gradient(125deg,#fff2f8,#fff)}
+.rp-box h3{margin-top:6px}.rp-box p,.rp-box small{font-size:.84rem}
+.rp-box .stack{gap:10px}.rp-box video{width:100%;max-height:320px;background:#211923;border-radius:16px}
+.rp-box progress{width:100%;height:14px;accent-color:#ad2764}
+.rp-box #rpStatus{overflow-wrap:anywhere}.rp-box input,.rp-box select{background:white}
+.stage .tag.rp-badge{color:#22534c;background:#d9f9e5}
+.stage .rp-links{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
+.rp-links .cta{min-height:42px;padding:10px 18px}.rp-links .soft{background:#ffdfef;color:#872650}
+.fb-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:28px 0 0}
+.fb-back{color:var(--accent);font-weight:750;font-size:.88rem}
+.fb-heading{padding:clamp(24px,4vw,48px) 0 32px}.fb-heading h1{font-size:clamp(2.1rem,4.6vw,3.45rem)}
+.fb-heading p{max-width:610px}
+.fb-layout{display:grid;grid-template-columns:minmax(290px,.94fr) minmax(0,1.06fr);align-items:start;gap:clamp(20px,4vw,52px)}
+.fb-compose{gap:18px}.fb-compose fieldset{border:0;padding:0;margin:0;min-width:0}
+.fb-compose legend{font-size:1.1rem;font-weight:800;letter-spacing:-.03em;padding:0}
+.fb-compose label{font-size:.9rem}
+.fb-stars{display:flex;gap:4px;margin:10px 0 4px}.fb-stars label{position:relative;cursor:pointer;display:block}
+.fb-stars span{font-size:clamp(30px,8vw,37px);line-height:1.1;color:#d6c7d0;display:grid;place-items:center;width:clamp(36px,11vw,48px);height:48px;border-radius:12px}
+.fb-stars input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.fb-stars input:focus-visible+span{outline:3px solid #ad2764}.fb-stars .chosen span,.fb-stars label:hover span{color:#bb3a72;background:#fff0f6}
+#fbScale{font-size:.82rem;color:var(--accent);font-weight:700}
+.fb-compose textarea,.fb-item textarea{font:inherit;line-height:1.6;min-height:90px}
+.fb-compose textarea:focus-visible,.fb-item textarea:focus-visible{outline:2px solid var(--pink)}
+.fb-compose button{background:#a32b62;font-size:1rem;min-height:48px}.fb-compose button:hover{background:#82234e}
+.fb-inbox{gap:14px}.fb-inbox h2{font-size:1.42rem}.fb-inbox .soft{padding:9px 15px}
+.fb-item{display:grid;gap:10px;min-width:0;padding:20px;border-radius:20px;background:white;border:1px solid var(--line);overflow-wrap:anywhere}
+.fb-item .spread,.fb-item .row{gap:8px}.fb-item small{font-size:.79rem}
+.fb-score{color:#a12762;letter-spacing:2px;font-size:1.15rem;line-height:1.25}
+.fb-body{white-space:pre-wrap;color:var(--ink);font-size:.95rem}
+.fb-answer{border-radius:4px 15px 15px 15px;padding:14px 16px;background:#fff0f7;display:grid;gap:5px}
+.fb-answer strong{font-size:.8rem;color:#91255a}.fb-answer .fb-body{font-size:.9rem}
+.fb-empty{border:1px dashed #e0b4c9;background:#ffffff96;border-radius:18px;padding:26px 18px;text-align:center;font-size:.92rem}
+.fb-item .actions button{padding:8px 15px}.fb-item form button{justify-self:start}
+@media(max-width:760px){.fb-layout{grid-template-columns:minmax(0,1fr)}.fb-item{padding:15px}.rp-box{padding:15px}.fb-heading{padding-bottom:24px}.feedback-page nav{gap:6px}.feedback-page nav .row{gap:9px}}
+
+#show.rp-playing #tdchat{display:none!important}

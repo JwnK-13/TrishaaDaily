@@ -1,6 +1,8 @@
 'use strict';
 const $=s=>document.querySelector(s),room=$('#room'),form=$('#account'),gate=$('#gate'),dlg=$('#redeem');
 let mode='login',filter='all',data=[],version=0,selected='',stamp='',guest=false;
+const query=new URLSearchParams(location.search),feedbackLogin=query.get('masuk')==='feedback';
+const returnFeedback=()=>location.replace('/feedback'+(query.get('ulasan')?'?acara='+encodeURIComponent(query.get('ulasan')):''));
 const target=new URLSearchParams(location.search).get('acara');
 const fmt=d=>new Date(d).toLocaleString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
 function note(t=''){$('#msg').textContent=t;if(t)$('#msg').scrollIntoView({block:'nearest'})}
@@ -34,7 +36,7 @@ $('#activate').onsubmit=async e=>{
  finally{b.disabled=false}
 };
 function makeCard(ev){
- const card=document.createElement('article'),live=ev.state==='live';
+ const card=document.createElement('article'),live=ev.state==='live',replay=ev.state==='replay';
  const ratio=ev.cover?Number(ev.ratio)||1:16/9;
  card.className='showCard '+(ratio>1?'wide':'tall');
  card.innerHTML='<div class="artwork"><img class="ambient" alt=""><img class="poster" alt=""></div><div class="caption"><div class="row"><span class="tag"></span><small></small></div><h3></h3><time></time><p></p><div class="enter"></div></div>';
@@ -43,23 +45,23 @@ function makeCard(ev){
  poster.onerror=()=>{art.classList.add('missing');art.textContent='✦  TrishaaDaily'};
  if(!ev.cover)art.classList.add('defaultArt');
  poster.src=ambient.src=ev.cover||'/img/trisha2.jpg';
- const tag=card.querySelector('.tag');tag.textContent=live?'●  LIVE':'TERJADWAL';tag.classList.toggle('onair',live);
+ const tag=card.querySelector('.tag');tag.classList.toggle('rp-badge',replay);tag.textContent=replay?'↻  REPLAY':live?'●  LIVE':'TERJADWAL';tag.classList.toggle('onair',live);
  card.querySelector('small').textContent=ev.free?'Terbuka untuk semua':ev.open?'✓ Akses aktif':'Perlu token';
  card.querySelector('h3').textContent=ev.title;
  const time=card.querySelector('time');time.dateTime=ev.starts;time.textContent=fmt(ev.starts);
  card.querySelector('p').textContent=ev.description;
  const go=document.createElement(ev.open?'a':'button');go.className='cta';
- go.textContent=ev.open?(live?'▶  Tonton sekarang':'Masuk ruang tunggu →'):'Masukkan token →';
+ go.textContent=ev.open?(replay?'▶  Tonton ulang':live?'▶  Tonton sekarang':'Masuk ruang tunggu →'):'Masukkan token →';
  if(ev.open)go.href='/streaming/'+ev.id;else go.onclick=()=>openToken(ev);
  go.setAttribute('aria-label',go.textContent+' — '+ev.title);card.querySelector('.enter').append(go);return card
 }
 function render(){
- const box=$('#events');const events=data.filter(e=>filter==='all'||(filter==='mine'?(e.open&&!e.free):e.state==='live'));
+ const box=$('#events');const events=data.filter(e=>filter==='all'||(filter==='mine'?(e.open&&!e.free):e.state===filter));
  document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',filter===b.dataset.filter);b.setAttribute('aria-pressed',String(filter===b.dataset.filter))});
  $('#count').textContent=events.length;box.replaceChildren(...events.map(makeCard));
  if(!events.length){
   box.innerHTML='<div class="nothing"><span>✦</span><h3></h3><p></p></div>';
-  box.querySelector('h3').textContent=filter==='mine'?'Belum ada tiket aktif':filter==='live'?'Belum ada yang live':'Panggung lagi disiapkan';
+  box.querySelector('h3').textContent=filter==='mine'?'Belum ada tiket aktif':filter==='live'?'Belum ada yang live':filter==='replay'?'Belum ada replay':'Panggung lagi disiapkan';
   box.querySelector('p').textContent=filter==='mine'?'Pilih Semua, lalu masukkan token di acara yang kamu pilih.':'Jadwal baru akan muncul di sini. Sampai ketemu di siaran berikutnya!'
  }
 }
@@ -67,12 +69,13 @@ for(const btn of document.querySelectorAll('[data-filter]'))btn.onclick=()=>{fil
 async function list(first=false){
  const revision=++version;const result=await api('list');if(revision!==version)return;
  guest=!result.username;
+ if(feedbackLogin){if(!guest){returnFeedback();return}signout();note('Masuk untuk membuka feedback.');return}
  if(guest&&!(result.events||[]).length){signout();return}
  gate.hidden=true;room.hidden=false;
  $('#initial').textContent=guest?'T':result.username[0].toUpperCase();$('#greet').textContent=guest?'Halo, tamu!':'Halo, '+result.username+'!';
  $('#logout').textContent=guest?'Masuk / buat akun ↗':'Keluar ↗';
  const next=JSON.stringify(result.events);
- if(stamp!==next){stamp=next;data=result.events.sort((a,b)=>Number(b.state==='live')-Number(a.state==='live'));render()}
+ if(stamp!==next){stamp=next;const order={live:0,scheduled:1,replay:2};data=result.events.sort((a,b)=>order[a.state]-order[b.state]);render()}
  if(first&&target){
   const ev=data.find(e=>e.id===target);
   if(ev?.open)location.replace('/streaming/'+ev.id);

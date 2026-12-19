@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#fff8fb">
+<title>Feedback · TrishaaDaily</title>
+<link rel="stylesheet" href="/td.css"><link rel="stylesheet" href="/replay-feedback.css?v=71">
+</head><body class="feedback-page">
+<header><nav><a class="brand" href="/#home">TrishaaDaily</a><div class="row"><a href="/streaming">Streaming</a><a class="pill soft" href="/feedback" aria-current="page">Feedback</a></div></nav></header>
+<main class="wrap">
+ <div class="fb-top"><a href="/streaming" class="fb-back">← Ruang nonton</a><span id="fbUser" class="pill mint" hidden></span></div>
+ <div class="fb-heading"><span class="eyebrow">Feedback penonton</span><h1>Gimana <em>nontonnya?</em></h1>
+ <p>Ceritakan pengalamanmu saat live atau nonton ulang. Hanya kamu dan admin yang bisa melihat percakapan ini.</p></div>
+ <section class="card stack" id="fbLogin" hidden><h2>Masuk untuk kirim feedback</h2><p>Gunakan akun yang kamu pakai untuk menonton agar balasan admin masuk ke akun yang sama.</p><div><a class="cta" id="fbEnter" href="/streaming?masuk=feedback">Masuk atau buat akun →</a></div></section>
+ <div class="notice" id="fbNotice" role="status">Memuat feedback…</div>
+ <div class="fb-layout" id="fbReady" hidden>
+  <form class="card fb-compose" id="fbForm">
+   <fieldset><legend>Nilai pengalamanmu</legend><div id="fbStars" class="fb-stars"></div><span id="fbScale" aria-live="polite">Pilih 1 sampai 5 bintang</span></fieldset>
+   <label>Acara<select id="fbEvent" name="event"><option value="">Streaming secara umum</option></select></label>
+   <label>Topik<select name="category"><option>Umum</option><option>Video</option><option>Audio</option><option>Akses</option><option>Saran</option></select></label>
+   <label>Pesanmu<textarea name="text" id="fbText" required maxlength="1500" rows="5" placeholder="Apa yang kamu suka? Apa yang perlu kami perbaiki?"></textarea></label>
+   <div class="spread"><small>Jangan sertakan token atau sandi.</small><small id="fbChars">0/1500</small></div>
+   <button type="submit">Kirim feedback →</button>
+  </form>
+  <section class="stack fb-inbox"><div class="spread"><h2>Pesan saya</h2><button class="soft" id="fbRefresh">Perbarui</button></div>
+   <div class="stack" id="fbItems"></div>
+   <div class="spread"><button id="fbPrev" hidden class="soft">← Sebelumnya</button><button id="fbNext" hidden class="soft">Berikutnya →</button></div>
+  </section>
+ </div>
+</main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/streaming">Kembali ke Streaming →</a></footer>
+<script src="/feedback.js?v=71"></script></body></html>
