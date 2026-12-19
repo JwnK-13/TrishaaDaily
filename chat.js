@@ -21,7 +21,7 @@ async function api(action,extra={}){
 }
 // ----- UI -----
 const root=el('section','tdchat');root.id='tdchat';root.hidden=true;root.setAttribute('aria-label','Live chat');
-root.innerHTML='<header><div><b>Live Chat</b><span class="live"></span><small id="ccN"></small></div><button class="fold" type="button" aria-expanded="true">Ciutkan</button></header>'
+root.innerHTML='<header><div><b>Live Chat</b><span class="live"></span><small id="ccN"></small></div><button class="fold" type="button" aria-expanded="true">Tutup</button></header>'
 +'<div class="box" id="ccBox"><ol class="msgs" id="ccList" role="log" aria-live="polite"></ol><button class="newpill" id="ccPill" type="button" hidden>↓ Pesan baru</button></div>'
 +'<div class="tip" id="ccTip" role="status" hidden></div>'
 +'<form class="cform" id="ccForm" autocomplete="off"><input name="t" maxlength="200" placeholder="Tulis pesan…" aria-label="Pesan"><span class="cnt" id="ccCnt">0/200</span><button>Kirim</button></form>';
