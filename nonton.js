@@ -160,7 +160,7 @@ function livePoint(s){
  if(!b.length)return null;
  const hi=b.end(b.length-1),lo=b.start(b.length-1);
  const pt=s.engine?.liveSyncPosition;
- return Math.max(lo,Number.isFinite(pt)?Math.min(pt,hi):hi-4)
+ return Math.max(lo,Number.isFinite(pt)?Math.min(pt,hi):hi-(s.mobile?10:8))
 }
 function jumpLive(s){
  const pt=livePoint(s);
@@ -174,7 +174,8 @@ function observeLive(s){
  const late=n.paused||(behind!=null&&behind-n.currentTime>4);
  tdEdge.textContent=late?'Ke live':'Live';tdEdge.dataset.late=late?'yes':'no';
  if(n.videoHeight){
-  if(!s.level)s.sourceHeight=n.videoHeight;
+  if(!s.sourceHeight&&!s.level&&!s.master)s.sourceHeight=n.videoHeight;
+  if(s.master&&s.options.includes(n.videoHeight))s.level=n.videoHeight;
   q.textContent=n.videoHeight+'p';
   label(q,'Kualitas video '+q.textContent)
  }
@@ -191,12 +192,18 @@ deck.addEventListener('keydown',e=>{
 function obsQuality(s){
  settings.hidden=false;variants.hidden=false;mode.hidden=true;q.setAttribute('aria-expanded','true');variants.replaceChildren();
  const options=s.options.filter(h=>h<s.sourceHeight);
- $('#qualityInfo').textContent=options.length?'Auto turun jika video sering macet. Pilih angka untuk mengunci.':'Kualitas asli OBS · '+(s.sourceHeight?s.sourceHeight+'p':'mendeteksi…');
+ $('#qualityInfo').textContent=options.length?(s.adaptive?'Auto sampai '+s.cap+'p · Pilih angka untuk mengunci.':'Auto turun saat macet · Pilih angka untuk mengunci.'):'Kualitas asli OBS';
  for(const h of (options.length?[-1,0,...options]:[0])){
   const b=document.createElement('button');b.type='button';
   b.textContent=h===-1?'Auto':h?h+'p':s.sourceHeight?s.sourceHeight+'p':'Asli';
   b.setAttribute('aria-pressed',String(h===(s.auto?-1:s.level)));
-  b.onclick=()=>{panel(false);s.auto=h===-1;if(s.mobile)pinned=s.auto?null:h;const target=s.auto?s.defaultLevel:h;if(target!==s.level||s.failed)s.change(target);showObsControls()};
+  b.onclick=()=>{
+   panel(false);
+   const same=h===(s.auto?-1:s.level);
+   s.auto=h===-1;pinned=s.auto?null:h;
+   if(!same||s.failed||s.auto&&!s.master)s.change(s.auto?s.defaultLevel:h);
+   showObsControls()
+  };
   variants.append(b)
  }
 }
@@ -231,15 +238,22 @@ function setupObs(s){
 }
 
 
-// Keep explicit mobile quality across player changes and renewals.
+// Keep explicit quality across player changes and renewals.
 let pinned=null;
-function mobilePlayer(s,say,current){
+function livePlayer(s,say,current){
  const n=s.node,base=s.src,diag=$('#tdReport'),test=$('#tdTest'),swap=$('#tdSwap');
  const native=!!(n.canPlayType('application/vnd.apple.mpegurl')||n.canPlayType('application/x-mpegURL'));
  const url=h=>h?base.replace(/index\.m3u8$/,'q'+h+'/index.m3u8'):base;
  let serial=0,usingNative=native,tries=0,steady=0,userPause=false,stalls=[],lastStall=0;
- const lower=()=>[240,144,360,480].find(x=>s.options.includes(x)&&x<(s.level||s.sourceHeight)&&!s.rejected.has(x));
- $('#tdMobile').hidden=false;
+ const lower=()=>s.options.find(x=>x<(s.level||s.sourceHeight));
+ $('#tdMobile').hidden=!s.mobile;
+ $('#tdBuild').textContent='HP 6.1 · Controller '+s.build;
+ const rescue=$('#tdRescue');
+ rescue.hidden=!s.options.includes(144);
+ rescue.onclick=()=>{
+  if(!current())return;
+  panel(false);pinned=144;s.auto=false;s.change(144);showObsControls()
+ };
  if(!native)swap.hidden=true;else swap.hidden=false;
  const status=$('#tdStats');
  let detail='belum ada',segment='-',count=0,stuck=0;
@@ -255,7 +269,7 @@ function mobilePlayer(s,say,current){
  test.onclick=async()=>{
   if(!current())return;
   const level=s.level,address=url(level),start=n.currentTime,mode=usingNative,beginSerial=serial;
-  const lines=['HP 5.2 · tes '+(level?level+'p':'asli')+' · '+(mode?'Bawaan':'HLS.js')];
+  const lines=['HP 6.1 · tes '+(level?level+'p':'asli')+' · '+(mode?'Bawaan':'HLS.js')];
   function report(t){lines.push(t);if(current())diag.textContent=lines.join('\n')}
   test.disabled=true;
   let stage='Playlist',late=0;
@@ -299,26 +313,51 @@ function mobilePlayer(s,say,current){
 
  test.disabled=false;diag.textContent='';
  swap.onclick=()=>{tries=0;start(!usingNative)};
- s.defaultLevel=s.defaultLevel||[240,144].find(x=>s.options.includes(x))||0;
- s.auto=pinned===null&&s.options.length>0;
- s.level=s.auto?s.defaultLevel:s.options.includes(pinned)?pinned:0;
- s.change=h=>{pinned=s.auto?null:h;tries=0;s.rejected.clear();s.level=h;start(usingNative)};
+ let direct=false,relax=0;
+ s.change=h=>{
+  if(!current())return;
+  tries=0;direct=false;relax=0;s.level=h;
+  start(usingNative)
+ };
  async function start(preferNative){
   if(!current())return;
   const tag=++serial,valid=()=>current()&&tag===serial;
   usingNative=preferNative&&native;
+  s.master=s.auto&&s.adaptive&&!direct;
   const modeName=usingNative?'Bawaan':'HLS.js';
   swap.textContent=usingNative?'Coba HLS.js':'Coba bawaan';
   clearTimeout(s.timer);s.loading=true;s.failed=false;userPause=false;
-  s.engine?.destroy();s.engine=null;
   n.onwaiting=n.onplaying=n.oncanplay=n.onerror=n.onpause=n.onplay=null;
+  s.engine?.destroy();s.engine=null;
   n.pause();n.removeAttribute('src');n.load();
   n.preload='auto';n.defaultMuted=true;
-  const src=url(s.level);
+  const src=s.master?base.replace(/index\.m3u8$/,s.playlist):url(s.level);
+  const prebuffer=s.mobile&&!usingNative;
+  n.autoplay=!prebuffer;
+  let queued=prebuffer,firstData=0,fast=0;
+  function bufferedSeconds(){
+   const b=n.buffered;
+   if(!b.length)return 0;
+   const last=b.length-1;
+   return Math.max(0,b.end(last)-Math.max(b.start(last),n.currentTime))
+  }
+  function readyToPlay(){
+   if(!valid()||started||userPause||tap||!n.paused)return;
+   if(queued){
+    const ahead=bufferedSeconds();
+    if(!ahead)return;
+    if(!firstData)firstData=Date.now();
+    if(ahead<5.5&&Date.now()-firstData<7500){
+     say('Menyiapkan buffer '+ahead.toFixed(1)+' dtk…');return
+    }
+    queued=false
+   }
+   play()
+  }
   let last=0,progress=Date.now(),started=false,stage='playlist',tap=false;
   stalls=[];lastStall=0;steady=0;
-  count=0;segment="-";q.textContent=s.level?s.level+"p":"Asli";update();
-  const title=modeName+' · '+(s.level?s.level+'p':'asli');
+  detail='menghubungkan';count=0;segment="-";q.textContent=s.level?s.level+"p":"Asli";update();
+  const title=modeName+' · '+(s.master?'Auto':s.level?s.level+'p':'asli');
   say(title+' · Menghubungkan…');obsState('wait');
   function retry(reason,slow=false){
    if(!valid())return;
@@ -333,16 +372,22 @@ function mobilePlayer(s,say,current){
     return
    }
    if(/403/.test(reason))sync();
-   if(native&&(!slow||!s.auto||!h||tries===1)&&tries%2===1)next=!usingNative;
-   else if(s.auto&&h)s.level=h;
-   else if(s.auto&&s.level&&!started&&/502|503/.test(reason))s.level=0;
+   // Preserve a pinned quality. On a hard failure try a direct, cheaper stream.
+   if(s.auto&&s.master&&slow){
+    direct=true;s.level=h||s.options.at(-1)||0;
+   }else if(native&&tries===1&&!slow)next=!usingNative;
+   else if(s.auto&&s.mobile&&s.options.length){direct=true;s.level=s.options.at(-1)}
+   else if(s.auto&&!started&&tries>=2&&/50[0234]/.test(reason)){direct=true;s.level=0}
+   else if(s.auto&&h){direct=true;s.level=h}
    else if(native)next=!usingNative;
    say(reason+' · Mencoba '+(next?'bawaan':'HLS.js')+' '+(s.level?s.level+'p':'asli'));
    s.timer=setTimeout(()=>start(next),700)
   }
   function watch(){
    if(!valid())return;
-   const now=Date.now();update();
+   const now=Date.now();
+   if(queued&&n.readyState>=2&&!document.hidden)readyToPlay();
+   update();
    if(document.hidden||userPause||tap){progress=now;steady=0}
    else if(Math.abs(n.currentTime-last)>0.04&&n.videoWidth>0&&!n.paused){
     progress=now;last=n.currentTime;
@@ -351,7 +396,10 @@ function mobilePlayer(s,say,current){
      say(title+' · Ketuk video untuk kontrol.',true)
     }
     if(!steady)steady=now;
-    if(now-steady>15000)tries=0
+    if(now-steady>15000)tries=0;
+    if(relax&&now>=relax&&now-steady>30000&&s.master&&s.engine){
+     s.engine.autoLevelCapping=-1;relax=0;detail='Auto aktif'
+    }
    }else{
     if(now-progress>2400)steady=0;
     if(now-progress>(started?14000:25000))return retry('Macet saat '+stage,true)
@@ -366,52 +414,101 @@ function mobilePlayer(s,say,current){
     tap=true;s.loading=false;say('Ketuk Putar untuk menonton.');obsState('pause')
    })
   }
-  n.onplay=()=>{if(valid()){tap=false;userPause=false;progress=Date.now();s.loading=true;obsState('wait')}};
+  n.onplay=()=>{if(valid()){queued=false;tap=false;userPause=false;progress=Date.now();s.loading=true;obsState('wait')}};
   n.onpause=()=>{if(valid()&&started&&!n.error&&!n.ended&&!document.hidden){userPause=true;s.loading=false;obsState('pause');observeLive(s);say('Dijeda · Ketuk Putar atau Ke live.',true)}};
   n.onplaying=()=>{if(valid()){userPause=false;tap=false;stage='pemutaran'}};
-  n.oncanplay=()=>{if(valid()&&!started&&!tap&&!userPause&&n.paused)play()};
+  n.oncanplay=readyToPlay;
   n.onwaiting=()=>{
-   if(!valid()||!started||userPause||n.paused)return;
+   if(!valid()||!started||userPause||n.paused||n.seeking||document.hidden)return;
    stage='buffer';s.loading=true;obsState('wait');say(title+' · Menunggu data video…');
    const now=Date.now();stalls=stalls.filter(t=>now-t<40000);
    if(now-lastStall>2000){lastStall=now;stalls.push(now)}
-   stuck++;if(stalls.length>=3&&s.auto&&lower())retry('Buffer berulang',true)
+   stuck++;if(stalls.length>=(s.mobile?1:2)&&s.auto&&lower()){
+    const eng=s.engine;
+    if(s.master&&eng?.levels?.length>1){
+     // Lower the ABR ceiling without discarding downloaded video.
+     const index=eng.levels.findIndex(l=>l.height===lower());
+     if(index>=0){
+      eng.autoLevelCapping=index;eng.nextAutoLevel=index;relax=now+90000;
+      detail='Auto dibatasi ke '+lower()+'p';stalls=[];update()
+     }
+    }else retry('Buffer berulang',true)
+   }
   };
   n.onerror=()=>retry('Media '+(n.error?.code||'?')+' · '+stage);
   if(usingNative){n.removeAttribute('crossorigin');n.src=src;watch();play();return}
   n.crossOrigin='anonymous';const H=await loadHls();if(!valid())return;
-  if(!H?.isSupported())return retry('HLS.js tidak tersedia');
+  if(!H?.isSupported()){
+   swap.hidden=true;
+   if(native)return start(true);
+   return retry('HLS.js tidak tersedia')
+  }
   try{
-   const h=s.engine=new H({lowLatencyMode:false,enableWorker:true,liveSyncDurationCount:4,maxBufferLength:22,backBufferLength:8,manifestLoadingTimeOut:20000});
+   const h=s.engine=new H({
+    lowLatencyMode:false,enableWorker:true,liveSyncDurationCount:s.seconds===4&&(s.level||s.master)?(s.mobile?4:3):(s.mobile?6:5),
+    maxBufferLength:30,backBufferLength:10,manifestLoadingTimeOut:20000,
+    abrEwmaDefaultEstimate:s.mobile?220000:800000,abrBandWidthFactor:0.78,
+    abrBandWidthUpFactor:0.58,
+    startLevel:s.master?s.options.filter(v=>v<s.defaultLevel).length:0
+   });
    h.on(H.Events.MEDIA_ATTACHED,()=>{if(valid())h.loadSource(src)});
-   h.on(H.Events.MANIFEST_PARSED,()=>{if(valid()&&!started){if(n.paused&&!tap&&!userPause)play();stage='segmen';say(title+' · Playlist OK, memuat video…')}});
+   h.on(H.Events.MANIFEST_PARSED,()=>{if(valid()&&!started){if(s.mobile&&s.master)h.autoLevelCapping=0;if(!queued&&n.paused&&!tap&&!userPause)play();stage='segmen';say(title+' · Playlist OK, memuat video…')}});
+   h.on(H.Events.FRAG_BUFFERED,()=>{if(queued)readyToPlay()});
    h.on(H.Events.FRAG_LOADED,(_,d)=>{
     if(!valid())return;
     const a=d?.frag?.stats?.loading;count++;
-    if(a&&a.end>a.start)segment=((a.end-a.start)/1000).toFixed(2)+' / '+Number(d.frag.duration).toFixed(1)+' dtk';
+    if(a&&a.end>a.start){
+     const sec=(a.end-a.start)/1000,dur=Number(d.frag.duration);
+     segment=sec.toFixed(2)+' / '+dur.toFixed(1)+' dtk';
+     if(s.mobile&&s.master){
+      fast=sec<dur*.55?fast+1:0;
+      if(sec>=dur*.9){
+       h.autoLevelCapping=0;h.nextAutoLevel=0;
+       detail='Unduhan lambat · bertahan di 144p'
+      }else if(fast>=3&&!relax&&bufferedSeconds()>6){
+       h.autoLevelCapping=-1;detail='Auto hingga 240p'
+      }
+     }else if(s.mobile&&!s.auto&&sec>=dur&&s.level!==144){
+      detail='Unduhan lambat · coba Auto atau 144p'
+     }
+    }
     update();
     if(!started){stage='decoding';say(title+' · Video diterima…')}});
    h.on(H.Events.ERROR,(_,e)=>{if(!valid())return;
     detail=String(e.details||'HLS').replace(/[^a-zA-Z0-9_]/g,'').slice(0,42)+' '+(Number(e.response?.code)||'');update();
+    if(s.master&&s.mobile&&e.response?.code===502){h.autoLevelCapping=0;h.nextAutoLevel=0;fast=0}
     if(e.fatal||e.response?.code===403)retry(detail)});
    progress=Date.now();watch();h.attachMedia(n)
   }catch{retry('HLS.js gagal dimulai')}
  }
- start(native&&!/Android/i.test(navigator.userAgent||''))
+ start(native&&(/iP(ad|hone|od)/i.test(navigator.userAgent||'')||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))
 }
 
 
-async function displayObs(src,force,options=[],sourceHeight=0){
- if(!force&&obsVideo?.src===src&&(!obsVideo.failed||obsVideo.mobile))return;
+async function displayObs(src,force,options=[],sourceHeight=0,adaptive=false,build='',seconds=2){
+ if(!force&&obsVideo?.src===src&&!obsVideo.failed&&(!sourceHeight||obsVideo.sourceHeight===sourceHeight)){
+  if(adaptive&&!obsVideo.adaptive&&obsVideo.auto){
+   obsVideo.adaptive=true;obsVideo.change(obsVideo.defaultLevel)
+  }
+  return
+ }
  stop();
  const node=document.createElement('video'),s=obsVideo={node,src,level:0,options:options.filter(h=>[144,240,360,480,720,1080].includes(h)),sourceHeight,loading:true},box=$('#player'),note=document.createElement('div');
  note.id='tdHint';
  note.role='status';
  const phone=/Android/i.test(navigator.userAgent||'')||matchMedia('(max-width: 800px), (pointer: coarse)').matches;
- const goal=navigator.connection?.saveData?240:phone?360:0;
- s.auto=!!s.options.length;s.defaultLevel=s.options.find(x=>x<=goal)||0;
- s.level=s.defaultLevel;s.stalls=[];s.rejected=new Set();
- node.controls=false;node.playsInline=true;node.muted=true;node.autoplay=true;node.crossOrigin='anonymous';
+ const lite=navigator.connection?.saveData||['slow-2g','2g'].includes(navigator.connection?.effectiveType);
+ s.options=s.options.filter(h=>h<sourceHeight).sort((a,b)=>b-a);
+ s.seconds=seconds===4?4:2;
+ s.build=build==='6.1'?'6.1':'lama';
+ s.mobile=phone;s.adaptive=!!adaptive&&s.options.length>0;
+ s.playlist=lite||phone?'lite.m3u8':'auto.m3u8';
+ s.cap=s.options.find(h=>h<=(lite||phone?240:480));
+ s.defaultLevel=s.options.find(h=>h<=(phone||lite?144:360))||s.options.at(-1)||0;
+ if(pinned!==null&&pinned!==0&&!s.options.includes(pinned))pinned=null;
+ s.auto=pinned===null&&!!s.options.length;
+ s.level=s.auto?s.defaultLevel:pinned||0;
+ node.controls=false;node.playsInline=true;node.muted=true;node.autoplay=!phone;node.crossOrigin='anonymous';
  box.replaceChildren(node,note);box.hidden=false;black.hidden=true;
  const guide=$('#guide'),current=()=>obsVideo===s;
  const say=(text,ok=false)=>{
@@ -421,97 +518,12 @@ async function displayObs(src,force,options=[],sourceHeight=0){
   $('#status').classList.toggle('onair',ok)
  };
  setupObs(s);say('Menghubungkan pemutar…');
- if(phone){s.mobile=true;mobilePlayer(s,say,current);return}
- const H=await loadHls();if(!current())return;
- const native=!!node.canPlayType('application/vnd.apple.mpegurl');
- const mse=!!H?.isSupported();
- let attempt=0,serial=0;
- s.change=h=>{
-  if(!current())return;
-  attempt=0;s.level=h;s.failed=false;s.stalls=[];s.rejected.clear();
-  run()
- };
- function run(){
-  if(!current())return;
-  const turn=++serial,valid=()=>current()&&serial===turn;
-  s.loading=true;clearTimeout(s.timer);s.engine?.destroy();s.engine=null;
-  const streamURL=s.level?src.replace(/index\.m3u8$/,'q'+s.level+'/index.m3u8'):src;
-  obsState('wait');
-  const useH=mse&&(!native||attempt%2===0);
-  const lower=()=>s.options.find(h=>h<(s.level||s.sourceHeight)&&!s.rejected.has(h));
-  function stepDown(){
-   const target=lower();
-   if(!s.auto||!target||!valid())return false;
-   ++serial;clearTimeout(s.timer);s.loading=true;s.level=target;s.stalls=[];
-   say('Koneksi melambat. Beralih ke '+target+'p…');
-   s.timer=setTimeout(run,550);return true
-  }
-  let stage='daftar video',played=false,awaitTap=false;
-  const fail=reason=>{
-   if(!valid())return;
-   ++serial;clearTimeout(s.timer);
-   s.engine?.destroy();s.engine=null;
-   if(s.level){
-    s.rejected.add(s.level);
-    s.level=0;s.auto=false;attempt=0;say('Kualitas tambahan belum siap. Kembali ke sumber asli…');
-    s.timer=setTimeout(run,1200);return
-   }
-   if(++attempt>=3){s.failed=true;say(reason+' · Ketuk putar untuk mencoba lagi.');obsState('error');return}
-   say(''+reason+' · Menghubungkan ulang '+attempt+'/2');
-   s.timer=setTimeout(run,1500*attempt)
-  };
-  function arm(){
-   clearTimeout(s.timer);
-   s.timer=setTimeout(()=>{if(valid()&&!awaitTap&&!(played&&node.paused)&&!stepDown())fail('Macet saat '+stage)},18000)
-  }
-  if(!useH&&!native){s.failed=true;say('Pemutar HLS tidak tersedia. Cek koneksi atau browser.');obsState('error');return}
-  node.onerror=null;node.pause();node.removeAttribute('src');node.load();
-  say(s.level?'Menyiapkan '+s.level+'p…':'Menghubungkan siaran…');
-  node.onerror=()=>fail('Media '+(node.error?.code||'?')+' saat '+stage);
-  node.onplaying=()=>{
-   if(!valid())return;
-   played=true;attempt=0;awaitTap=false;clearTimeout(s.timer);
-   s.loading=false;s.failed=false;say('Ketuk video untuk menampilkan kontrol. Pilih Ke live untuk mengejar siaran.',true);obsState('play');observeLive(s)
-  };
-  node.onwaiting=()=>{if(valid()&&played&&!node.paused){stage='buffer video';
-    const now=Date.now();
-    s.stalls=s.stalls.filter(t=>now-t<40000);
-    if(!s.stalls.length||now-s.stalls.at(-1)>1500)s.stalls.push(now);
-    if(s.stalls.length>=2&&stepDown())return;
-    obsState('wait');say('Menunggu data video…');arm()}};
-  node.oncanplay=()=>{
-   if(!valid()||played)return;
-   node.play().catch(err=>{
-    if(!valid()||played||err.name==='AbortError')return;
-    if(err.name!=='NotAllowedError')return fail('Browser gagal memutar video');
-    awaitTap=true;s.loading=false;clearTimeout(s.timer);say('Ketuk putar untuk menonton.');obsState('pause')
-   })
-  };
-  arm();
-  if(!useH){node.src=streamURL;return}
-  try{
-   const h=s.engine=new H({manifestLoadingTimeOut:16000,lowLatencyMode:false,liveSyncDurationCount:phone?5:3,maxBufferLength:22,backBufferLength:10,enableWorker:true});
-   h.on(H.Events.MEDIA_ATTACHED,()=>{if(valid())h.loadSource(streamURL)});
-   h.on(H.Events.MANIFEST_PARSED,()=>{if(valid()&&!played){stage='mengambil segmen';say('Playlist diterima, memuat video…')}});
-   h.on(H.Events.FRAG_LOADED,(_,data)=>{
-    if(valid()&&!played){stage='decoding';say('Video diterima, membuka gambar…')}
-   });
-   h.on(H.Events.ERROR,(_,e)=>{
-    if(!valid())return;
-    const reason=e.details+(e.response?.code?' HTTP '+e.response.code:'');
-    if(e.fatal||e.response?.code===403)return fail(reason);
-    if(!played)say(''+reason+' · Mencoba lagi…')
-   });
-   h.attachMedia(node)
-  }catch{fail('Inisialisasi HLS gagal')}
- }
- run()
+ livePlayer(s,say,current)
 }
-
 
 function stop(preserveFull=false){
  if(obsVideo){const o=obsVideo;obsVideo=null;
- $('#tdMobile').hidden=true;$('#tdTest').onclick=$('#tdSwap').onclick=null;
+ $('#tdMobile').hidden=true;$('#tdRescue').onclick=$('#tdTest').onclick=$('#tdSwap').onclick=null;
  deck.classList.remove('obs','tdIdle');delete deck.dataset.stateTd;
  tdSplash.hidden=true;tdWait.hidden=true;mode.hidden=false;variants.replaceChildren();variants.hidden=true;
  clearTimeout(o.timer);o.engine?.destroy();o.node.pause();o.node.removeAttribute('src');o.node.load()}
@@ -671,6 +683,7 @@ async function sync(force=false){
  try{
   const res=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action:'watch',event:id}),cache:'no-store',signal:AbortSignal.timeout(15000)});
   const d=await res.json();if(seq!==request)return;
+  if(!res.ok&&res.status>=500&&obsVideo&&!force){$('#guide').textContent='Mencoba memperbarui sesi…';return}
   if(!res.ok){locked(res.status===401?'Masuk untuk menonton':res.status===403?'Akses belum aktif':'Acara belum tersedia',d.error||'Coba lagi nanti.');return}
   const e=d.event;$('#lock').hidden=true;show.hidden=false;
   document.title=e.title+' · TrishaaDaily';$('#title').textContent=e.title;$('#when').textContent=new Date(e.starts).toLocaleString('id-ID',{dateStyle:'full',timeStyle:'short'})+' · waktu perangkat';
@@ -681,8 +694,10 @@ async function sync(force=false){
    const reply=await fetch(t.url+'/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(t),signal:AbortSignal.timeout(8500),redirect:'error'});
    const grant=await reply.json();
    if(seq!==request)return;
-   if(!reply.ok||!grant.ok){offline('Menunggu siaran',grant.error||'Coba lagi sebentar.');return}
-   await displayObs(t.url+grant.path,force,grant.qualities||[],grant.sourceHeight||0);return
+   if(!reply.ok||!grant.ok){
+    if(!force&&obsVideo&&[502,504].includes(reply.status))return;
+    offline('Menunggu siaran',grant.error||'Coba lagi sebentar.');return}
+   await displayObs(t.url+grant.path,force,grant.qualities||[],grant.sourceHeight||0,grant.adaptive,grant.build,grant.segmentSeconds);return
   }
   if(obsVideo)stop();
   if(d.mode==='media'){displayMedia(d.media);return}
