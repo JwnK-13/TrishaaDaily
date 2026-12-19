@@ -12,7 +12,6 @@ async function db(path,method='GET',body,prefer='return=representation'){
  if(!r.ok&&(path.startsWith('td_event_replays')||path.startsWith('td_stream_feedback'))){
   const error=await r.clone().json().catch(()=>({}));
   if(['PGRST205','PGRST200','42P01'].includes(error.code)){
-   // Deployments may briefly see the previous schema while PostgREST reloads.
    if(method==='GET'&&path.startsWith('td_event_replays?')&&path.includes('active=is.true'))return [];
    ensure(false,'Jalankan 01-replay-feedback.sql lalu perbarui halaman.',503)
   }
@@ -93,7 +92,6 @@ function publicEvent(e){
  return {id:e.id,title:e.title,starts:e.starts,state:e.state,description:e.description||'',
  cover:e.cover_path?base+'/storage/v1/object/public/photos/'+e.cover_path:null,ratio:e.cover_ratio||null};
 }
-// Tembolok singkat per proses untuk menekan penggunaan kuota YouTube.
 const statusCache=new Map();
 async function signal(video){
  if(!E.YOUTUBE_API_KEY)return 'manual';
@@ -116,7 +114,6 @@ const sessName='__Host-tdwatch';
 function cookie(res,v,age=31536000){res.setHeader('Set-Cookie',sessName+'='+v+'; Path=/; Max-Age='+age+'; Secure; HttpOnly; SameSite=Lax')}
 async function derive(p,s){return promisify(scrypt)(p,s,32,{N:32768,r:8,p:3,maxmem:67108864})}
 
-// ===== Live chat =====
 const uid=v=>hash('chat:'+v).slice(0,12);
 const cleanChat=t=>String(t??'').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060\ufeff]/g,'').replace(/\s+/g,' ').trim();
 const chatOk=new Map();let rolesMemo={t:0,v:{}};
@@ -155,13 +152,49 @@ async function viewerByName(name){
 }
 
 
-// Replay memakai ID dan tiket acara asli. Sumber tersimpan di tabel privat.
 function mp4Url(raw){
  let u;
  try{u=new URL(String(raw||'').trim())}catch{}
  ensure(u&&u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.href.length<=3000,
   'Gunakan alamat HTTPS langsung ke MP4 tanpa nama pengguna atau sandi.');
  return u.href
+}
+function replayProvider(type,raw){
+ const u=new URL(mp4Url(raw)),host=u.hostname;
+ if(type==='youtube'){
+  const value=host==='youtu.be'?u.pathname.slice(1):
+    !['youtube.com','www.youtube.com','m.youtube.com','www.youtube-nocookie.com','music.youtube.com'].includes(host)?'':
+    u.pathname==='/watch'?u.searchParams.get('v'):u.pathname.match(/^\/(?:live|embed|shorts)\/([\w-]+)\/?$/)?.[1];
+  ensure(typeof value==='string'&&/^[\w-]{11}$/.test(value),'Tempel link video YouTube yang benar.');
+  return {url:'https://www.youtube.com/watch?v='+value,embed:'https://www.youtube.com/embed/'+value+'?playsinline=1'}
+ }
+ const value=host==='drive.google.com'&&(u.pathname.match(/^\/file\/(?:u\/\d+\/)?d\/([\w-]+)(?:\/(?:view|preview|edit))?\/?$/)?.[1]||
+  (/^\/(?:open|uc|download)\/?$/.test(u.pathname)&&u.searchParams.get('id')));
+ ensure(typeof value==='string'&&/^[\w-]{10,200}$/.test(value),'Pilih link file Google Drive, bukan folder.');
+ const key=u.searchParams.get('resourcekey')||'';
+ ensure(/^[\w-]{0,256}$/.test(key),'Resource key Drive tidak valid.');
+ const prefix='https://drive.google.com/file/d/'+value,extra=key?'?resourcekey='+key:'';
+ return {url:prefix+'/view'+extra,embed:prefix+'/preview'+extra,download:'https://drive.google.com/uc?export=download&id='+value+(key?'&resourcekey='+key:'')}
+}
+function replayDownload(raw){
+ if(!raw)return null;
+ const url=mp4Url(raw),host=new URL(url).hostname;
+ ensure(!/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(host),'Gunakan file Drive atau MP4 yang boleh dibagikan untuk unduhan.');
+ return host==='drive.google.com'?replayProvider('drive',url).download:url
+}
+function replaySource(v,ev){
+ if(v?.type==='youtube'||v?.type==='drive'){
+  ensure(v.type!=='youtube'||ev.free===true,'Replay YouTube hanya untuk acara gratis.',403);
+  const {url}=replayProvider(v.type,v.url);
+  return {type:v.type,url,download:replayDownload(v.download)}
+ }
+ const source=replayInput(v);
+ if(source.type==='link'){
+  const host=new URL(source.url).hostname;
+  ensure(!/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|drive\.google\.com)$/.test(host),'Pilih sumber YouTube atau Google Drive pada formulir.');
+  source.download=replayDownload(source.download)
+ }
+ return source
 }
 function replayInput(v){
  ensure(v&&Number.isInteger(v.h)&&v.h>=1&&v.h<=16384,'Resolusi MP4 tidak valid.');
@@ -194,6 +227,13 @@ async function downloadVideo(eid,viewer,height,res){
  if(ev.state==='ended'){
   const r=await getReplay(eid);
   ensure(r,'Replay belum tersedia.',404);
+  if(['drive','youtube'].includes(r.source?.type)){
+   const source=replaySource(r.source,ev);
+   ensure(source.download,'Tidak ada file unduhan untuk replay ini.',404);
+   res.setHeader('Referrer-Policy','no-referrer');
+   res.setHeader('Location',source.download);
+   res.status(302).end();return
+  }
   f=await resolveReplay(r,true)
  }else if(ev.state==='live'&&!ev.obs_live&&ev.media?.kind==='video'){
   const file=mediaFields(ev.media).files.find(x=>x.h===height);
@@ -317,7 +357,7 @@ async function run(req,res){
   }
   if(a==='admin.replay.publish'){
    ensure(ev.state==='ended','Hanya acara selesai yang bisa dijadikan replay.',409);
-   const source=replayInput(b.source);
+   const source=replaySource(b.source,ev);
    if(source.type==='storage')await signed(source.path);
    const row={event_id:eid,active:true,source,updated_at:new Date().toISOString()};
    const [saved]=await db('td_event_replays?on_conflict=event_id','POST',row,'resolution=merge-duplicates,return=representation');
@@ -472,6 +512,10 @@ async function run(req,res){
   if(!viewer)await limit('tamu:'+(isIP(ip)?ip:'unknown'),600);
   if(ev.state==='ended'){
    const r=await getReplay(eid);
+   if(r&&['drive','youtube'].includes(r.source?.type)){
+    const source=replaySource(r.source,ev);
+    return {event:{...publicEvent(ev),state:'replay'},mode:'media',media:{kind:'embed',replay:true,provider:source.type,embed:replayProvider(source.type,source.url).embed,canDownload:!!source.download}}
+   }
    if(r)return {event:{...publicEvent(ev),state:'replay'},mode:'media',media:{kind:'video',replay:true,files:[await resolveReplay(r)]}};
    return {event:publicEvent(ev),mode:'ended',video:null}
   }
@@ -500,3 +544,4 @@ export default async function handler(req,res){
   }
   res.status(e.status||503).json({error:e.status?e.message:'Layanan belum terhubung. Coba lagi sebentar.'})}
 }
+//                                                                      0000034

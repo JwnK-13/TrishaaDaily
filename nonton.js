@@ -522,6 +522,7 @@ async function displayObs(src,force,options=[],sourceHeight=0,adaptive=false,bui
 }
 
 function stop(preserveFull=false){
+ clearReplayFrame();
  if(obsVideo){const o=obsVideo;obsVideo=null;
  $('#tdMobile').hidden=true;$('#tdRescue').onclick=$('#tdTest').onclick=$('#tdSwap').onclick=null;
  deck.classList.remove('obs','tdIdle');delete deck.dataset.stateTd;
@@ -640,6 +641,31 @@ function changeVersion(f,resumeAt,playAfter){
  };
  n.src=f.url;n.load()
 }
+let replayFrame=null;
+function clearReplayFrame(){
+ if(!replayFrame)return;
+ replayFrame.remove();
+ replayFrame=null;
+ deck.style.removeProperty('display');
+ const a=$('#mp4Download');a.hidden=true;a.removeAttribute('href')
+}
+function showReplayFrame(data,eventId){
+ if(!replayFrame||replayFrame.src!==data.embed){
+  clearReplayFrame();stop();
+  const frame=document.createElement('iframe');
+  frame.title=data.provider==='youtube'?'Replay YouTube':'Replay Google Drive';
+  frame.allow='fullscreen; picture-in-picture; encrypted-media';
+  frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
+  frame.style.cssText='display:block;width:100%;aspect-ratio:16/9;height:auto;border:0;background:#000';
+  frame.src=data.embed;deck.before(frame);replayFrame=frame;
+ }
+ deck.style.setProperty('display','none','important');
+ $('#status').textContent='Replay';$('#status').classList.remove('onair');
+ $('#guide').textContent='Gunakan kontrol di dalam video untuk memutar atau membuka layar penuh.';
+ const a=$('#mp4Download');a.hidden=!data.canDownload;
+ if(data.canDownload){a.href='/api/stream?action=download&event='+encodeURIComponent(eventId);a.textContent='Unduh Video'}
+ else a.removeAttribute('href')
+}
 function displayMedia(data){
  const key=(data.replay?'replay/':'')+data.files.map(f=>f.path).join('/');
  if(local?.key===key){
@@ -710,6 +736,8 @@ async function sync(force=false){
    await displayObs(t.url+grant.path,force,grant.qualities||[],grant.sourceHeight||0,grant.adaptive,grant.build,grant.segmentSeconds);return
   }
   if(obsVideo)stop();
+  if(d.mode==='media'&&d.media?.kind==='embed'){showReplayFrame(d.media,id);return}
+  clearReplayFrame();
   if(d.mode==='media'){displayMedia(d.media);return}
   isVod=!!d.vod;
   if(d.mode==='ended'){offline('Siaran telah selesai','Terima kasih sudah nonton bareng!');$('#status').textContent='Selesai'}
@@ -725,3 +753,4 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 window.addEventListener('pagehide',()=>{request++;busy=false;failed='';stop();show.hidden=true});
 window.addEventListener('pageshow',e=>{if(e.persisted)sync(true)});
 setInterval(()=>sync(),30000);sync(true);
+//                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                0000005
