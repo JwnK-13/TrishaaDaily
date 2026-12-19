@@ -182,9 +182,8 @@ function replayDownload(raw){
  ensure(!/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(host),'Gunakan file Drive atau MP4 yang boleh dibagikan untuk unduhan.');
  return host==='drive.google.com'?replayProvider('drive',url).download:url
 }
-function replaySource(v,ev){
+function replaySource(v){
  if(v?.type==='youtube'||v?.type==='drive'){
-  ensure(v.type!=='youtube'||ev.free===true,'Replay YouTube hanya untuk acara gratis.',403);
   const {url}=replayProvider(v.type,v.url);
   return {type:v.type,url,download:replayDownload(v.download)}
  }
@@ -228,7 +227,7 @@ async function downloadVideo(eid,viewer,height,res){
   const r=await getReplay(eid);
   ensure(r,'Replay belum tersedia.',404);
   if(['drive','youtube'].includes(r.source?.type)){
-   const source=replaySource(r.source,ev);
+   const source=replaySource(r.source);
    ensure(source.download,'Tidak ada file unduhan untuk replay ini.',404);
    res.setHeader('Referrer-Policy','no-referrer');
    res.setHeader('Location',source.download);
@@ -357,7 +356,7 @@ async function run(req,res){
   }
   if(a==='admin.replay.publish'){
    ensure(ev.state==='ended','Hanya acara selesai yang bisa dijadikan replay.',409);
-   const source=replaySource(b.source,ev);
+   const source=replaySource(b.source);
    if(source.type==='storage')await signed(source.path);
    const row={event_id:eid,active:true,source,updated_at:new Date().toISOString()};
    const [saved]=await db('td_event_replays?on_conflict=event_id','POST',row,'resolution=merge-duplicates,return=representation');
@@ -513,7 +512,7 @@ async function run(req,res){
   if(ev.state==='ended'){
    const r=await getReplay(eid);
    if(r&&['drive','youtube'].includes(r.source?.type)){
-    const source=replaySource(r.source,ev);
+    const source=replaySource(r.source);
     return {event:{...publicEvent(ev),state:'replay'},mode:'media',media:{kind:'embed',replay:true,provider:source.type,embed:replayProvider(source.type,source.url).embed,canDownload:!!source.download}}
    }
    if(r)return {event:{...publicEvent(ev),state:'replay'},mode:'media',media:{kind:'video',replay:true,files:[await resolveReplay(r)]}};
@@ -544,4 +543,4 @@ export default async function handler(req,res){
   }
   res.status(e.status||503).json({error:e.status?e.message:'Layanan belum terhubung. Coba lagi sebentar.'})}
 }
-//                                                                      0000034
+//                                                                                                                                                                               0000068

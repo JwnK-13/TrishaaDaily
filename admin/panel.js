@@ -491,7 +491,7 @@ const rp=k=>$('#rp'+k);
 let replayRow=null,rpSeq=0,rpObject='',rpBusy=false;
 const rpSelect=rp('Method');
 rpSelect.parentElement.firstChild.textContent='Sumber replay';
-const rpYoutube=new Option('YouTube (acara gratis)','youtube');
+const rpYoutube=new Option('YouTube','youtube');
 rpSelect.add(rpYoutube);rpSelect.add(new Option('Google Drive','drive'));
 const rpLinks=document.createElement('div');
 rpLinks.className='stack';rpLinks.hidden=true;
@@ -541,7 +541,7 @@ function rpMethod(){
  rpLinks.hidden=!external;rp('Share').disabled=rp('Get').disabled=!external;rp('Share').required=external;
  rp('Service').textContent=m==='drive'?'Link file Google Drive':'Link video YouTube';
  rp('Share').placeholder=m==='drive'?'https://drive.google.com/file/d/.../view':'https://www.youtube.com/watch?v=...';
- rp('Help').textContent=m==='drive'?'Pastikan penonton punya izin melihat file. Link publik dapat dibuka di luar situs tanpa tiket.':'Aktifkan penyematan di YouTube. Video unlisted dapat dibuka dan dibagikan oleh siapa saja yang punya link.';
+ rp('Help').textContent=m==='drive'?'Pastikan penonton punya izin melihat file. Link publik dapat dibuka di luar situs tanpa tiket.':'Gunakan video yang diizinkan untuk disematkan. YouTube melarang pungutan untuk menonton embed. Link unlisted bisa dibagikan.';
  rp('Res').hidden=skip;rp('Height').disabled=skip;rp('Height').required=!skip;
  rp('Check').hidden=m==='storage'
 }
@@ -551,7 +551,7 @@ function rpView(){
  const label=on?({drive:'Google Drive',youtube:'YouTube'}[replayRow.source.type]||replayRow.source.h+'p'):'';
  rp('Heading').textContent=on?'Replay tersedia · '+label:'Replay acara';
  rp('Edit').textContent=on?'Edit replay':replayRow?'Terbitkan kembali':'Buat replay';
- rp('Status').textContent=(ev.free?'Acara gratis. Semua orang dapat menonton dan mengunduh.':'Tiket lama tetap berlaku. Hanya akun dengan akses aktif yang dapat membuka replay.')+(on?' Tautan acara tetap sama.':' Sumber siaran asli tetap tersimpan.');
+ rp('Status').textContent=(ev.free?'Acara gratis. Semua orang dapat menonton.':'Akses replay mengikuti tiket lama. Akun yang sudah aktivasi tidak perlu token baru.')+(on?' Tautan acara tetap sama.':' Sumber siaran asli tetap tersimpan.');
  ev.replayActive=!!on;
  if(pick.selectedOptions?.[0])pick.selectedOptions[0].textContent='['+(on?'Replay':labels[ev.state])+'] '+ev.title+' · '+new Date(ev.starts).toLocaleString('id-ID');
  if(on)$('#state').textContent='Replay · '+label;
@@ -574,12 +574,11 @@ async function replaySelect(ev){
 }
 rp('Edit').onclick=()=>{
  const v=replayRow?.source;
- rpYoutube.disabled=selected().free!==true;
  rp('Form').reset();rp('Form').hidden=false;rp('Edit').hidden=rp('Hide').hidden=true;
  const ext=rpIsLink(v?.type);
  rp('Method').value=v?.type||'link';rp('Url').value=ext?'':v?.url||'';rp('Alt').value=ext?'':v?.download||'';
  rp('Share').value=ext?v.url:'';rp('Get').value=ext?v.download||'':'';
- if(!selected().free)rp('Status').textContent='Tiket lama tetap berlaku di website. YouTube tersedia untuk acara gratis saja.';
+ if(!selected().free)rp('Status').textContent='Akses mengikuti token lama. Penonton yang sudah aktivasi cukup masuk dengan akun yang sama.';
  rp('Path').value=v?.path||'';rp('Height').value=v?.h||720;
  rp('Save').textContent=replayRow?.active?'Simpan replay':'Terbitkan replay';
  rpMethod();rp('Method').focus()
@@ -698,4 +697,4 @@ window.addEventListener('beforeunload',e=>{if(rpBusy){e.preventDefault();e.retur
 
 
 task(async()=>{if(!window.supabase||!window.SB_URL||!window.SB_ANON)throw Error('Periksa koneksi dan config.js.');sb=supabase.createClient(SB_URL,SB_ANON);await start()});
-//                                                                                                                                                                                                  0000003
+//                                                                                                                                                                                                                                           0000006
