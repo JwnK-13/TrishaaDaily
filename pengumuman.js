@@ -19,7 +19,7 @@
  *{box-sizing:border-box}
  aside{font:500 14px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;position:relative;display:grid;grid-template-columns:30px 1fr 28px;align-items:start;gap:10px;padding:13px 10px 13px 13px;background:linear-gradient(115deg,#fff2f8fa,#fffdfefc 62%);border:1px solid #f5cedf;border-radius:18px;color:#352536;box-shadow:0 8px 30px #370d251e,0 2px 5px #4210280c;pointer-events:auto}
  b{display:block;font-size:12px;color:#982f62;letter-spacing:.01em;margin-bottom:3px}
- p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap;max-height:min(32dvh,235px);overflow:auto;overscroll-behavior:contain}#tdBulletinBtns{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}#tdBulletinBtns button{font:700 12px system-ui;border:0;border-radius:10px;padding:8px 11px;cursor:pointer}#tdBulletinBtns .green{background:#d9f5e4;color:#17633b}#tdBulletinBtns .red{background:#ffe1e4;color:#9b2637}
+ p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap;max-height:min(32dvh,235px);overflow:auto;overscroll-behavior:contain}
  svg{background:#ffdeed;color:#ab336c;padding:6px;border-radius:10px;width:30px;height:30px}
  button{font:normal 21px/28px system-ui;border:0;border-radius:50%;background:transparent;color:#775267;cursor:pointer;padding:0;width:28px;height:28px}
  button:hover,button:focus-visible{background:#f9e2ee}
@@ -32,7 +32,7 @@
  aside{font-size:16px;line-height:1.55;grid-template-columns:36px minmax(0,1fr) 32px;padding:18px 15px 18px 18px;gap:12px;border-radius:21px;box-shadow:0 14px 44px #2d0f2729,0 3px 8px #230f210d}
  b{font-size:14px;margin-bottom:5px}svg{width:36px;height:36px;padding:7px}button{width:32px;height:32px;line-height:32px}}
  </style>
- <aside role="status" aria-live="polite" aria-atomic="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9h5l10-5v15L8 14H3zM8 9v5m-3 0 2 6h4l-2-5M21 10v3"/></svg><div style="min-width:0"><b>Pemberitahuan dari Admin</b><p tabindex="0" dir="auto"></p><div id="tdBulletinBtns"></div></div><button type="button" aria-label="Tutup pengumuman">×</button></aside>`;
+ <aside role="status" aria-live="polite" aria-atomic="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9h5l10-5v15L8 14H3zM8 9v5m-3 0 2 6h4l-2-5M21 10v3"/></svg><div style="min-width:0"><b>Pemberitahuan dari Admin</b><p tabindex="0" dir="auto"></p></div><button type="button" aria-label="Tutup pengumuman">×</button></aside>`;
  host.hidden=true;
  const card=shadow.querySelector('aside'),copy=shadow.querySelector('p');
  function mount(){
@@ -143,23 +143,17 @@
    held=false;clearTimeout(closeTimer);
    until=Math.min(Date.now()+rest,current.end);closeTimer=setTimeout(close,Math.max(0,until-Date.now()))
  }
- async function addBulletinButtons(item){
-   const box=shadow.querySelector('#tdBulletinBtns');box.replaceChildren();
-   try{const r=await fetch('/api/features',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({action:'bulletin.buttons',id:String(item.id)})});if(!r.ok)return;const cfg=await r.json();if(!cfg.buttons_enabled)return;
-    for(const [choice,label,cls] of [['green',cfg.button_green_label,'green'],['red',cfg.button_red_label,'red']]){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=async()=>{b.disabled=true;try{const v=await fetch('/api/features',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},credentials:'same-origin',body:JSON.stringify({action:'bulletin.vote',id:String(item.id),choice})});const d=await v.json();if(!v.ok)throw Error(d.error||'Tidak dapat menyimpan pilihan.');box.textContent='Pilihan kamu sudah tercatat.';for(const x of box.querySelectorAll('button'))x.disabled=true}catch(e){b.disabled=false;box.textContent=e.message}};box.append(b)}
-   }catch{}
- }
  function close(){
    clearTimeout(closeTimer);pending=null;current=null;held=false;host.hidden=true;
    setTimeout(next,180)
  }
  function next(){
-   if(document.hidden||current)return;
+   if(document.hidden||current||window.tdCardOpen)return;
    const item=rows.find(r=>!seen.includes(r.id)&&r.end>Date.now());
    if(!item)return;
    current=item;seen.push(item.id);seen=seen.slice(-120);
    try{sessionStorage.setItem(seenKey,JSON.stringify(seen))}catch{}
-   mount();copy.textContent=item.body;host.hidden=false;copy.scrollTop=0;addBulletinButtons(item);
+   mount();copy.textContent=item.body;host.hidden=false;copy.scrollTop=0;
    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)card.animate?.([{opacity:0,transform:'translateY(-7px)'},{opacity:1,transform:'none'}],{duration:215,easing:'ease-out'});
    until=Math.min(item.end,Date.now()+Math.max(9000,3000+item.body.length*66));
    closeTimer=setTimeout(close,Math.max(0,until-Date.now()));
@@ -196,7 +190,106 @@
  window.addEventListener('pagehide',()=>{clearTimeout(taskTimer);try{localStorage.removeItem(tabKey)}catch{}});
  window.addEventListener('pageshow',e=>{if(e.persisted){report();poll()}});
  window.addEventListener('online',poll);
+ window.addEventListener('td:popup-start',()=>{pause();host.hidden=true});
+ window.addEventListener('td:popup-end',()=>{if(current){mount();host.hidden=false;resume()}else next()});
  window.addEventListener('td:bulletin-change',poll);
  poll();
 })();
-                                                                                             
+;(function(){
+ 'use strict';
+ const area=document.currentScript.dataset.area;
+ let closeActive=null;
+ function present(cards,done=()=>{},allowed=()=>true){
+  if(!cards.length||closeActive||!allowed())return;
+  const host=document.createElement('div'),root=host.attachShadow({mode:'open'});
+  root.innerHTML=`<style>
+  :host{all:initial;color-scheme:light}*{box-sizing:border-box}
+  dialog{font:500 15px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;color:#382335;position:fixed;inset:0;padding:0;border:0;margin:auto;width:min(410px,92vw);max-width:none;max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;border-radius:24px;box-shadow:0 24px 92px #200e2544;background:#fff}
+  dialog::backdrop{background:rgba(32,13,29,.64);backdrop-filter:blur(5px)}
+  img{display:block;background:#fff0f7;width:100%;max-height:45vh;max-height:45dvh;object-fit:contain}
+  section{padding:20px 23px 23px}
+  button{border:0;font:inherit;cursor:pointer;font-weight:750;touch-action:manipulation}
+  button:focus-visible{outline:3px solid #d875ad;outline-offset:3px}
+  .close{position:absolute;top:12px;right:12px;border-radius:50%;background:#fff;color:#60213e;width:40px;height:40px;box-shadow:0 2px 12px #30092025;font-size:25px;line-height:36px}
+  .next{width:100%;padding:12px;background:#822751;color:white;border-radius:32px;margin-top:20px;font-size:14px}
+  .next:hover{background:#641a40}
+  header{display:flex;align-items:center;justify-content:space-between;color:#95305e;font-size:11px;letter-spacing:.12em;font-weight:800}
+  h2{font-size:23px;line-height:1.24;margin:9px 0 0;letter-spacing:-.035em;overflow-wrap:anywhere}
+  p{color:#685365;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+  @media(prefers-reduced-motion:no-preference){dialog[open]{animation:arrive .2s ease-out}@keyframes arrive{from{opacity:0;transform:translateY(10px)}}}
+  </style>
+  <dialog aria-labelledby="headline" aria-describedby="copy"><button class="close" type="button" aria-label="Tutup kartu">&times;</button><img alt=""><section aria-live="polite"><header>TRISHAADAILY <span></span></header><h2 id="headline"></h2><p id="copy"></p><button class="next" type="button"></button></section></dialog>`;
+  const get=s=>root.querySelector(s),modal=get('dialog'),photo=get('img'),button=get('.next');
+  if(!modal.showModal)return;
+  let index=0;
+  const original=document.documentElement.style.overflow;
+  function end(){
+   if(closeActive!==end)return;
+   closeActive=null;modal.close();host.remove();document.documentElement.style.overflow=original;
+   window.tdCardOpen=false;window.dispatchEvent(new Event('td:popup-end'))
+  }
+  function draw(){
+   const c=cards[index];
+   photo.hidden=false;photo.onerror=()=>{photo.hidden=true};photo.src=c.image;
+   get('h2').textContent=c.title;get('p').textContent=c.description;get('p').hidden=!c.description;
+   get('header span').textContent=cards.length>1?(index+1)+' / '+cards.length:'';
+   button.textContent=index+1<cards.length?'Selanjutnya':'Tutup';
+   modal.scrollTop=0;get('.close').focus({preventScroll:true})
+  }
+  function next(){
+   done(cards[index]);index++;
+   if(index===cards.length||!allowed())end();else draw()
+  }
+  get('.close').onclick=button.onclick=next;
+  modal.oncancel=e=>{e.preventDefault();next()};
+  modal.addEventListener('keydown',e=>e.stopPropagation());
+  modal.addEventListener('click',e=>e.stopPropagation());
+  document.body.append(host);
+  closeActive=end;window.tdCardOpen=true;window.dispatchEvent(new Event('td:popup-start'));
+  document.documentElement.style.overflow='hidden';
+  try{modal.showModal();draw()}catch{end()}
+ }
+ window.addEventListener('pagehide',()=>closeActive?.());
+ if(area==='admin'){window.tdCardPreview=cards=>present(cards);return}
+ if(!['home','stream','stage'].includes(area))return;
+ const target=area==='stage'?location.pathname.split('/')[2]:area;
+ if(!target)return;
+ const key='tdPopup.v1.'+target;
+ const seen=new Set();
+ try{for(const id of JSON.parse(sessionStorage.getItem(key)||'[]'))seen.add(id)}catch{}
+ function remember(c){
+  seen.add(c.revision);
+  try{sessionStorage.setItem(key,JSON.stringify([...seen].slice(-12)))}catch{}
+ }
+ const canShow=()=>area==='home'?document.getElementById('home')?.classList.contains('on'):
+   area==='stage'?document.getElementById('show')?.hidden===false:true;
+ let busy=false,after=0;
+ async function check(){
+  if(!canShow()){closeActive?.();return}
+  if(document.hidden||busy||closeActive||Date.now()<after||document.querySelector('dialog[open]')||document.fullscreenElement)return;
+  busy=true;
+  try{
+   const r=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},
+    body:JSON.stringify({action:'popup.read',target,seen:[...seen].slice(-12)}),cache:'no-store',signal:AbortSignal.timeout(9000)});
+   if(!r.ok)throw Error('popup');
+   const {cards}=await r.json();
+   if(!canShow()||document.hidden||document.querySelector('dialog[open]'))return;
+   const queue=cards.filter(c=>!seen.has(c.revision)).sort((a,b)=>a.slot-b.slot).slice(0,area==='stage'?2:1);
+   after=Date.now()+120000;
+   present(queue,remember,canShow)
+  }catch{after=Date.now()+60000}
+  finally{busy=false}
+ }
+ const onReturn=()=>setTimeout(check,150);
+ document.addEventListener('visibilitychange',onReturn);
+ window.addEventListener('pageshow',e=>{if(e.persisted)onReturn()});
+ window.addEventListener('hashchange',onReturn);
+ document.addEventListener('close',onReturn,true);
+ if(area==='stage'){
+  const show=document.getElementById('show');
+  if(show)new MutationObserver(check).observe(show,{attributes:true,attributeFilter:['hidden']});
+  window.addEventListener('td:watch-ready',check)
+ }
+ if(area!=='home')setInterval(check,120000);
+ setTimeout(check,area==='home'?1150:150)
+})();

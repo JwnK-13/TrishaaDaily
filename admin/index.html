@@ -35,11 +35,46 @@
 #newsList article .actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:780px){#tdNews .newsGrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:440px){#tdNews .newsTime{grid-template-columns:minmax(0,1fr)}}
-</style><link rel="stylesheet" href="/chat.css?v=1"><link rel="stylesheet" href="/replay-feedback.css?v=71"></head><body class="admin"><header><nav><a class="brand" href="/#home">TrishaaDaily</a><div class="row"><a href="/#home">Home</a><a href="/katalog">Katalog</a><a class="pill mint" href="/#saluran">Saluran</a></div></nav></header><main class="wrap"><div id="msg" class="notice status" role="status"></div>
+</style><link rel="stylesheet" href="/chat.css?v=1"><link rel="stylesheet" href="/replay-feedback.css?v=71"><link rel="stylesheet" href="/admin/layout.css?v=81"></head><body class="admin"><header><nav><a class="brand" href="/#home">TrishaaDaily</a><div class="row"><a href="/#home">Home</a><a href="/katalog">Katalog</a><a class="pill mint" href="/#saluran">Saluran</a></div></nav></header><main class="wrap"><div id="msg" class="notice status" role="status"></div>
 <form id="signin" class="compact card"><span class="eyebrow">TrishaaDaily · Admin</span><h1>Selamat datang</h1><label>Email admin<input type="email" name="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button>Masuk ke dashboard</button></form>
 <section hidden id="app">
-<div class="intro spread"><div><span class="eyebrow">TrishaaDaily / Admin</span><h1>Kelola konten</h1></div><button id="logout" class="soft">Keluar</button></div>
-<div class="tabs" id="tabs"><button data-tab="gallery">Galeri</button><button data-tab="replay">Replay</button><button data-tab="live">Streaming</button><button data-tab="feedbackAdmin">Feedback</button><button data-tab="schedule">Jadwal</button><button data-tab="tdNews">Pengumuman</button><button data-tab="links">Saluran</button></div>
+<div class="intro spread"><div><span class="eyebrow">TrishaaDaily / Admin</span><h1>Panel admin</h1></div><button id="logout" class="soft">Keluar</button></div>
+<div class="tabs" id="tabs" aria-label="Menu admin">
+<span>Konten</span>
+<button data-tab="gallery">Galeri</button><button data-tab="schedule">Jadwal</button>
+<button data-tab="replay">Replay publik</button><button data-tab="links">Saluran</button>
+<span>Siaran</span>
+<button data-tab="live">Streaming</button><button data-tab="feedbackAdmin">Feedback</button>
+<span>Pesan</span>
+<button data-tab="popupAdmin">Pop-up</button><button data-tab="tdNews">Pengumuman</button>
+</div>
+<section class="panel stack" id="popupAdmin" hidden>
+ <div class="card stack">
+  <div><span class="eyebrow">Pesan penonton</span><h2>Kartu pop-up</h2></div>
+  <div class="pc-where">
+   <label>Halaman<select id="pcTarget"><option value="home">Beranda</option><option value="stream">Daftar Streaming</option><option value="event">Acara tertentu</option></select></label>
+   <label id="pcEventBox" hidden>Acara<select id="pcEvent"></select></label>
+  </div>
+  <small id="pcHint"></small>
+  <div id="pcSlots"></div><p id="pcStatus" role="status"></p><button id="pcReload" type="button" class="soft" hidden>Coba lagi</button>
+ </div>
+ <div class="pc-layout">
+  <form id="pcForm" class="card stack">
+   <div class="spread"><h2 id="pcHeading">Kartu 1</h2><span id="pcState" class="pill soft"></span></div>
+   <label>Foto dari perangkat<input type="file" accept="image/jpeg,image/png,image/webp" id="pcFile"><small>JPG, PNG, WebP hingga 15 MB. Foto diperkecil otomatis.</small></label>
+   <label>Judul<input id="pcTitle" required maxlength="90" placeholder="Misalnya, Replay sudah tersedia"></label>
+   <label>Deskripsi singkat (opsional)<textarea rows="4" maxlength="360" id="pcDesc" placeholder="Tulis pesan untuk penonton"></textarea></label>
+   <div class="actions"><button id="pcSave" type="submit">Terbitkan</button><button type="button" id="pcPreview" class="soft">Pratinjau</button></div>
+   <div class="actions"><button type="button" class="soft" id="pcToggle">Sembunyikan</button><button type="button" class="danger" id="pcDelete">Hapus</button></div>
+  </form>
+  <aside class="pc-sample"><span class="eyebrow">Tampilan penonton</span>
+   <div class="pc-card"><div id="pcPhoto"><span>Pilih foto kartu</span><img id="pcImg" alt="" hidden></div>
+   <div><small id="pcNumber"></small><h3 id="pcName"></h3><p id="pcText"></p></div></div>
+   
+  </aside>
+ </div>
+</section>
+
 <section class="panel stack" id="gallery"><section class="card stack"><div class="spread"><h2>Latest Photos</h2><button class="soft" id="tdSocialRefresh">Perbarui</button></div><p>Home menampilkan 9 foto terbaru dari bot. Sembunyikan foto di sini untuk mengeluarkannya dari Home. File tetap ada di penyimpanan publik sampai dirotasi.</p><div id="tdSocialList"></div></section><form id="upload" class="card"><h2>Tambah foto</h2><p>Unggah beberapa foto sekaligus. Pin mengatur urutan cadangan di Home saat foto otomatis kosong.</p><input name="photos" aria-label="Pilih foto" type="file" accept="image/*" multiple required><div><button>Unggah foto</button></div></form><div class="card stack"><h2 id="photoCount">Galeri</h2><div id="photos" class="photos"></div></div></section>
 <section class="panel two" id="replay" hidden><form id="addReplay" class="card"><h2>Tambah replay publik</h2><p>Untuk rekaman dengan tiket lama, buka Streaming, pilih acara selesai lalu klik Buat replay.</p><label>Judul<input name="title" required placeholder="Live Trisha"></label><label>Tanggal dan jam<input name="date_text" placeholder="13 Des 2026 · 19.00 WIB"></label><label>Platform<input name="platform" value="IDN"></label><label>Link replay<input name="url" type="url" pattern="https://.+" placeholder="https://…" required></label><label>Catatan (opsional)<input name="note"></label><button>Simpan replay</button></form><div class="card stack"><h2>Daftar replay</h2><div id="replays"></div></div></section>
 <section class="panel stack" id="feedbackAdmin" hidden>
@@ -151,4 +186,4 @@
 <div id="newsList" class="stack"></div><button id="newsMore" class="soft" hidden>Tampilkan lebih banyak</button></section>
 </section>
 <section class="panel card stack" hidden id="links"><h2>Tautan saluran WhatsApp</h2><form id="channel"><label>Link undangan untuk tombol Gabung Saluran<input type="url" name="url" required placeholder="https://whatsapp.com/channel/…"></label><div><button>Simpan tautan</button></div></form></section>
-</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=71"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=1"></script><script src="/pengumuman.js?v=1" data-area="admin"></script></body></html>
+</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=81"></script><script src="/admin/popups.js?v=81"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=1"></script><script src="/pengumuman.js?v=81" data-area="admin"></script></body></html>

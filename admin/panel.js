@@ -15,8 +15,9 @@ async function tab(t){
  if(rpBusy){msg('Tunggu sampai unggahan replay selesai.');return}
  if(t!=='live')rpClear();
 
- for(const b of all('[data-tab]')){const on=b.dataset.tab===t;b.classList.toggle('active',on);$('#'+b.dataset.tab).hidden=!on}
+ for(const b of all('[data-tab]')){const on=b.dataset.tab===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));$('#'+b.dataset.tab).hidden=!on}
  if(t==='gallery')await photos();
+ else if(t==='popupAdmin')await window.tdPopupAdmin();
  else if(t==='feedbackAdmin')await window.tdFeedbackAdmin();
  else if(t==='replay')await replays();
  else if(t==='schedule')await tdLoad();
@@ -255,8 +256,80 @@ for(const button of obsButtons)button.onclick=()=>task(async()=>{
  try{await controller(await api('obs',{cmd,event,scene:$('#obsScene').value}))}
  finally{obsBusy=false;monitorObs()}
 },button);
+const statBox=el('section','','rp-box stack');
+statBox.hidden=true;
+statBox.innerHTML=`
+ <div class="spread"><h3 style="margin:0">Statistik penonton</h3><button type="button" class="soft" data-refresh>Perbarui</button></div>
+ <small data-period></small>
+ <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select aria-label="Fase acara" data-phase style="width:auto"><option value="total">Semua fase</option><option value="live">Live</option><option value="replay">Replay</option></select><small>Minggu ini / WITA</small></div>
+ <div data-grid style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:8px"></div>
+ <small data-note role="status"></small>
+ <details><summary style="cursor:pointer">Cara membaca angka</summary><p>Setiap akun dihitung sekali per acara per minggu. Tamu dihitung berdasarkan cookie browser. Semua fase menggabungkan akun yang sama. Aktif berarti terdeteksi memutar dalam dua menit sebelum pembaruan terakhir.</p><p>Google Drive hanya melaporkan akses halaman. Putar dan aktif bisa lebih rendah. Unduhan dihitung ketika situs meneruskan permintaan, termasuk klik ulang, tanpa konfirmasi file selesai disimpan.</p></details>
+ <div style="border-top:1px solid #e6bccc;padding-top:12px" class="stack">
+ <strong>Arsip mingguan seluruh acara</strong>
+ <select data-files aria-label="Pilih minggu"></select>
+ <button type="button" class="soft" data-export>Unduh rekap CSV</button>
+ <small data-export-status></small>
+ </div>`;
+$('#controls').before(statBox);
+const statEl=k=>statBox.querySelector('[data-'+k+']');
+let statSeq=0,statData=null,statEvent='',statTime=0;
+const statDate=s=>new Date(s+'T00:00:00Z').toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+function paintStats(){
+ const grid=statEl('grid');grid.replaceChildren();
+ if(!statData)return;
+ const row=statData.rows.find(r=>r.scope===statEl('phase').value)||{};
+ for(const [key,name] of [['opens','Buka akses'],['plays','Putar terdeteksi'],['recent','Aktif saat dicek'],['downloaders','Akun klik unduh'],['clicks','Total klik unduh']]){
+  const cell=el('div',''),num=el('strong',Number(row[key]||0).toLocaleString('id-ID'));
+  cell.style.cssText='padding:12px;border-radius:14px;background:rgba(210,107,147,.09);border:1px solid rgba(210,107,147,.24)';
+  num.style.cssText='display:block;font-size:1.5rem;font-variant-numeric:tabular-nums';
+  cell.append(num,el('small',name));grid.append(cell)
+ }
+}
+statEl('phase').onchange=paintStats;
+async function loadStats(){
+ const seq=++statSeq,event=pick.value;
+ statBox.hidden=!event;if(!event)return;
+ if(event!==statEvent){statEl('phase').value='total';statEvent=event}
+ statData=null;paintStats();statEl('period').textContent='';
+ statEl('refresh').disabled=true;statEl('export').disabled=true;
+ statEl('files').replaceChildren();statEl('export-status').textContent='';
+ statEl('note').textContent='Memuat statistik...';
+ try{
+  const data=await api('stats',{event});
+  if(seq!==statSeq||pick.value!==event)return;
+  statData=data;statTime=Date.now();
+  statEl('period').textContent=statDate(data.start)+' - '+statDate(data.end);
+  paintStats();
+  const time=new Date(data.updated).toLocaleString('id-ID',{timeZone:'Asia/Makassar',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  statEl('note').textContent='Diperbarui '+time+' WITA. Otomatis tiap 30 menit. Putar di Drive tidak terukur. Klik unduh belum tentu selesai.';
+  const files=statEl('files');
+  for(const d of data.files)files.append(new Option('Pekan mulai '+statDate(d),d));
+  if(!data.files.length)files.append(new Option('Belum ada minggu yang diarsipkan',''));
+  files.disabled=!data.files.length;statEl('export').disabled=files.disabled
+ }catch(e){if(seq===statSeq)statEl('note').textContent=e.message}
+ finally{if(seq===statSeq)statEl('refresh').disabled=false}
+}
+statEl('refresh').onclick=()=>loadStats();
+statEl('export').onclick=async()=>{
+ const file=statEl('files').value,event=pick.value,seq=statSeq;if(!file||!event)return;
+ statEl('export').disabled=true;
+ try{
+  const {csv}=await api('stats',{event,file});
+  if(seq!==statSeq)return;
+  const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+  const a=el('a','');a.download='TrishaaDaily-'+file+'.csv';a.href=url;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)
+ }catch(e){if(seq===statSeq)statEl('export-status').textContent=e.message}
+ finally{if(seq===statSeq)statEl('export').disabled=false}
+};
+function statTick(){
+ if(!document.hidden&&!$('#app').hidden&&!$('#live').hidden&&pick.value&&!statEl('refresh').disabled&&Date.now()-statTime>=1800000)void loadStats()
+}
+setInterval(statTick,30000);
+document.addEventListener('visibilitychange',statTick);
+
 async function select(){
- clearCodes();const ev=selected();window.dispatchEvent(new CustomEvent('td:selected',{detail:ev||null}));$('#controls').hidden=!ev;void replaySelect(ev);if(!ev)return;
+ clearCodes();const ev=selected();void loadStats();window.dispatchEvent(new CustomEvent('td:selected',{detail:ev||null}));$('#controls').hidden=!ev;void replaySelect(ev);if(!ev)return;
  $('#obsDesk').hidden=!ev.obs_live||ev.state==='ended';obsInfo.textContent='Memeriksa PC, OBS dan HLS…';$('#obsScene').replaceChildren();
  lastGood=0;$('#obsTools').hidden=true;$('[data-obs="open"]').hidden=true;
  if(ev.obs_live)monitorObs(true);
@@ -697,4 +770,3 @@ window.addEventListener('beforeunload',e=>{if(rpBusy){e.preventDefault();e.retur
 
 
 task(async()=>{if(!window.supabase||!window.SB_URL||!window.SB_ANON)throw Error('Periksa koneksi dan config.js.');sb=supabase.createClient(SB_URL,SB_ANON);await start()});
-//                                                                                                                                                                                                                                           0000006

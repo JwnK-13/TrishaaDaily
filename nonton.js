@@ -416,7 +416,7 @@ function livePlayer(s,say,current){
   }
   n.onplay=()=>{if(valid()){queued=false;tap=false;userPause=false;progress=Date.now();s.loading=true;obsState('wait')}};
   n.onpause=()=>{if(valid()&&started&&!n.error&&!n.ended&&!document.hidden){userPause=true;s.loading=false;obsState('pause');observeLive(s);say('Dijeda · Ketuk Putar atau Ke live.',true)}};
-  n.onplaying=()=>{if(valid()){userPause=false;tap=false;stage='pemutaran'}};
+  n.onplaying=()=>{if(valid()){metricStart();userPause=false;tap=false;stage='pemutaran'}};
   n.oncanplay=readyToPlay;
   n.onwaiting=()=>{
    if(!valid()||!started||userPause||n.paused||n.seeking||document.hidden)return;
@@ -572,6 +572,7 @@ async function play(code,preserveFull=false){
    onPlaybackQualityChange:e=>{if(seq===generation)quality(e.data)},
    onStateChange:e=>{
     if(seq!==generation)return;
+    if(e.data===1)metricStart();
     if(e.data===0&&isVod){transport(2);return}
     if(e.data===0){fail('Pemutaran telah berakhir.');return}
     if(ready)transport(e.data)
@@ -641,23 +642,53 @@ function changeVersion(f,resumeAt,playAfter){
  };
  n.src=f.url;n.load()
 }
+// Hanya pemutar yang benar-benar berjalan yang mengirim sinyal putar.
+let metricFrame=null,metricLast=0,metricOpened='',metricUntil=0;
+function metricPlaying(){
+ try{
+  const n=obsVideo?.node||local?.node;
+  if(n)return !n.paused&&!n.ended&&n.readyState>=2;
+  return (metricFrame||player)?.getPlayerState?.()===1
+ }catch{return false}
+}
+function metricStart(){
+ if(!valid||Date.now()-metricLast<15000)return;
+ metricLast=Date.now();
+ fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},
+  body:JSON.stringify({action:'watch',event:id,usage:'play'}),cache:'no-store',keepalive:true}).catch(()=>{})
+}
+function metricWatch(){
+ if(metricPlaying()){
+  if(Date.now()-metricLast<45000)return null;
+  metricLast=Date.now();return 'play'
+ }
+ return Date.now()>=metricUntil?'open':null
+}
+
 let replayFrame=null;
 function clearReplayFrame(){
  if(!replayFrame)return;
+ try{metricFrame?.destroy()}catch{}metricFrame=null;
  replayFrame.remove();
  replayFrame=null;
  deck.style.removeProperty('display');
  const a=$('#mp4Download');a.hidden=true;a.removeAttribute('href')
 }
 function showReplayFrame(data,eventId){
- if(!replayFrame||replayFrame.src!==data.embed){
+ if(!replayFrame||replayFrame.dataset.replayUrl!==data.embed){
   clearReplayFrame();stop();
   const frame=document.createElement('iframe');
   frame.title=data.provider==='youtube'?'Replay YouTube':'Replay Google Drive';
   frame.allow='fullscreen; picture-in-picture; encrypted-media';
   frame.allowFullscreen=true;frame.referrerPolicy='strict-origin-when-cross-origin';
   frame.style.cssText='display:block;width:100%;aspect-ratio:16/9;height:auto;border:0;background:#000';
-  frame.src=data.embed;deck.before(frame);replayFrame=frame;
+  frame.dataset.replayUrl=data.embed;
+  frame.src=data.provider==='youtube'?data.embed+'&enablejsapi=1&origin='+encodeURIComponent(location.origin):data.embed;
+  deck.before(frame);replayFrame=frame;
+  if(data.provider==='youtube')loadYT().then(()=>{
+   if(replayFrame!==frame)return;
+   metricFrame=new YT.Player(frame,{events:{onStateChange:e=>{if(replayFrame===frame&&e.data===1)metricStart()}}})
+  }).catch(()=>{});
  }
  deck.style.setProperty('display','none','important');
  $('#status').textContent='Replay';$('#status').classList.remove('onair');
@@ -706,7 +737,7 @@ function displayMedia(data){
   mute:()=>{n.muted=true},unMute:()=>{n.muted=false},isMuted:()=>n.muted
  };
  n.onplay=()=>{if(local===item)deck.dataset.watching='yes'};
- n.onplaying=()=>{if(local===item){item.wasPlaying=true;fileState(1)}};
+ n.onplaying=()=>{if(local===item){item.wasPlaying=true;metricStart();fileState(1)}};
  n.onpause=()=>{if(local===item){if(!n.error)item.wasPlaying=false;fileState(2)}};
  n.ontimeupdate=()=>{if(local===item){if(n.currentTime)item.last=n.currentTime;position()}};
  signal.textContent='0:00';soundUI(100,false);fileState(2);changeVersion(data.files[0])
@@ -717,10 +748,19 @@ async function sync(force=false){
  if(busy||(!force&&document.hidden&&!obsVideo))return;
  busy=true;const seq=++request;$('#retry').disabled=true;
  try{
-  const res=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action:'watch',event:id}),cache:'no-store',signal:AbortSignal.timeout(15000)});
+  const usage=metricWatch();
+  const res=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action:'watch',event:id,usage,seen:metricOpened}),cache:'no-store',signal:AbortSignal.timeout(15000)});
   const d=await res.json();if(seq!==request)return;
   if(!res.ok&&res.status>=500&&(obsVideo||local)&&!force){$('#guide').textContent='Mencoba memperbarui sesi…';return}
   if(!res.ok){locked(res.status===401?'Masuk untuk menonton':res.status===403?'Akses belum aktif':'Acara belum tersedia',d.error||'Coba lagi nanti.');return}
+  const activeMode=d.mode==='obs'||d.mode==='media'||!!d.video;
+  if(activeMode){
+   const phase=d.event.state==='replay'?'replay':'live';
+   if(usage||phase!==metricOpened){
+    metricOpened=phase;
+    metricUntil=(Math.floor(Date.now()/1800000)+1)*1800000
+   }
+  }else{metricOpened='';metricUntil=0}
   const e=d.event;$('#lock').hidden=true;show.hidden=false;show.classList.toggle('rp-playing',!!d.media?.replay);
   document.title=e.title+' · TrishaaDaily';$('#title').textContent=e.title;$('#when').textContent=new Date(e.starts).toLocaleString('id-ID',{dateStyle:'full',timeStyle:'short'})+' · waktu perangkat';
   $('#desc').textContent=e.description;$('#notes').hidden=!e.description;
@@ -753,4 +793,3 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 window.addEventListener('pagehide',()=>{request++;busy=false;failed='';stop();show.hidden=true});
 window.addEventListener('pageshow',e=>{if(e.persisted)sync(true)});
 setInterval(()=>sync(),30000);sync(true);
-//                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                0000005
