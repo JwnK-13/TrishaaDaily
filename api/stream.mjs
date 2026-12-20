@@ -477,7 +477,8 @@ async function run(req,res){
   }
   if(a==='admin.issue'){
    ensure(!ev.free,'Acara ini tanpa token.');
-   ensure(Number.isInteger(b.count)&&b.count>=1&&b.count<=100&&ev.state!=='ended','Buat 1–100 token per batch sebelum acara selesai.');
+   ensure(Number.isInteger(b.count)&&b.count>=1&&b.count<=100,'Buat 1–100 token per batch.');
+   if(ev.state==='ended')ensure(await getReplay(eid),'Terbitkan replay dulu untuk membuat token baru setelah siaran selesai.',409);
    const codes=Array.from({length:b.count},()=>rand(16).toUpperCase().match(/.{8}/g).join('-'));
    await db('td_passes','POST',codes.map(c=>({event_id:eid,digest:hash(c),hint:c.slice(-6)})));
    return {codes};

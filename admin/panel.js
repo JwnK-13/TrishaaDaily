@@ -328,6 +328,10 @@ function statTick(){
 setInterval(statTick,30000);
 document.addEventListener('visibilitychange',statTick);
 
+function showTokenForm(ev){
+ $('#issue').hidden=!!ev.free||(ev.state==='ended'&&!ev.replayActive);
+ $('#freeNote').hidden=!ev.free
+}
 async function select(){
  clearCodes();const ev=selected();void loadStats();window.dispatchEvent(new CustomEvent('td:selected',{detail:ev||null}));$('#controls').hidden=!ev;void replaySelect(ev);if(!ev)return;
  $('#obsDesk').hidden=!ev.obs_live||ev.state==='ended';obsInfo.textContent='Memeriksa PC, OBS dan HLS…';$('#obsScene').replaceChildren();
@@ -335,7 +339,7 @@ async function select(){
  if(ev.obs_live)monitorObs(true);
  $('#state').textContent=labels[ev.state]+(ev.obs_live?' · OBS':ev.media?' · '+(ev.media.kind==='photo'?'Foto':'MP4'):ev.youtube_id?' · YouTube':' · Link belum diisi');
  $('#viewEvent').href='/streaming/'+ev.id;
- $('#issue').hidden=ev.state==='ended'||!!ev.free;$('#freeNote').hidden=!ev.free;
+ showTokenForm(ev);
  for(const b of all('#controls [data-state]'))b.hidden=b.dataset.state===ev.state||(b.dataset.state==='live'&&!ev.obs_live&&!ev.media&&!ev.youtube_id);
  offset=0;await passes()
 }
@@ -624,11 +628,12 @@ function rpView(){
  const label=on?({drive:'Google Drive',youtube:'YouTube'}[replayRow.source.type]||replayRow.source.h+'p'):'';
  rp('Heading').textContent=on?'Replay tersedia · '+label:'Replay acara';
  rp('Edit').textContent=on?'Edit replay':replayRow?'Terbitkan kembali':'Buat replay';
- rp('Status').textContent=(ev.free?'Acara gratis. Semua orang dapat menonton.':'Akses replay mengikuti tiket lama. Akun yang sudah aktivasi tidak perlu token baru.')+(on?' Tautan acara tetap sama.':' Sumber siaran asli tetap tersimpan.');
- ev.replayActive=!!on;
+ rp('Status').textContent=(ev.free?'Acara gratis. Semua orang dapat menonton.':'Akses replay mengikuti tiket acara ini.')+(on?' Tautan acara tetap sama.':' Sumber siaran asli tetap tersimpan.');
+ ev.replayActive=!!on;showTokenForm(ev);
  if(pick.selectedOptions?.[0])pick.selectedOptions[0].textContent='['+(on?'Replay':labels[ev.state])+'] '+ev.title+' · '+new Date(ev.starts).toLocaleString('id-ID');
  if(on)$('#state').textContent='Replay · '+label;
- if(on&&rpIsLink(replayRow.source.type))rp('Status').textContent=(ev.free?'Acara gratis.':'Akses di website mengikuti tiket lama.')+' Link sumber bisa dibagikan di luar situs. '+(replayRow.source.download?'Tombol unduh aktif.':'Tanpa tombol unduh.');
+ if(on&&rpIsLink(replayRow.source.type))rp('Status').textContent=(ev.free?'Acara gratis.':'Akses di website mengikuti tiket acara ini.')+' Link sumber bisa dibagikan di luar situs. '+(replayRow.source.download?'Tombol unduh aktif.':'Tanpa tombol unduh.');
+ if(!ev.free)rp('Status').textContent+=on?' Token lama tetap berlaku. Untuk penonton baru, pilih Buat token di atas Riwayat token.':' Terbitkan replay untuk membuat token baru.';
  for(const b of all('#controls [data-state]'))b.disabled=!!on;
  rpClear()
 }
@@ -764,7 +769,7 @@ rp('Hide').onclick=()=>task(async()=>{
  const event=pick.value;
  if(!confirm('Sembunyikan replay? Tiket dan file tetap disimpan.'))return;
  await api('replay.hide',{event});
- if(pick.value===event)await select()
+ if(pick.value===event){selected().replayActive=false;await select()}
 },rp('Hide'));
 window.addEventListener('beforeunload',e=>{if(rpBusy){e.preventDefault();e.returnValue=''}});
 
