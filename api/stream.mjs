@@ -338,11 +338,14 @@ async function popupAction(a,b,viewer){
  }
  ensure(a==='admin.popup.save');
  const title=typeof b.title==='string'?b.title.trim():'',description=typeof b.description==='string'?b.description.trim():'';
- ensure(title&&title.length<=90&&description.length<=360,'Judul maksimal 90 karakter dan deskripsi maksimal 360 karakter.');
- const image=b.image;
+ const image=b.image==null||b.image===''?null:b.image;
+ const limit=image===null?3000:360;
+ ensure(title&&title.length<=90&&description.length<=limit,'Judul maksimal 90 karakter dan deskripsi maksimal '+limit+' karakter.');
+ if(image!==null){
  ensure(typeof image==='string'&&image.length>=45&&image.length<=250000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(image),'Foto belum siap. Pilih JPG, PNG atau WebP.');
  const data=Buffer.from(image.split(',')[1],'base64');
  ensure(data.at(-2)===255&&data.at(-1)===217,'Foto belum lengkap.');
+ }
  ensure(typeof b.enabled==='boolean');
  const [card]=await db('td_popup_cards?on_conflict=destination,slot','POST',
   {destination:dest,event_id:event,slot,title,description,image,enabled:b.enabled,revision:randomUUID()},

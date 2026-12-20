@@ -208,6 +208,11 @@
   dialog::backdrop{background:rgba(32,13,29,.64);backdrop-filter:blur(5px)}
   img{display:block;background:#fff0f7;width:100%;max-height:45vh;max-height:45dvh;object-fit:contain}
   section{padding:20px 23px 23px}
+  img[hidden],p[hidden]{display:none!important}
+  img[hidden]+section{padding-top:23px}
+  img[hidden]+section header{padding-right:44px;min-height:19px}
+  img[hidden]+section p{max-height:48vh;max-height:48dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
+  img[hidden]+section p:focus-visible{outline:2px solid #ca7aa4;outline-offset:3px}
   button{border:0;font:inherit;cursor:pointer;font-weight:750;touch-action:manipulation}
   button:focus-visible{outline:3px solid #d875ad;outline-offset:3px}
   .close{position:absolute;top:12px;right:12px;border-radius:50%;background:#fff;color:#60213e;width:40px;height:40px;box-shadow:0 2px 12px #30092025;font-size:25px;line-height:36px}
@@ -230,11 +235,13 @@
   }
   function draw(){
    const c=cards[index];
-   photo.hidden=false;photo.onerror=()=>{photo.hidden=true};photo.src=c.image;
+   photo.hidden=!c.image;photo.onerror=()=>{photo.hidden=true};
+   if(c.image)photo.src=c.image;else photo.removeAttribute('src');
+   get('p').tabIndex=c.image?-1:0;
    get('h2').textContent=c.title;get('p').textContent=c.description;get('p').hidden=!c.description;
    get('header span').textContent=cards.length>1?(index+1)+' / '+cards.length:'';
    button.textContent=index+1<cards.length?'Selanjutnya':'Tutup';
-   modal.scrollTop=0;get('.close').focus({preventScroll:true})
+   get('p').scrollTop=0;modal.scrollTop=0;get('.close').focus({preventScroll:true})
   }
   function next(){
    done(cards[index]);index++;

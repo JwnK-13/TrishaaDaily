@@ -42,3 +42,6 @@
  #app #tabs button{justify-content:flex-start;padding-left:12px}
  #pcStatus{font-weight:700}
 }
+
+#pcText{max-height:45vh;overflow-y:auto;overscroll-behavior:contain}
+#pcClearImage{justify-self:start}

@@ -16,7 +16,11 @@
   const t=pc('Title').value.trim(),d=pc('Desc').value.trim();
   pc('Name').textContent=t||'Judul pop-up';pc('Text').textContent=d;
   pc('Number').textContent='TRISHAADAILY'+(eventMode()?' / KARTU '+slot:'');
-  pc('Img').hidden=!image;pc('Photo').querySelector('span').hidden=!!image;
+  pc('Img').hidden=pc('Photo').hidden=pc('ClearImage').hidden=!image;
+  const limit=image?360:3000;
+  pc('Desc').maxLength=limit;
+  pc('Desc').rows=image?4:7;
+  pc('Count').textContent=pc('Desc').value.length+' / '+limit+' karakter'+(image?' dengan foto':' tanpa foto');
   if(image&&pc('Img').getAttribute('src')!==image)pc('Img').src=image;
   if(!image)pc('Img').removeAttribute('src')
  }
@@ -94,16 +98,20 @@
    throw Error('Foto terlalu besar setelah diperkecil.')
   }finally{URL.revokeObjectURL(url)}
  }
+ pc('ClearImage').onclick=()=>{
+  image='';pc('File').value='';dirty=true;render();msg('Foto dilepas. Simpan untuk menerapkan perubahan.')
+ };
  pc('File').onchange=()=>{
   const f=pc('File').files[0];if(!f)return;
   pc('File').value='';
+  if(pc('Desc').value.length>360){msg('Untuk menambah foto, ringkas deskripsi hingga 360 karakter. Teks tetap tersimpan di editor.');return}
   void run(async()=>{msg('Menyiapkan foto...');image=await compress(f);dirty=true;render();msg('Foto siap. Simpan untuk menerbitkan perubahan.')})
  };
  pc('Title').oninput=pc('Desc').oninput=()=>{dirty=true;render()};
  function draft(){
   const title=pc('Title').value.trim(),description=pc('Desc').value.trim();
-  if(!title||!image)throw Error('Pilih foto dan isi judul terlebih dahulu.');
-  return {slot,title,description,image,enabled:selected()?.enabled??true}
+  if(!title)throw Error('Isi judul terlebih dahulu.');
+  return {slot,title,description,image:image||null,enabled:selected()?.enabled??true}
  }
  pc('Preview').onclick=()=>run(async()=>{
   const list=rows.filter(x=>x.slot!==slot&&x.enabled).concat(draft()).sort((a,b)=>a.slot-b.slot);

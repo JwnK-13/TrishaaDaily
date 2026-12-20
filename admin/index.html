@@ -35,7 +35,7 @@
 #newsList article .actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:780px){#tdNews .newsGrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:440px){#tdNews .newsTime{grid-template-columns:minmax(0,1fr)}}
-</style><link rel="stylesheet" href="/chat.css?v=1"><link rel="stylesheet" href="/replay-feedback.css?v=71"><link rel="stylesheet" href="/admin/layout.css?v=81"></head><body class="admin"><header><nav><a class="brand" href="/#home">TrishaaDaily</a><div class="row"><a href="/#home">Home</a><a href="/katalog">Katalog</a><a class="pill mint" href="/#saluran">Saluran</a></div></nav></header><main class="wrap"><div id="msg" class="notice status" role="status"></div>
+</style><link rel="stylesheet" href="/chat.css?v=1"><link rel="stylesheet" href="/replay-feedback.css?v=71"><link rel="stylesheet" href="/admin/layout.css?v=82"></head><body class="admin"><header><nav><a class="brand" href="/#home">TrishaaDaily</a><div class="row"><a href="/#home">Home</a><a href="/katalog">Katalog</a><a class="pill mint" href="/#saluran">Saluran</a></div></nav></header><main class="wrap"><div id="msg" class="notice status" role="status"></div>
 <form id="signin" class="compact card"><span class="eyebrow">TrishaaDaily · Admin</span><h1>Selamat datang</h1><label>Email admin<input type="email" name="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button>Masuk ke dashboard</button></form>
 <section hidden id="app">
 <div class="intro spread"><div><span class="eyebrow">TrishaaDaily / Admin</span><h1>Panel admin</h1></div><button id="logout" class="soft">Keluar</button></div>
@@ -61,14 +61,15 @@
  <div class="pc-layout">
   <form id="pcForm" class="card stack">
    <div class="spread"><h2 id="pcHeading">Kartu 1</h2><span id="pcState" class="pill soft"></span></div>
-   <label>Foto dari perangkat<input type="file" accept="image/jpeg,image/png,image/webp" id="pcFile"><small>JPG, PNG, WebP hingga 15 MB. Foto diperkecil otomatis.</small></label>
+   <label>Foto (opsional)<input type="file" accept="image/jpeg,image/png,image/webp" id="pcFile"><small>JPG, PNG, WebP hingga 15 MB. Foto diperkecil otomatis.</small></label>
+   <button type="button" class="soft" id="pcClearImage" hidden>Lepas foto</button>
    <label>Judul<input id="pcTitle" required maxlength="90" placeholder="Misalnya, Replay sudah tersedia"></label>
-   <label>Deskripsi singkat (opsional)<textarea rows="4" maxlength="360" id="pcDesc" placeholder="Tulis pesan untuk penonton"></textarea></label>
+   <label>Deskripsi (opsional)<textarea rows="7" maxlength="3000" id="pcDesc" placeholder="Tulis pesan untuk penonton"></textarea><small id="pcCount"></small></label>
    <div class="actions"><button id="pcSave" type="submit">Terbitkan</button><button type="button" id="pcPreview" class="soft">Pratinjau</button></div>
    <div class="actions"><button type="button" class="soft" id="pcToggle">Sembunyikan</button><button type="button" class="danger" id="pcDelete">Hapus</button></div>
   </form>
   <aside class="pc-sample"><span class="eyebrow">Tampilan penonton</span>
-   <div class="pc-card"><div id="pcPhoto"><span>Pilih foto kartu</span><img id="pcImg" alt="" hidden></div>
+   <div class="pc-card"><div id="pcPhoto" hidden><img id="pcImg" alt="" hidden></div>
    <div><small id="pcNumber"></small><h3 id="pcName"></h3><p id="pcText"></p></div></div>
    
   </aside>
@@ -186,4 +187,4 @@
 <div id="newsList" class="stack"></div><button id="newsMore" class="soft" hidden>Tampilkan lebih banyak</button></section>
 </section>
 <section class="panel card stack" hidden id="links"><h2>Tautan saluran WhatsApp</h2><form id="channel"><label>Link undangan untuk tombol Gabung Saluran<input type="url" name="url" required placeholder="https://whatsapp.com/channel/…"></label><div><button>Simpan tautan</button></div></form></section>
-</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=81"></script><script src="/admin/popups.js?v=81"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=1"></script><script src="/pengumuman.js?v=81" data-area="admin"></script></body></html>
+</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=82"></script><script src="/admin/popups.js?v=82"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=1"></script><script src="/pengumuman.js?v=82" data-area="admin"></script></body></html>
