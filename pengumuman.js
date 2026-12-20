@@ -254,42 +254,62 @@
   document.body.append(host);
   closeActive=end;window.tdCardOpen=true;window.dispatchEvent(new Event('td:popup-start'));
   document.documentElement.style.overflow='hidden';
-  try{modal.showModal();draw()}catch{end()}
+  try{modal.showModal();draw();return true}catch{end();return false}
  }
  window.addEventListener('pagehide',()=>closeActive?.());
  if(area==='admin'){window.tdCardPreview=cards=>present(cards);return}
  if(!['home','stream','stage'].includes(area))return;
  const target=area==='stage'?location.pathname.split('/')[2]:area;
  if(!target)return;
- const key='tdPopup.v1.'+target;
+ const key='tdPopup.v3.'+target;
  const seen=new Set();
- try{for(const id of JSON.parse(sessionStorage.getItem(key)||'[]'))seen.add(id)}catch{}
+ function restore(){
+  try{for(const id of JSON.parse(sessionStorage.getItem(key)||'[]'))seen.add(id)}catch{}
+ }
+ const nav=window.performance?.getEntriesByType?.('navigation')?.[0];
+ const reload=nav?nav.type==='reload':window.performance?.navigation?.type===1;
+ const startsHere=area!=='home'||!location.hash||location.hash==='#home';
+ if(reload&&startsHere){
+  try{sessionStorage.removeItem(key)}catch{}
+ }else restore();
  function remember(c){
   seen.add(c.revision);
   try{sessionStorage.setItem(key,JSON.stringify([...seen].slice(-12)))}catch{}
  }
  const canShow=()=>area==='home'?document.getElementById('home')?.classList.contains('on'):
    area==='stage'?document.getElementById('show')?.hidden===false:true;
- let busy=false,after=0;
+ let busy=false,after=0,failures=0,retryTimer,away=false;
+ window.addEventListener('pagehide',()=>{away=true;clearTimeout(retryTimer)});
  async function check(){
   if(!canShow()){closeActive?.();return}
-  if(document.hidden||busy||closeActive||Date.now()<after||document.querySelector('dialog[open]')||document.fullscreenElement)return;
+  if(away||document.hidden||busy||closeActive||Date.now()<after||document.querySelector('dialog[open]')||document.fullscreenElement)return;
   busy=true;
   try{
    const r=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},
     body:JSON.stringify({action:'popup.read',target,seen:[...seen].slice(-12)}),cache:'no-store',signal:AbortSignal.timeout(9000)});
    if(!r.ok)throw Error('popup');
    const {cards}=await r.json();
-   if(!canShow()||document.hidden||document.querySelector('dialog[open]'))return;
+   if(away||!canShow()||document.hidden||document.querySelector('dialog[open]')||document.fullscreenElement)return;
    const queue=cards.filter(c=>!seen.has(c.revision)).sort((a,b)=>a.slot-b.slot).slice(0,area==='stage'?2:1);
-   after=Date.now()+120000;
-   present(queue,remember,canShow)
-  }catch{after=Date.now()+60000}
+   if(queue.length){
+    if(!present(queue,()=>{},canShow))throw Error('dialog');
+    // Back navigation must not reopen the series, even if the user left before closing it.
+    for(const card of queue)remember(card)
+   }
+   failures=0;after=Date.now()+120000
+  }catch{
+   const wait=Math.min(60000,3000*2**Math.min(failures++,5));
+   after=Date.now()+wait;
+   clearTimeout(retryTimer);
+   if(!away&&failures<=4)retryTimer=setTimeout(check,wait+50)
+  }
   finally{busy=false}
  }
  const onReturn=()=>setTimeout(check,150);
  document.addEventListener('visibilitychange',onReturn);
- window.addEventListener('pageshow',e=>{if(e.persisted)onReturn()});
+ window.addEventListener('pageshow',e=>{if(e.persisted){away=false;restore();onReturn()}});
+ window.addEventListener('online',()=>{if(failures){after=0;onReturn()}});
+ document.addEventListener('fullscreenchange',onReturn);
  window.addEventListener('hashchange',onReturn);
  document.addEventListener('close',onReturn,true);
  if(area==='stage'){
@@ -298,5 +318,5 @@
   window.addEventListener('td:watch-ready',check)
  }
  if(area!=='home')setInterval(check,120000);
- setTimeout(check,area==='home'?1150:150)
+ setTimeout(check,area==='home'?1150:0)
 })();

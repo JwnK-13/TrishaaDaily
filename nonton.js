@@ -762,6 +762,7 @@ async function sync(force=false){
    }
   }else{metricOpened='';metricUntil=0}
   const e=d.event;$('#lock').hidden=true;show.hidden=false;show.classList.toggle('rp-playing',!!d.media?.replay);
+  window.dispatchEvent(new Event('td:watch-ready'));
   document.title=e.title+' · TrishaaDaily';$('#title').textContent=e.title;$('#when').textContent=new Date(e.starts).toLocaleString('id-ID',{dateStyle:'full',timeStyle:'short'})+' · waktu perangkat';
   $('#desc').textContent=e.description;$('#notes').hidden=!e.description;
   if(force||!d.video)failed='';

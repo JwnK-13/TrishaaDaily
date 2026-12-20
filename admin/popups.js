@@ -57,7 +57,7 @@
   if(!target){msg('Belum ada acara. Buat acara di Streaming terlebih dahulu.');return}
   msg('Memuat kartu...');
   const data=await api('list',{target});
-  rows=data.cards;loaded=true;choose(1);msg('Setiap versi tampil sekali per tab. Buka pratinjau untuk melihat urutan kartu.')
+  rows=data.cards;loaded=true;choose(1);msg('Kartu muncul saat halaman pertama dibuka dan setiap refresh. Kembali ke halaman yang sama di tab ini tidak mengulang kartu.')
  }
  function change(){
   if(dirty&&!confirm('Buang perubahan yang belum disimpan?')){
