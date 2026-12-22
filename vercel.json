@@ -24,5 +24,7 @@
       "source": "/streaming/:event",
       "destination": "/nonton"
     }
-  ]
+  ],
+  "buildCommand": "node scripts/build.mjs",
+  "outputDirectory": "dist"
 }

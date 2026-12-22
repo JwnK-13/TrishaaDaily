@@ -1,0 +1,6 @@
+dist/
+.vercel/
+.env*
+node_modules/
+bot/auth/
+bot/site-sync.config.json

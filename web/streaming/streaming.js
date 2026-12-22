@@ -35,6 +35,28 @@ $('#activate').onsubmit=async e=>{
  }catch(err){if(dlg.open)$('#warning').textContent=err.message;else note(err.message)}
  finally{b.disabled=false}
 };
+function buyToken(ev,when){
+ const link=document.createElement('a');
+ const admin=document.querySelector('.helpBox a[href^="https://wa.me/"]');
+ const url=new URL(admin.href);
+ url.searchParams.set('text',[
+  'Halo Mimin TrishaaDaily!',
+  'Aku mau beli token nobar untuk acara ini.',
+  '',
+  '*'+ev.title+'*',
+  when,
+  '',
+  'Bisa pembayaran apa aja ya? Terima kasih!'
+ ].join('\n'));
+ link.href=url.href;
+ link.target='_blank';
+ link.rel='noopener noreferrer';
+ link.className='cta mint buyToken';
+ link.setAttribute('aria-label','Beli token via WhatsApp — '+ev.title);
+ link.textContent='Beli Token';
+ return link
+}
+
 function makeCard(ev){
  const card=document.createElement('article'),live=ev.state==='live',replay=ev.state==='replay';
  const ratio=ev.cover?Number(ev.ratio)||1:16/9;
@@ -53,7 +75,10 @@ function makeCard(ev){
  const go=document.createElement(ev.open?'a':'button');go.className='cta';
  go.textContent=ev.open?(replay?'▶  Tonton ulang':live?'▶  Tonton sekarang':'Masuk ruang tunggu →'):'Masukkan token →';
  if(ev.open)go.href='/streaming/'+ev.id;else go.onclick=()=>openToken(ev);
- go.setAttribute('aria-label',go.textContent+' — '+ev.title);card.querySelector('.enter').append(go);return card
+ go.setAttribute('aria-label',go.textContent+' — '+ev.title);const actions=card.querySelector('.enter');
+ actions.append(go);
+ if(!ev.open&&!ev.free)actions.append(buyToken(ev,time.textContent));
+ return card
 }
 function render(){
  const box=$('#events');const events=data.filter(e=>filter==='all'||(filter==='mine'?(e.open&&!e.free):e.state===filter));

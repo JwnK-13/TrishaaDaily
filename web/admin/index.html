@@ -1,0 +1,190 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin · TrishaaDaily</title><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/td.css"><link rel="stylesheet" href="/panggung.css"><style>
+#tabs{display:flex;flex-wrap:wrap;gap:7px}
+#schedule[hidden],#schedule [hidden]{display:none!important}
+#schedule .tdColumns{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:22px}
+#schedule :is(form,.stack,.card,input){min-width:0}
+#schedule :is(label,.stack){display:grid;gap:12px}
+#schedule input{width:100%;max-width:100%;box-sizing:border-box}
+#schedule .tdCheck{display:flex;gap:10px;align-items:center}
+#schedule .tdCheck input{width:18px;height:18px;accent-color:#ce4386}
+#tdList article{padding:16px;border-radius:17px;background:#fff5fa;display:grid;gap:10px;overflow-wrap:anywhere}
+#tdList small{color:#75546b}
+#tdPreview{width:100%;max-height:220px;object-fit:contain;border-radius:14px;background:#fff4fa}
+@media(max-width:800px){#schedule .tdColumns{grid-template-columns:minmax(0,1fr)}}
+#tdSocialList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr));gap:14px;max-height:480px;overflow:auto}#tdSocialList article{display:grid;gap:6px;min-width:0}#tdSocialList img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px}#tdSocialList button{padding:9px;font-size:.8rem}
+#tdNews[hidden],#tdNews [hidden]{display:none!important}
+#tdNews{display:grid;gap:20px}
+#tdNews .newsGrid{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:start}
+#tdNews .newsTime{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#tdNews :is(label,form,.card,.stack){min-width:0;display:grid;gap:12px}
+#tdNews label{gap:7px;font-size:14px;font-weight:700}
+#tdNews :is(select,textarea,input){min-width:0;width:100%;box-sizing:border-box;max-width:100%;border:1px solid #ebd8e3;background:white;color:#352536;font:inherit;font-weight:500;border-radius:13px;padding:12px}
+#tdNews textarea{resize:vertical;line-height:1.55}
+#tdNews small{color:#79576d;font-size:13px;line-height:1.55}
+#newsCount{text-align:right;margin-top:-8px}
+#tdNews .newsDemo{background:linear-gradient(135deg,#fff4fa,#f2edf9);gap:20px}
+#tdNews .newsSample{display:grid;grid-template-columns:30px minmax(0,1fr) 16px;gap:10px;max-width:356px;box-sizing:border-box;padding:14px;border-radius:18px;background:#fffafd;box-shadow:0 7px 22px #370d2514;border:1px solid #f5cedf;color:#352536}
+#tdNews .newsSample svg{background:#ffdeed;color:#ab336c;box-sizing:border-box;padding:6px;border-radius:10px}
+#tdNews .newsSample b{font-size:12px;color:#982f62}
+#tdNews .newsSample p,#tdNews article p{font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:3px 0;color:#352536}
+#newsResult{font-size:14px;color:#862651;overflow-wrap:anywhere}
+#newsResult:empty{display:none}
+#newsList article{display:grid;gap:9px;padding:16px;border:1px solid #f1e2ea;border-radius:16px;background:#fffbfd}
+#newsList strong{font-size:13px;color:#933267}
+#newsList article[data-state="Aktif"] strong{color:#146343}
+#newsList article .actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:780px){#tdNews .newsGrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:440px){#tdNews .newsTime{grid-template-columns:minmax(0,1fr)}}
+</style><link rel="stylesheet" href="/chat.css?v=1"><link rel="stylesheet" href="/replay-feedback.css?v=71"><link rel="stylesheet" href="/admin/layout.css?v=82"></head><body class="admin"><header><nav><a class="brand" href="/#home">TrishaaDaily</a><div class="row"><a href="/#home">Home</a><a href="/katalog">Katalog</a><a class="pill mint" href="/#saluran">Saluran</a></div></nav></header><main class="wrap"><div id="msg" class="notice status" role="status"></div>
+<form id="signin" class="compact card"><span class="eyebrow">TrishaaDaily · Admin</span><h1>Selamat datang</h1><label>Email admin<input type="email" name="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button>Masuk ke dashboard</button></form>
+<section hidden id="app">
+<div class="intro spread"><div><span class="eyebrow">TrishaaDaily / Admin</span><h1>Panel admin</h1></div><button id="logout" class="soft">Keluar</button></div>
+<div class="tabs" id="tabs" aria-label="Menu admin">
+<span>Konten</span>
+<button data-tab="gallery">Galeri</button><button data-tab="schedule">Jadwal</button>
+<button data-tab="replay">Replay publik</button><button data-tab="links">Saluran</button>
+<span>Siaran</span>
+<button data-tab="live">Streaming</button><button data-tab="feedbackAdmin">Feedback</button>
+<span>Pesan</span>
+<button data-tab="popupAdmin">Pop-up</button><button data-tab="tdNews">Pengumuman</button>
+</div>
+<section class="panel stack" id="popupAdmin" hidden>
+ <div class="card stack">
+  <div><span class="eyebrow">Pesan penonton</span><h2>Kartu pop-up</h2></div>
+  <div class="pc-where">
+   <label>Halaman<select id="pcTarget"><option value="home">Beranda</option><option value="stream">Daftar Streaming</option><option value="event">Acara tertentu</option></select></label>
+   <label id="pcEventBox" hidden>Acara<select id="pcEvent"></select></label>
+  </div>
+  <small id="pcHint"></small>
+  <div id="pcSlots"></div><p id="pcStatus" role="status"></p><button id="pcReload" type="button" class="soft" hidden>Coba lagi</button>
+ </div>
+ <div class="pc-layout">
+  <form id="pcForm" class="card stack">
+   <div class="spread"><h2 id="pcHeading">Kartu 1</h2><span id="pcState" class="pill soft"></span></div>
+   <label>Foto (opsional)<input type="file" accept="image/jpeg,image/png,image/webp" id="pcFile"><small>JPG, PNG, WebP hingga 15 MB. Foto diperkecil otomatis.</small></label>
+   <button type="button" class="soft" id="pcClearImage" hidden>Lepas foto</button>
+   <label>Judul<input id="pcTitle" required maxlength="90" placeholder="Misalnya, Replay sudah tersedia"></label>
+   <label>Deskripsi (opsional)<textarea rows="7" maxlength="3000" id="pcDesc" placeholder="Tulis pesan untuk penonton"></textarea><small id="pcCount"></small></label>
+   <div class="actions"><button id="pcSave" type="submit">Terbitkan</button><button type="button" id="pcPreview" class="soft">Pratinjau</button></div>
+   <div class="actions"><button type="button" class="soft" id="pcToggle">Sembunyikan</button><button type="button" class="danger" id="pcDelete">Hapus</button></div>
+  </form>
+  <aside class="pc-sample"><span class="eyebrow">Tampilan penonton</span>
+   <div class="pc-card"><div id="pcPhoto" hidden><img id="pcImg" alt="" hidden></div>
+   <div><small id="pcNumber"></small><h3 id="pcName"></h3><p id="pcText"></p></div></div>
+   
+  </aside>
+ </div>
+</section>
+
+<section class="panel stack" id="gallery"><section class="card stack"><div class="spread"><h2>Latest Photos</h2><button class="soft" id="tdSocialRefresh">Perbarui</button></div><p>Home menampilkan 9 foto terbaru dari bot. Sembunyikan foto di sini untuk mengeluarkannya dari Home. File tetap ada di penyimpanan publik sampai dirotasi.</p><div id="tdSocialList"></div></section><form id="upload" class="card"><h2>Tambah foto</h2><p>Unggah beberapa foto sekaligus. Pin mengatur urutan cadangan di Home saat foto otomatis kosong.</p><input name="photos" aria-label="Pilih foto" type="file" accept="image/*" multiple required><div><button>Unggah foto</button></div></form><div class="card stack"><h2 id="photoCount">Galeri</h2><div id="photos" class="photos"></div></div></section>
+<section class="panel two" id="replay" hidden><form id="addReplay" class="card"><h2>Tambah replay publik</h2><p>Untuk rekaman dengan tiket lama, buka Streaming, pilih acara selesai lalu klik Buat replay.</p><label>Judul<input name="title" required placeholder="Live Trisha"></label><label>Tanggal dan jam<input name="date_text" placeholder="13 Des 2026 · 19.00 WIB"></label><label>Platform<input name="platform" value="IDN"></label><label>Link replay<input name="url" type="url" pattern="https://.+" placeholder="https://…" required></label><label>Catatan (opsional)<input name="note"></label><button>Simpan replay</button></form><div class="card stack"><h2>Daftar replay</h2><div id="replays"></div></div></section>
+<section class="panel stack" id="feedbackAdmin" hidden>
+ <div class="card stack"><div class="spread"><div><small class="eyebrow">Kotak masuk</small><h2>Feedback penonton</h2></div><button id="fbRefresh" class="soft">Perbarui</button></div>
+ <div class="spread"><label class="row"><input type="checkbox" id="fbPending"> Belum dibalas saja</label><span class="pill soft" id="fbPage">Halaman 1</span></div>
+ <div class="notice" id="fbNotice" role="status"></div>
+ <div class="stack" id="fbItems"></div>
+ <div class="spread"><button id="fbPrev" class="soft" hidden>← Sebelumnya</button><button id="fbNext" class="soft" hidden>Berikutnya →</button></div></div>
+</section>
+<section class="panel stack" id="live" hidden>
+<div class="card stack" id="editor"><div class="spread"><h2 id="formTitle">Buat acara</h2><a href="/streaming" target="_blank" rel="noopener" class="pill soft">Lihat jadwal ↗</a></div>
+<form id="create">
+<div class="compose"><div class="stack"><label>Judul acara<input name="title" maxlength="100" required minlength="2" placeholder="Judul yang dilihat penonton"></label>
+<label>Jadwal · waktu perangkat<input name="starts" type="datetime-local" required></label>
+<div class="stack" style="background:#fff6fa;border:1px solid #f4dce8;padding:16px;border-radius:18px">
+<label>Isi layar penonton<select name="source" style="width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid #edc5d8">
+<option value="obs">OBS langsung · TrishaaDaily</option><option value="live">YouTube Live</option><option value="vod">Video YouTube</option><option value="photo">Foto</option><option value="video">Video MP4</option></select></label>
+<div id="filesBox" hidden><label>File khusus penonton<input type="file" name="asset"></label>
+<small id="fileHint"></small><p id="existing"></p>
+<div id="assetPreview" style="background:#17121a;border-radius:14px;overflow:hidden" hidden></div></div>
+<p id="obsHint" hidden>Atur OBS ke server lokal. Simpan acara lalu gunakan Kontrol OBS di bawah.</p><div id="linksBox"><label>Link YouTube (opsional)<input name="youtube" autocomplete="off" placeholder="https://www.youtube.com/live/…"></label>
+<small>Salin link Bagikan dari YouTube. Pilih Tidak Publik (Unlisted) dan izinkan penyematan. Jangan masukkan stream key OBS.</small></div></div>
+<label>Tentang acara<textarea name="description" rows="4" maxlength="1200" placeholder="Ceritakan apa yang akan ditonton dan info penting lainnya."></textarea></label></div>
+<div class="stack"><label>Poster acara<input name="poster" id="poster" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<div class="miniStage" id="miniStage"><span id="sample">Pilih foto untuk pratinjau</span><img id="samplePhoto" alt="Pratinjau poster" hidden></div>
+<small id="dimensions">JPG, PNG, atau WebP sampai 12 MB. Foto tetap utuh sesuai orientasi. Poster bersifat publik.</small>
+<div><button type="button" class="soft" id="removePhoto" hidden>Hapus poster</button></div></div></div>
+<label class="row"><input type="checkbox" name="free">Tanpa token (terbuka untuk semua)</label><small>Dicentang: siapa pun yang punya link bisa menonton tanpa token. Tidak dicentang: pakai token seperti biasa.</small>
+<label class="row"><input type="checkbox" name="permitted" required>Saya memiliki izin menayangkan konten ini.</label>
+<div class="actions"><button id="saveEvent">Buat acara</button><button type="button" class="soft" id="cancelEdit" hidden>Batal edit</button></div></form></div>
+<div class="card stack"><h2>Kontrol siaran &amp; replay</h2><p>Untuk menayangkan ulang, pilih acara berstatus Selesai. Pertahankan acara ini agar token lama tetap berlaku.</p><label>Pilih acara<select id="pick"></select></label><div id="controls" hidden class="stack">
+<div class="spread"><span class="pill soft" id="state"></span><div class="actions"><button id="editEvent">Edit acara &amp; foto</button><a class="pill mint" target="_blank" rel="noopener" id="viewEvent">Halaman penonton ↗</a></div></div>
+<section id="rpBox" class="rp-box stack" hidden>
+ <div class="spread"><div><small class="eyebrow">Setelah siaran</small><h3 id="rpHeading">Replay acara</h3></div><div class="actions">
+ <button id="rpEdit" type="button">Buat replay</button><button id="rpHide" class="danger" type="button" hidden>Sembunyikan</button></div></div>
+ <p id="rpStatus" role="status"></p>
+ <form id="rpForm" hidden>
+  <label>Sumber rekaman MP4<select id="rpMethod"><option value="link">Tautan MP4 langsung</option><option value="upload">Unggah ke Supabase</option><option value="storage">File yang sudah ada di Supabase</option></select></label>
+  <div id="rpExternal" class="stack">
+   <label>URL video<input id="rpUrl" type="url" placeholder="https://media.example.com/rekaman.mp4" autocomplete="off" maxlength="3000"></label>
+   <label>URL unduh khusus (opsional)<input id="rpAlt" type="url" placeholder="Kosongkan untuk memakai URL video" autocomplete="off" maxlength="3000"></label>
+   <small>Gunakan file HTTPS yang bisa diputar langsung dan mendukung pencarian waktu. Tautan publik bisa dibagikan ulang. Untuk unduh otomatis, gunakan URL unduh dari penyedia file.</small>
+  </div>
+  <div id="rpLocal" class="stack" hidden>
+   <label>Pilih rekaman<input type="file" id="rpFile" accept=".mp4,video/mp4"></label>
+   <small>File dikirim langsung ke bucket privat td-card-v1. Cek batas ukuran dan kuota terlebih dahulu. Pada paket gratis, gunakan tautan MP4 untuk file di atas 50 MB.</small>
+   <progress id="rpProgress" max="100" value="0" hidden></progress>
+  </div>
+  <div id="rpStored" class="stack" hidden>
+   <label>Path file di bucket privat td-card-v1<input id="rpPath" maxlength="400" placeholder="replay/acara-19-des.mp4" autocomplete="off"></label>
+   <small>Masukkan path tanpa nama bucket. Pakai huruf, angka, titik, garis bawah, atau tanda hubung.</small>
+  </div>
+  <label id="rpRes">Resolusi video (p)<input id="rpHeight" type="number" min="1" max="16384" value="720"></label>
+  <div class="actions"><button type="button" class="soft" id="rpCheck">Cek video</button><small id="rpMeta" role="status"></small></div>
+  <video id="rpPreview" controls playsinline hidden preload="metadata" referrerpolicy="no-referrer"></video>
+  <div class="actions"><button id="rpSave">Terbitkan replay</button><button type="button" class="soft" id="rpCancel">Batal</button></div>
+ </form>
+</section>
+<div id="obsDesk" hidden style="background:#fff3f8;border:1px solid #efcadc;border-radius:18px;padding:1rem;color:#422137">
+<h3>Kontrol OBS</h3><p id="obsInfo" role="status"></p>
+<div class="actions"><button type="button" data-obs="status" class="soft">Perbarui</button><button type="button" data-obs="open" hidden>Sambungkan ulang</button></div>
+<div id="obsTools" hidden><div class="actions" style="margin-top:12px"><select id="obsScene" aria-label="Scene OBS" style="max-width:100%;padding:9px;border-radius:12px"></select><button type="button" class="soft" data-obs="scene">Pakai scene</button><button type="button" class="soft" data-obs="mute">Bisukan mic</button><button type="button" class="soft" data-obs="unmute">Aktifkan mic</button></div>
+</div><p>Mulai di OBS. Saat HLS siap, pilih Tandai live. Setelah Akhiri, klik Stop Streaming di OBS.</p></div>
+<div class="actions"><button data-state="live">Tandai live</button><button data-state="scheduled" class="soft">Kembali ke ruang tunggu</button><button data-state="ended" class="danger">Akhiri</button></div>
+<p>Tandai live untuk menampilkan isi card ke pemegang token. Untuk YouTube Live, mulai juga siarannya di YouTube Studio. Video rekaman diputar masing-masing penonton dari awal.</p>
+<p id="freeNote" hidden><strong>Acara ini terbuka untuk semua.</strong> Tidak perlu token.</p><form id="issue"><label>Jumlah token (1–100 per batch)<input name="count" type="number" min="1" max="100" value="1" required></label><div><button>Buat token</button></div></form>
+<div class="stack" hidden id="newCodes"><strong id="batchTitle"></strong><small>Salin sekarang. Kode lengkap hanya muncul setelah dibuat. Satu kode untuk satu akun.</small><textarea readonly id="codes" rows="5" aria-label="Kode baru"></textarea><div class="actions"><button id="copy">Salin semua</button><button class="soft" id="save">Unduh TXT</button><button id="clear" class="soft">Sembunyikan</button></div></div>
+<div class="spread"><h2>Riwayat token</h2><button class="soft" id="reload">Perbarui</button></div><div id="passes"></div><div class="actions"><button id="prev" class="soft">Sebelumnya</button><button id="next" class="soft">Berikutnya</button></div></div></div></section>
+<section class="panel stack" id="schedule" hidden>
+<div class="tdColumns">
+<form id="tdEdit" class="card stack">
+<span class="eyebrow">Home · WIB</span><h2 id="tdHeading">Tambah jadwal</h2>
+<p>Home menampilkan satu acara terdekat sampai waktu selesai. Acara berikutnya muncul otomatis.</p>
+<label>Nama acara<input required name="title" maxlength="110" placeholder="Contoh • Live IDN bareng Trisha"></label>
+<label>Mulai (WIB)<input required type="datetime-local" name="starts"></label>
+<label>Selesai (WIB)<input required type="datetime-local" name="ends"></label>
+<label>Banner (opsional)<input type="file" name="banner" accept="image/jpeg,image/png,image/webp"></label>
+<small>JPG, PNG atau WebP hingga 5 MB. Banner horizontal paling pas.</small>
+<img id="tdPreview" hidden alt="Pratinjau banner">
+<label class="tdCheck" id="tdRemoveWrap" hidden><input type="checkbox" name="remove"> Lepas banner lama</label>
+<label>Tautan acara (opsional)<input type="text" name="link" placeholder="/streaming atau https://…"></label>
+<label class="tdCheck"><input type="checkbox" name="published" checked> Tampilkan di Home</label>
+<div class="actions"><button type="submit">Simpan jadwal</button><button type="button" id="tdCancel" class="soft">Batal</button></div>
+</form>
+<div class="stack"><div class="card stack"><div class="spread"><h2>Daftar jadwal</h2><button class="soft" id="tdReload">Perbarui</button></div><div id="tdList" class="stack"></div></div>
+<form class="card stack" id="tdAnniv"><h2>Confetti anniversary</h2><p>Ulang tahun Trisha otomatis setiap 16 Februari. Untuk perayaan tambahan, pilih tanggal. Tahun diabaikan.</p>
+<label>Tanggal anniversary<input type="date" name="anniv"></label><div class="actions"><button>Simpan tanggal</button><button class="soft" type="button" id="tdOff">Nonaktifkan</button></div></form></div>
+</div></section>
+<section class="panel stack" id="tdNews" hidden>
+<div class="newsGrid">
+<form class="card stack" id="newsForm">
+<div><span class="eyebrow">TrishaaDaily · WIB</span><h2>Pengumuman</h2></div>
+<label>Pesan<textarea name="body" maxlength="320" required rows="4" placeholder="Siaran dimulai 10 menit lagi. Siapkan camilan dulu, ya!"></textarea></label>
+<small id="newsCount">0 / 320</small>
+<label>Kirim ke<select name="audience"><option value="all">Semua halaman kecuali katalog</option><option value="stream">Streaming dan panggung saja</option></select></label>
+<div class="newsTime"><label>Waktu kirim<select name="timing"><option value="now">Sekarang</option><option value="later">Jadwalkan</option></select></label>
+<label>Masa tayang<select name="minutes"><option value="1">1 menit</option><option value="5">5 menit</option><option value="10" selected>10 menit</option><option value="30">30 menit</option><option value="60">1 jam</option><option value="180">3 jam</option><option value="1440">24 jam</option></select></label></div>
+<label id="newsWhen" hidden>Mulai (WIB)<input type="datetime-local" name="start" disabled></label>
+<small>Pengunjung yang baru masuk selama masa tayang juga melihat pesan. Kartu muncul sekali per sesi tab, lalu menutup otomatis.</small>
+<button id="newsSend" type="submit" disabled>Kirim sekarang</button><div id="newsResult" role="status"></div>
+</form>
+<div class="card stack newsDemo">
+<span class="eyebrow">Pratinjau</span>
+<div class="newsSample"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 9h5l10-5v15L8 14H3zM8 9v5m-3 0 2 6h4l-2-5M21 10v3"/></svg><div><b>Pemberitahuan dari Admin</b><p dir="auto" id="newsCopy">Pesan kamu akan tampil di sini.</p></div><span>×</span></div>
+<small id="newsMeta"></small>
+<small>Suara lembut aktif setelah pengunjung berinteraksi dengan halaman. Otomatis senyap saat video diputar.</small>
+</div></div>
+<section class="card stack"><div class="spread"><h2>Jadwal &amp; riwayat</h2><button type="button" id="newsReload" class="soft">Perbarui</button></div>
+<div id="newsList" class="stack"></div><button id="newsMore" class="soft" hidden>Tampilkan lebih banyak</button></section>
+</section>
+<section class="panel card stack" hidden id="links"><h2>Tautan saluran WhatsApp</h2><form id="channel"><label>Link undangan untuk tombol Gabung Saluran<input type="url" name="url" required placeholder="https://whatsapp.com/channel/…"></label><div><button>Simpan tautan</button></div></form></section>
+</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=82"></script><script src="/admin/popups.js?v=82"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=1"></script><script src="/pengumuman.js?v=82" data-area="admin"></script></body></html>
