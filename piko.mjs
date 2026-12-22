@@ -1,1097 +1,1132 @@
-import {heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,eventOf,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
-import {cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update,act} from './roll-engine.mjs'
-import {roster,pool,ids} from './collection.mjs'
-const embedded={}
-const coverURL='oshitalk-cover.jpg'
-const newPages=['roll','tebak','puzzle','brewek']
-const names={tebak:'Tebak gambar',puzzle:'Photo Puzzle',brewek:'Brewek'}
-const gameIds={tebak:'guess',puzzle:'puzzle',brewek:'tear'}
-const navs={draw:'Roll',plot:'Plot',album:'Koleksi',tree:'Skill',tasks:'Misi'}
-const money=n=>Number(n).toLocaleString('id-ID',{maximumFractionDigits:2})
-const personFor=id=>roster.find(o=>o.id===id)||{name:'Arsip',photo:'',archive:true}
-const fullName=id=>esc(personFor(id).name)
-const src=id=>embedded[id]||'cards/'+encodeURIComponent(personFor(id).photo)
-const fic=pool.some(o=>o.demo)
-const sample=fic?'Potret demo fiktif':(pool[0].rank!==undefined?ids.length+' kartu · 8 rarity':'Foto lokal')
-const example=j=>ids[j%ids.length]
-const imageTag=(id,cls='')=>id.startsWith('c-')?`<img class="${cls}" draggable="false" alt="" data-photo="${id}">`:`<img class="${cls}" draggable="false" alt="" src="${src(id)}">`
-
-const coin='<i class="coin" aria-label="Koin"></i>'
-const logoMark=`<svg viewBox="0 0 36 36" width="32" height="32" fill="none"><g transform="rotate(-17 18 18)" stroke="currentColor" stroke-width="2.7"><rect x="5" y="5" width="21" height="25" rx="4"/><rect x="10" y="9" width="21" height="25" rx="4" transform="rotate(30 20 22)" fill="var(--paper)"/></g><path d="M21 12Q21 20 29 21Q21 22 21 30Q20 22 13 21Q20 20 21 12" fill="currentColor"/></svg>`
-let s,rev,offset=0,tab='draw',choosing=null,focusSlot=null,opened=null,reveal=false,selected=-1,odds=false,lock=false
-const time=()=>Date.now()+offset
-const emptySlot=state=>state.slots.indexOf(null)
-function applyData(data,now){
- offset=now-Date.now()
- rev=data?.rev||0
- s=data?.state||create(now)
-}
-function dayReady(state){return quests.filter(([k,n],i)=>state.progress[k]>=n&&!state.claimed.includes(i)).length}
-function banner(){
- return `<div class="balance"><span>${coin} <b>${money(s.cash)}</b></span><span>+${money(totalRate(s)*boostAt(cfg,time()).income)}/dtk</span><a href="/bintang">★ ${me.u.balance}</a></div>`
-}
-let catalog=false,tier=-1,preview=null
-const fixedSet=pool.some(o=>o.rank!==undefined)
-const variant=id=>esc(personFor(id).version||'')
-const focal=id=>id==='secret-shani'?83:id==='ss-melody'?6:32
-const cardName=id=>fullName(id)+(variant(id)?' · '+variant(id):'')
-function rangeFor(i){
- const values=pool.filter(o=>o.rank===i).map(o=>o.income)
- if(!values.length)return money(rate({skill:[0,0]}, {rank:i,member:example(0),lv:1}))
- const lo=Math.min(...values),hi=Math.max(...values)
- return money(lo)+(lo===hi?'':'–'+money(hi))
-}
-function frame(k){
- if(!k)return ''
- const edge=['','M0 18V5Q0 0 5 0H18','M0 22V9L9 0H22M3 12L12 3','M0 24V13L5 8V4H9L13 0H25M1 10L10 1M6 14L13 7',
- 'M0 26V16Q0 8 7 7Q8 0 16 0H29M3 17Q2 11 10 10Q11 2 17 3M0 8L8 0',
- 'M0 30V18L4 14V7L9 3H16L19 0H34M1 15L10 6L19 4L8 12L5 21L1 23M1 8L8 1',
- 'M0 40V21L4 16L2 11L10 2L16 4L21 0H37M2 27L9 9L26 3L14 12L11 18M2 4L12 14L19 11M4 32V24L9 18',
- 'M0 42V24Q7 19 4 13Q2 6 10 6Q6 1 20 3L25 0H39M2 29L10 12Q13 9 19 10Q21 6 28 6M2 14Q15 18 15 4M5 30Q17 19 7 18M20 4Q20 17 32 4']
- const diamond=k>=3?'<path fill="currentColor" stroke="none" d="M3 0L6 3 3 6 0 3Z M0 23L1.5 26 0 29 -1.5 26Z"/>':''
- const extra=k>4?'<path fill="currentColor" stroke="none" d="M13 10Q13 16 18 16Q13 16 13 22Q13 16 8 16Q13 16 13 10Z"/>':''
- const corner=`<path d="${edge[k]}"/>${diamond}${extra}`
- const jewel=k===7?'<path fill="currentColor" d="M39 134L37 127L44 131L50 124L56 131L63 127L61 134Z"/>':k>=4?'<path fill="currentColor" d="M44 132L50 128L56 132L50 136Z"/>':''
- return `<svg aria-hidden="true" class="inlay" viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width=".6" stroke-linejoin="round">
- <rect x="2.3" y="2.3" width="95.4" height="135.4" rx="4" opacity=".65"/>
- ${['translate(2 2)','translate(98 2) scale(-1 1)','translate(2 138) scale(1 -1)','translate(98 138) scale(-1 -1)'].map(t=>`<g transform="${t}">${corner}</g>`).join('')}${jewel}</svg>`
-}
-function artCard(c,style=''){
- if(c.custom&&!roster.some(m=>m.id===c.member))roster.push(c.custom)
- const k=c.rank,meta=personFor(c.member)
- const gems=k>=5?Array.from({length:k===7?9:k===6?7:4},(_,j)=>`<i class="spark" style="--x:${[5,89,8,93,6,80,94,13,49][j]}%;--y:${[26,83,91,16,66,5,56,6,96][j]}%;--wait:-${(j*.47).toFixed(2)}s"></i>`).join(''):''
- return `<div class="print grade${k} ${style}" style="--focal:${focal(c.member)}%" aria-label="${cardName(c.member)} · ${label(c)}">
- <div class="innerprint">${imageTag(c.member)}<div class="etch"></div>
- <div class="byline"><small>${label(c)}</small><b style="font-size:${Math.min(13.6,115/meta.name.length)}cqw">${fullName(c.member)}</b>
- ${variant(c.member)?`<span>${variant(c.member)}</span>`:''}</div></div>
- ${frame(k)}${gems}</div>`
-}
-function exhibit(id,r,j){
- const o=pool.find(a=>a.id===id)||pool[j%pool.length]
- return artCard({member:o.id,rank:o.rank??r})
-}
-function fan(){
- return `<div class="fan" aria-hidden="true">${exhibit('secret-zee',6,5)}${exhibit('ss-melody',7,3)}${exhibit('mythic-trisha-ayo-senyumlah-ver',5,1)}</div>`
-}
-function shelf(){
- const got=new Set(s.owned.map(c=>c.member)),shown=pool.filter(o=>tier<0||tier===o.rank)
- return `<div class="line linehead"><div><h2>Katalog kartu</h2><p>${pool.filter(o=>got.has(o.id)).length} dari ${pool.length} kartu dimiliki · Tarif dasar level 1</p></div><button class="muted" data-do="mine">Koleksi saya</button></div>
- <div class="filters">${['Semua',...ranks].map((r,i)=>`<button class="sub ${tier===i-1?'picked':'muted'}" data-do="tier" data-num="${i-1}">${r}</button>`).join('')}</div>
- <div class="plots catalog">${shown.map(o=>`<button class="slot full" data-do="view" data-num="${pool.indexOf(o)}">${artCard({rank:o.rank,member:o.id})}<b>+${money(o.income)} koin/dtk</b><small>${got.has(o.id)?'✓ Dimiliki':ranks[o.rank]}</small></button>`).join('')}</div>`
-}
-function inspect(o){
- return `<div class="detail inspect">${artCard({rank:o.rank,member:o.id})}<div class="detailcopy"><span class="tag">Katalog · ${ranks[o.rank]}</span><h2>${fullName(o.id)}</h2><b>${variant(o.id)}</b><span>Lv. 1 · +${money(o.income)} koin/dtk</span><span>Harga · ${coin} ${money(prices[o.rank])}</span><small>Pratinjau kartu. Kartu bisa dibeli saat muncul di Roll.</small></div></div>`
-}
-
-function portrait(){return `<div class="standin">${imageTag(ids.find(x=>x.includes('mythic-trisha'))||example(0))}</div><img alt="OshiTalk" src="${coverURL}" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true">`}
-function skyline(){return ''}
-function lobby(){
- const u=me.u
- main.innerHTML=`<div class="line userline"><div class="who"><i>${esc(me.name[0].toUpperCase())}</i><div><b>${esc(me.name)}</b><small>Lv. ${1+Math.floor(u.earned/50)} · ${money(u.balance)} ★ · Misi ${u.today}/20</small></div></div><a href="/roll#tasks" class="missionlink">Misi harian ${dayReady(s)?' · '+dayReady(s):'↗'}</a></div>
- <a class="feature" href="/roll"><div class="featuretext"><span class="overline">TRISHAADAILY &nbsp; / &nbsp; CARD STUDIO</span><h1>Oshi <em>Roll</em></h1><p>Kumpulkan kartu, susun plot, dan bangun koleksi favoritmu.</p><strong class="primary">${s.draws?'Lanjut main':'Mulai main'} &nbsp; →</strong></div>${fan()}<span class="legend">${sample}</span></a>
- <a class="portal" href="/rimba"><canvas width="530" height="145" id="previewRPG"></canvas><div><small>SURVIVAL RPG &nbsp; / &nbsp; BETA</small><b>Rimba Laras</b></div><strong>Main ↗</strong></a>
- <div class="line sectionline"><h2>Studio foto</h2><span>${sample}</span></div>
- <div class="minis">${Object.keys(names).map((key,j)=>`<a href="/${key}"><div class="mini m${j}">${imageTag(example([48,53,61][j]))}<i></i></div><div><small>0${j+1} &nbsp;/&nbsp; ${['Kenali wajah','Susun potongan','Buka booster'][j]}</small><h3>${names[key]} ↗</h3></div></a>`).join('')}</div>
- <a class="oshi" href="/sela"><div class="photoframe">${portrait()}</div><div class="grow"><span class="overline">Ruang obrolan</span><h2>Chat OshiTalk</h2><p>Ceritain kartu favoritmu ke Trisha AI.</p></div><strong>↗</strong></a>`
- const starter=startWorld(0,Date.now())
- scene($('previewRPG'))(starter,1200,28,34,[],false)
-}
-function offer(){
- const c=s.offer
- return `<section class="drawzone">
- <div class="expo ${reveal?'reveal':''}">${c?artCard(c):fan()}<small>${c&&personFor(c.member).demo?'Potret demo fiktif':!c?sample:''}</small></div>
- <div class="descrip"><div class="line"><span class="overline">SERIES 01 &nbsp; / &nbsp; ${String(s.draws).padStart(3,'0')}</span><button class="text" data-do="odds">Peluang ↗</button></div>
- ${c?`<h1>${fullName(c.member)}</h1>${variant(c.member)?`<b class="choicesLabel">${variant(c.member)}</b>`:''}<div class="line"><span class="band grade${c.rank}">${label(c)}</span><b>+${money(liveRate(s,c))} koin/dtk</b></div>
- <p>${cardPrice(c)>s.cash?'Kurang '+money(cardPrice(c)-s.cash)+' koin. Tawaran tetap ada sampai lu roll lagi.':'Beli lalu pilih plot. Roll lagi akan mengganti tawaran ini.'}</p>
- <button data-do="buy" ${cardPrice(c)>s.cash?'disabled':''}>Beli kartu &nbsp; · &nbsp; ${coin} ${money(cardPrice(c))}</button>`:`<h1>Oshi <em>Roll</em></h1><p>Roll gratis untuk lihat satu kartu. Beli yang kamu suka, lalu pasang di plot untuk menghasilkan koin.</p>`}
- <button class="${c?'muted':''}" data-do="roll">${c?'Roll lagi':'Roll pertama'} &nbsp; ✦ &nbsp; Gratis</button>
- <div class="line"><small>${s.owned.length} kartu · ${s.slots.filter(Boolean).length}/${s.slots.length} plot</small>${fixedSet?'<button class="text" data-do="shelf">Katalog ↗</button>':''}</div>
- </div></section>`
-}
-function oddsTable(){
- const {probs,extra}=oddsFor(s.skill[0],cfg,time())
- return `<h2>Peluang roll</h2><p>Lucky Star Lv. ${s.skill[0]} · Global ${boostAt(cfg,time()).luck}×</p><div class="tablewrap"><table><thead><tr><th>Jenis</th><th>Peluang</th><th>Harga</th><th>Dasar/dtk</th></tr></thead><tbody>${probs.map((v,i)=>{
- const o=extra[i-8]
- return `<tr><td>${o?esc(o.label+' · '+o.name):ranks[i]}</td><td>${+(100*v).toPrecision(4)}%</td><td>${money(o?o.price:prices[i])}</td><td>${o?money(o.income):rangeFor(i)}</td></tr>`
- }).join('')}</tbody></table></div>`
-}
-function plots(){
- return `<div class="line linehead"><div><h2>Plot aktif</h2><p>Ketuk kartu untuk klaim, upgrade, atau simpan ke koleksi.</p></div><button data-do="claim" data-num="0">Klaim semua · <span id="sum">0</span></button></div>
- <div class="plots">${s.slots.map((id,i)=>{
- const c=inSlot(s,i)
- return `<button class="slot ${id?'full':''}" data-do="${c?'open':'vacant'}" data-num="${id||i}"><span class="slotname">PLOT ${String(i+1).padStart(2,'0')}</span>${c?artCard(c)+`<b>${coin} <span data-bank="${c.id}"></span></b><small>Lv.${c.lv} · +${money(liveRate(s,c))}/dtk</small>`:'<span class="plus">＋</span><small>Pasang kartu</small>'}</button>`
- }).join('')}</div><p class="tip">Koin terus menumpuk saat kamu pergi. Kartu di koleksi berhenti menghasilkan. Sisa koin lama tetap bisa diklaim.</p>`
-}
-function album(){
- if(catalog&&fixedSet)return shelf()
-
- return `<div class="line linehead"><div><h2>${focusSlot===null?'Koleksi':'Pilih kartu untuk plot '+(focusSlot+1)}</h2><p>${s.owned.length} / 120 kartu · ${new Set(s.owned.map(o=>o.member)).size} potret berbeda</p></div><div class="book">${fixedSet?'<button data-do="shelf">Katalog kartu</button>':''}<button class="muted" data-do="draw">Roll gratis</button></div></div>
- <div class="plots">${[...s.owned].reverse().map(c=>`<button class="slot full" data-do="open" data-num="${c.id}">${artCard(c)}<b>Lv.${c.lv} · +${money(liveRate(s,c))}/dtk</b><small>${s.slots.includes(c.id)?'Plot '+(s.slots.indexOf(c.id)+1):'Cadangan'}</small></button>`).join('')}</div>
- ${!s.owned.length?'<div class="void">Belum ada kartu. Roll gratis dulu, lalu beli kartu dengan koin.</div>':''}`
-}
-function details(c){
- const index=s.slots.indexOf(c.id),active=index>=0
- return `<div class="detail">${artCard(c)}<div class="detailcopy"><small>${active?'Plot '+(index+1):'Koleksi'} · ${label(c)}</small><h2>${fullName(c.member)}</h2><span>${variant(c.member)}</span><b>Lv. ${c.lv} / 20 · +${money(liveRate(s,c))}/dtk</b>
- <button data-do="claim" data-num="${c.id}" class="muted">Klaim ${coin} <span data-bank="${c.id}"></span></button>
- ${c.lv<20?`<button data-do="level" data-num="${c.id}" ${cost(c)>s.cash?'disabled':''}>Upgrade · ${coin} ${money(cost(c))}</button><small>Berikutnya +${money(liveRate(s,{...c,lv:c.lv+1}))}/dtk</small>`:'<b>Level maksimum</b>'}
- ${active?`<button class="muted" data-do="remove" data-num="${index}">Simpan ke koleksi</button>`:`<button data-do="choose" data-num="${c.id}">Pilih plot →</button><button data-do="release" data-num="${c.id}" class="text">Lepas · +${money(Math.floor(cardPrice(c)*.4))} koin</button>`}</div></div>`
-}
-function slotPicker(){
- return `<h2>Pasang ${fullName(choosing.member)}</h2><p>Pilih satu plot kosong.</p><div class="slotpick">${s.slots.map((id,i)=>`<button class="${id?'muted':''}" data-do="place" data-num="${i}" ${id?'disabled':''}>${i+1} ${id?'✓':'＋'}</button>`).join('')}</div>${emptySlot(s)<0?'<p>Semua plot terisi. Simpan salah satu kartu ke koleksi dulu.</p>':''}`
-}
-function tree(){
- return `<div class="linehead"><h2>Skill tree</h2><p>Bonus permanen untuk koleksi ini. Gunakan koin dari plot untuk naik level.</p></div><div class="branches">${skills.map(([name,note,steps],i)=>{
- const lv=s.skill[i],fee=steps[lv]
- return `<div class="branch"><i>${['✧','↗','⊞'][i]}</i><h3>${name}</h3><p>${note}</p><div class="nodes">${steps.map((_,j)=>`<b class="${j<lv?'lit':''}">${j+1}</b>`).join('')}</div><small>Lv. ${lv} / ${steps.length}</small>
- <button data-do="skill" data-num="${i}" ${!fee||fee>s.cash||!skillOpen(s,i)?'disabled':''}>${!skillOpen(s,i)?'Butuh Royalties Lv. 1':fee?'Upgrade · '+money(fee):'Maksimal'}</button></div>`
- }).join('')}</div>`
-}
-function missions(){
- return `<div class="linehead"><h2>Misi harian</h2><p>Reset pukul 00.00 WITA · Maksimal 20 ★ per hari. Koin dan Bintang disimpan terpisah.</p></div><div class="quests">${quests.map(([k,n,a,t],i)=>{
- const got=s.claimed.includes(i),v=Math.min(n,s.progress[k]||0)
- return `<div class="quest"><div class="grow"><b>${t}</b><div class="meter"><i style="width:${v/n*100}%"></i></div><small>${money(v)} / ${money(n)}</small></div><button class="sub" data-do="quest" data-num="${i}" ${got||v<n?'disabled':''}>${got?'Diambil ✓':'Klaim '+a+' ★'}</button></div>`
- }).join('')}</div>`
-}
-function game(){
- if(page!=='roll')return mini()
- main.innerHTML=`<div class="line gamebar"><a href="/piko">← Playland</a>${banner()}</div>
- ${boostAt(cfg,time()).endms?`<p class="tag">Event · ${boostAt(cfg,time()).luck}× luck · ${boostAt(cfg,time()).income}× pendapatan · sampai ${new Date(boostAt(cfg,time()).endms).toLocaleTimeString('id-ID')}</p>`:''}
- <div class="tabs">${Object.keys(navs).map(k=>`<button data-do="${k}" class="${tab===k?'on':''}">${navs[k]}${k==='tasks'&&dayReady(s)?'<sup>●</sup>':''}</button>`).join('')}</div>
- <section class="studio">${({draw:offer,album,plot:plots,tree,tasks:missions})[tab]()}</section>
- <dialog id="panel"><button class="close" aria-label="Tutup" data-do="close">×</button><div class="panelbody"></div></dialog>`
- const d=$('panel')
- d.onclose=()=>{if(d.isConnected){choosing=opened=null;preview=null;odds=false}}
- if(choosing||opened||odds||preview){
-  d.querySelector('.panelbody').innerHTML=preview?inspect(preview):odds?oddsTable():choosing?slotPicker():details(s.owned.find(c=>c.id===opened))
-  d.showModal()
- }
- if(reveal){
-  const panel=main.querySelector('.expo')
-  if(panel)setTimeout(()=>panel.classList.remove('reveal'),890)
- }
- reveal=false;tick()
-}
-function tick(){
- if(!s||page!=='roll')return
- const state=update(s,time(),cfg)
- if($('sum'))$('sum').textContent=money(state.owned.reduce((n,o)=>n+claimable(o),0))
- document.querySelectorAll('[data-bank]').forEach(el=>{const c=state.owned.find(o=>o.id===+el.dataset.bank);if(c)el.textContent=money(claimable(c))})
-}
-setInterval(tick,400)
-window.addEventListener('focus',()=>{if(page==='roll'&&s&&dayAt(time())!==s.day)location.reload()})
-async function action(move){
- const result=await api('studio',{move,rev})
- applyData(result.data,result.now)
- me.u.games.studio=result.data
- me.u.balance+=result.data.added;me.u.today+=result.data.added
- if(result.msg)setTimeout(()=>notice(result.msg),50)
- if(result.data.added)notice('Misi selesai · +'+result.data.added+' ★')
-}
-document.getElementById('main').addEventListener('click',async e=>{
- const b=e.target.closest('[data-do]')
- if(!b||busy||lock||b.disabled)return
- const op=b.dataset.do,i=Number(b.dataset.num)
- if(op==='close'){opened=choosing=null;preview=null;odds=false;$('panel').close();return}
- if(op==='shelf'){tab='album';catalog=true;tier=-1;return game()}
- if(op==='mine'){catalog=false;return game()}
- if(op==='tier'){tier=i;return game()}
- if(op==='view'){preview=pool[i];return game()}
- if(op in navs){catalog=false;tab=op;focusSlot=null;return game()}
- if(op==='odds'){odds=true;return game()}
- if(op==='vacant'){catalog=false;focusSlot=i;tab='album';return game()}
- if(op==='open'){
-  if(focusSlot!==null&&!s.slots.includes(i)){choosing=s.owned.find(c=>c.id===i);return playMove({op:'place',i:focusSlot,id:i})}
-  opened=i;return game()
- }
- if(op==='choose'){choosing=s.owned.find(c=>c.id===i);return game()}
- if(op==='release'&&!confirm('Lepas kartu selamanya? Kamu mendapat 40% harga awal dan saldo koin utuh kartu.'))return
- if(op==='roll'&&s.offer?.rank>=3&&!confirm('Ganti tawaran '+(s.offer.custom?.label||ranks[s.offer.rank])+' ini?'))return
- await playMove({op,i,id:op==='place'?choosing.id:i,day:s.day})
-})
-async function playMove(m){
- if(lock)return
- lock=true
- try{
-  if(m.op==="roll")sound.play("roll")
-  await action(m)
-  if(m.op==='roll'){reveal=true;sound.play('card',s.offer.rank)}else sound.play(m.op)
-  if(m.op==='buy'){catalog=false;choosing=s.owned.at(-1);tab='album'}
-  if(['place','remove','release'].includes(m.op)){
-   opened=choosing=focusSlot=null;tab=m.op==='release'?'album':'plot'
-  }
-  game()
- }catch(e){notice(e.message);if([401,409].includes(e.status))setTimeout(()=>location.reload(),1100)}
- finally{lock=false}
-}
-
-
-
-let hint=0,peek=false
-function mini(){
- const k=gameIds[page],g=s.games[k],success=s.stats[k]||0
- let content=''
- if(!g||!ids.includes(g.member)){
-  content=`<div class="ministart">${imageTag(example(({guess:4,puzzle:2,tear:3})[k]))}<p>${({guess:'Tebak nama dari potongan foto. Gunakan petunjuk kalau perlu.',puzzle:'Ketuk dua potongan untuk menukar posisinya sampai gambar utuh.',tear:'Sobek segel foil lalu tarik kartu dari bungkusnya.'})[k]}</p></div>`
- }else if(g.done){
-  const won=k!=='guess'||g.answer===g.member
-  content=`<div class="solved">${k==='tear'?artCard({member:g.member,rank:personFor(g.member).rank??0}):imageTag(g.member)}<h2>${won?'✦ ':''}${fullName(g.member)}</h2><p>${!won?'Belum tepat. Coba foto lain, yuk.':k==='puzzle'?'Selesai dalam '+g.turns+' langkah.':k==='tear'?'Kartu terbuka! Main Oshi Roll untuk mengoleksinya.':'Tebakan kamu tepat!'}</p></div>`
- }else if(k==='guess'){
-  content=`<div class="guess" style="--scale:${[3.6,2,1][hint]}">${imageTag(g.member)}</div><div class="answers">${g.options.map(id=>`<button data-answer="${esc(id)}">${fullName(id)}</button>`).join('')}</div><button id="hint" class="text" ${hint===2?'disabled':''}>Lihat lebih luas · ${2-hint} petunjuk</button>`
- }else if(k==='puzzle'){
-  const n=g.n
-  content=`<div class="line"><b>${g.turns} langkah</b><button id="peek" class="muted sub">${peek?'Kembali':'Intip foto'}</button></div>
-  <div class="pieces" style="--n:${n}">${g.tiles.map((t,i)=>{
-   const v=peek?i:t
-   return `<button data-piece="${i}" aria-label="Petak ${i+1}" class="${selected===i?'marked':''}" ${peek?'disabled':''}><img draggable="false" alt="" src="${src(g.member)}" style="--focal:${focal(g.member)}%;left:-${(v%n)*100}%;top:-${Math.floor(v/n)*100}%"></button>`
-  }).join('')}</div><p>Pilih dua potongan untuk ditukar.</p>`
- }else{
-  content=packMarkup(g)
- }
- if(!g||g.done||!ids.includes(g.member))content+=`<div class="row"><button class="grow" data-new="3">${k==='puzzle'?'Main 3 × 3':g?'Main lagi':'Mulai'}</button>${k==='puzzle'?'<button class="grow muted" data-new="4">Main 4 × 4</button>':''}</div>`
- main.innerHTML=`<div class="line gamebar"><a href="/piko">← Playland</a><a href="/roll#tasks">Misi · ${me.u.balance} ★</a></div>
- <div class="minigame"><span class="overline">${sample} &nbsp; / &nbsp; ${success} sukses</span><h1>${names[page]}</h1>${content}</div>`
- async function submit(m){
-  if(lock)return
-  lock=true
-  try{await action(m);if(m.op!=='rip')sound.play(m.op);selected=-1;hint=0;peek=false;mini()}
-  catch(e){notice(e.message);if(e.status===409||e.status===401)setTimeout(()=>location.reload(),900);else mini()}
-  finally{lock=false}
- }
- main.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>submit({op:'new',kind:k,n:+b.dataset.new}))
- main.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>submit({op:'answer',answer:b.dataset.answer}))
- if($('hint'))$('hint').onclick=()=>{hint++;mini()}
- if($('peek'))$('peek').onclick=()=>{peek=!peek;selected=-1;mini()}
- main.querySelectorAll('[data-piece]').forEach((b,i)=>b.onclick=()=>{
-  if(lock)return
-  if(selected===i||selected===-1){selected=selected===i?-1:i;b.classList.toggle('marked',selected===i);return}
-  submit({op:'swap',moves:[[selected,i]]})
- })
- if($('envelope'))bindPack(g,submit)
-}
-document.documentElement.dataset.theme=localStorage.getItem('td-play-theme')||'light'
-function theme(){
- const dark=document.documentElement.dataset.theme==='dark'
- document.getElementById('theme').textContent=dark?'☀':'☾'
- document.getElementById('theme').ariaLabel=dark?'Ganti ke mode terang':'Ganti ke mode gelap'
-}
-theme()
-document.getElementById('theme').onclick=()=>{
- const val=document.documentElement.dataset.theme==='dark'?'light':'dark'
- localStorage.setItem('td-play-theme',val);document.documentElement.dataset.theme=val;theme()
-}
-async function adminGame(){
- main.innerHTML='<div class="box narrow">Memeriksa sesi admin…</div>'
- if(!window.supabase||!window.SB_URL||!window.SB_ANON){main.textContent='Koneksi ke login admin belum tersedia. Cek config.js dan koneksi internet.';return}
- const sb=window.supabase.createClient(window.SB_URL,window.SB_ANON)
- async function checkAdmin(){
-  const {data:{session}}=await sb.auth.getSession()
-  if(session){
-   const r=await fetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'owner'})})
-   if(r.ok)return dashboard(sb)
-   main.innerHTML=`<div class="box stack narrow"><span class="tag">TrishaaDaily Playland</span><h1>${r.ok?'Admin Game':'Akses ditolak'}</h1><p>${r.ok?'Login pemilik terverifikasi. Fitur pengelolaan game akan hadir di tahap berikutnya.':'Gunakan akun pemilik yang sama dengan panel utama.'}</p><a href="/piko">Ke Playland →</a><button id="adminOut">Keluar dari sesi admin</button></div>`
-   $('adminOut').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()}
-  }else{
-   main.innerHTML='<form class="box login stack" id="signin"><span class="tag">TrishaaDaily Playland</span><h1>Admin Game</h1><p>Masuk dengan akun admin website.</p><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button>Masuk</button></form>'
-   $('signin').onsubmit=e=>{e.preventDefault();task(async()=>{const {error}=await sb.auth.signInWithPassword(Object.fromEntries(new FormData($('signin'))));if(error)throw Error('Login admin gagal. Cek akun dan koneksi.');await checkAdmin()})}
-  }
- }
- await checkAdmin()
-}
-
-
-const $=id=>document.getElementById(id),main=$('main'),page=document.body.dataset.page
-const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const titles={roll:1,tebak:1,puzzle:1,brewek:1}
-let me,busy=false,timer
-document.querySelector('nav a[href="/'+(titles[page]?'piko':page)+'"]')?.classList.add('on')
-function notice(t){
- const d=document.querySelector('dialog[open]')
- if(d){d.querySelector('.toast')?.remove();const n=document.createElement('div');n.className='toast';n.textContent=t;d.append(n);setTimeout(()=>n.remove(),2200);return}
- clearTimeout(timer);$('notice').hidden=false;$('notice').textContent=t;timer=setTimeout(()=>$('notice').hidden=true,6000)}
-async function task(fn){
- if(busy)return
- busy=true;main.inert=true
- try{await fn()}catch(e){notice(e.message);if(e.status===401||e.status===409)await init().catch(()=>{})}
- finally{main.inert=false;busy=false}
-}
-async function api(action,data={},route='piko'){
- const res=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','x-td':'1'},body:JSON.stringify({action,...data,...(route==='piko'&&action!=='me'?{account:me.name}:{})})})
- const r=await res.json().catch(()=>({error:'Periksa koneksi dan API.'}))
- if(!res.ok||r.error)throw Object.assign(Error(r.error||'Gagal terhubung'),{status:res.status})
- return r
-}
-function gate(){
- const ready=!!me.name
- main.innerHTML=`<div class="login stack"><div class="hero">${skyline()}<small class="tag">TrishaaDaily</small><h1>${page==='sela'?'Chat OshiTalk':'Playland'}</h1></div>
- <div class="box stack"><h2>${ready?'Hai, '+esc(me.name)+'!':'Satu akun buat semuanya'}</h2>
- <p>${ready?'Aktifkan profil dengan akun streaming yang sedang masuk.':'Progres game, tiket, dan obrolan terhubung ke akun streaming kamu.'}</p>
- <button id="join">Gunakan akun streaming</button>
- ${ready?'':`<div class="row"><button class="soft grow" id="login">Masuk</button><button id="register" class="hot grow">Buat akun</button></div>
- <form id="account" hidden><label>Username<input name="username" autocomplete="username" required pattern="[a-zA-Z0-9_]{3,24}" maxlength="24" placeholder="huruf, angka, atau _"></label>
- <label>Password<input type="password" required name="password" minlength="8" maxlength="128" placeholder="Minimal 8 karakter"></label>
- <button id="submit"></button><small>Akun baru otomatis terhubung ke Streaming.</small></form>`}</div></div>`
- const join=async()=>{await api('join');await init()}
- $('join').onclick=()=>ready?task(join): (notice('Kamu belum login. Masuk dengan akun streaming atau buat akun dulu ya.'),$('login').click())
- if(!ready)for(const a of ['register','login'])$(a).onclick=()=>{
-  const f=$('account');f.hidden=false;$('submit').textContent=a==='login'?'Masuk & lanjutkan':'Buat akun & lanjutkan'
-  f.elements.password.autocomplete=a==='login'?'current-password':'new-password'
-  f.onsubmit=e=>{e.preventDefault();task(async()=>{me=await api(a,Object.fromEntries(new FormData(f)),'stream');await join()})}
- }
-}
-async function shop(){
- const {items,claims}=await api('shop')
- main.innerHTML=`<section class="stack narrow"><div class="hero">${skyline()}<small class="tag">Kios Bintang</small><h1>★ ${me.u.balance}</h1></div>
- <p>Tiket langsung membuka show untuk akun ini. Penukaran berlaku sekali per show dan tidak bisa dipindahkan.</p>
- ${items.map((x,i)=>`<div class="box line"><div><h3>${esc(x.title)}</h3><small>Sisa ${x.stock} tiket</small></div><button data-offer="${i}" ${x.owned||!x.stock||x.cost>me.u.balance?'disabled':''}>${x.owned?'Sudah dimiliki':x.stock?'Tukar '+x.cost+' ★':'Habis'}</button></div>`).join('')||'<div class="box">Belum ada show yang dibuka untuk penukaran.</div>'}
- <h2>Riwayat penukaran</h2>${claims.map(x=>`<a class="box line" href="/streaming/${esc(x.event)}">${esc(x.title)} · −${x.cost} ★ <small>${new Date(x.at_time).toLocaleDateString('id-ID')} →</small></a>`).join('')||'<small>Belum ada tiket yang ditukar.</small>'}<a href="/piko">← Main lagi</a></section>`
- main.querySelectorAll('[data-offer]').forEach(el=>el.onclick=()=>task(async()=>{
-  const x=items[el.dataset.offer]
-  if(confirm('Tukar '+x.cost+' Bintang untuk '+x.title+'?')){
-   await api('buy',{event:x.id,cost:x.cost});await init();notice('Tiket aktif! Buka show dari riwayat.')
-  }
- }))
-}
-async function compress(file){
- if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>6000000)throw Error('Pilih JPG, PNG, atau WebP maksimal 6 MB.')
- const im=await createImageBitmap(file),scale=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas')
- c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale))
- c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close()
- const result=c.toDataURL('image/jpeg',.76)
- if(result.length>930000)throw Error('Foto terlalu besar. Coba foto lain.')
- return result
-}
-async function sela(){
- const head=`<div class="row"><div class="avatar">${portrait()}</div><div><h2>Trisha AI</h2><small>Simulasi buatan fans · Bukan member asli</small></div></div>`
- if(location.hash!=='#trisha'){
-  main.innerHTML=`<section class="narrow stack"><div class="hero">${skyline()}<span class="tag">TrishaaDaily</span><h1>Chat OshiTalk</h1></div>
-  <h2>Mau ngobrol sama siapa?</h2><article class="box stack">${head}<p>Lembut, suka bercanda, kadang jahil dikit. Cerita soal hari kamu atau tunjukin foto favoritmu.</p><a class="btn hot" href="#trisha">Buka obrolan →</a></article></section>`
-  return
- }
- const {history}=await api('history')
- main.innerHTML=`<section class="box stack narrow"><div class="line"><a href="/sela#pilih">← Karakter</a><button class="soft sub" id="clear">Hapus riwayat</button></div>${head}
- <div class="talk" id="talk" aria-live="polite"></div>
- <details><summary>Privasi & batas chat</summary><small>Pesan dan foto untuk AI dikirim ke OpenAI. Jangan kirim data pribadi, foto sensitif, atau foto orang tanpa izin. Website menyimpan 12 pasang pesan terakhir dan nama file album, tanpa menyimpan foto unggahan. Balasan bisa keliru. Kuota 12 permintaan per akun per hari, termasuk foto album. Admin database dapat membaca riwayat. OpenAI dapat menyimpan log keamanan hingga 30 hari secara default. Hapus riwayat hanya berlaku di website ini.</small></details>
- <label><input type="checkbox" id="agree"> <small>Aku setuju pesan dan foto diproses oleh OpenAI.</small></label>
- <img hidden alt="Lampiran" id="preview"><div class="row"><label class="pick" for="pic">+ Foto</label><input hidden id="pic" type="file" accept="image/jpeg,image/png,image/webp"><button id="remove" hidden class="sub soft">Lepas</button>
- ${me.album?'<button id="album" class="sub soft">Foto acak dari album</button>':''}</div>
- <form class="row" id="send"><textarea rows="2" class="grow" maxlength="600" placeholder="Tulis cerita kamu…" id="msg"></textarea><button ${me.ready?'':'disabled'}>Kirim</button></form><small id="status">${me.ready?'':'AI belum diaktifkan admin.'}</small></section>`
- const talk=$('talk'),pic=$('pic'),msg=$('msg')
- let image=''
- function render(h){
-  talk.replaceChildren()
-  if(!h.length)talk.textContent='Mulai obrolan baru di sini ♡'
-  for(const m of h){
-   const el=document.createElement('div');el.className='bubble'+(m.role==='user'?' me':'');el.textContent=m.content
-   if(m.photo&&/^[\w-]+\.(jpg|png|webp)$/.test(m.photo)){const im=new Image();im.src='/sela-album/'+m.photo;im.alt='Album komunitas';im.onload=()=>talk.scrollTop=talk.scrollHeight;el.append(im)}
-   talk.append(el)
-  }
-  talk.scrollTop=talk.scrollHeight
- }
- render(history)
- function reset(){image='';pic.value='';$('preview').removeAttribute('src');$('preview').hidden=$('remove').hidden=true}
- $('remove').onclick=reset
- pic.onchange=()=>task(async()=>{const f=pic.files[0];reset();if(f){image=await compress(f);$('preview').src=image;$('preview').hidden=$('remove').hidden=false}})
- $('clear').onclick=()=>task(async()=>{if(confirm('Hapus riwayat Trisha AI dari akun ini?')){await api('clear');reset();msg.value='';render([])}})
- const send=photo=>task(async()=>{
-  if(!$('agree').checked)return notice('Baca privasi dan centang persetujuan dulu.')
-  if(!photo&&!image&&!msg.value.trim())return notice('Isi pesan atau pilih foto.')
-  $('status').textContent='Menunggu balasan…'
-  try{
-   const r=await api('say',{consent:true,photo,text:photo?'':msg.value,image:photo?'':image})
-   render(r.history);if(!photo){msg.value='';reset()}
-  }finally{$('status').textContent=''}
- })
- $('send').onsubmit=e=>{e.preventDefault();send(false)}
- if($('album'))$('album').onclick=()=>send(true)
-}
-async function dashboard(sb){
- const call=async(op,data={})=>{
-  const {data:{session}}=await sb.auth.getSession()
-  if(!session)throw Error('Login lagi sebagai admin.')
-  const r=await fetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'owner',op,...data})})
-  const out=await r.json()
-  if(!r.ok)throw Error(out.error||'Akses ditolak.')
-  return out
- }
- let skip=0,chosen='',query='',view='Pemain'
- const pages=['Pemain','Oshi Roll','Event','Pengumuman','Log']
- main.innerHTML=`<div class="line" style="flex-wrap:wrap"><h1>Admin Game</h1><button class="muted" id="adminOut">Keluar</button></div><div class="filters">${pages.map(k=>`<button class="muted" data-view="${k}">${k}</button>`).join('')}</div><section id="desk" class="box stack"></section>`
- $('adminOut').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()}
- const desk=$('desk')
- const refreshButton=document.createElement('button');refreshButton.className='text';refreshButton.textContent='Perbarui'
- refreshButton.onclick=()=>task(draw);$('adminOut').before(refreshButton)
- const input=(n,label,props='')=>`<label>${label}<input required name="${n}" ${props}></label>`
- const num=(n,label,value,min,max)=>input(n,label,`type="number" min="${min}" max="${max}" value="${value}"`)
- const bind=(id,op,ask,prepare=async x=>x)=>{
-  const f=$(id)
-  f.onsubmit=e=>{e.preventDefault();task(async()=>{
-   const raw=Object.fromEntries(new FormData(f))
-   for(const el of f.querySelectorAll('input[type=number]'))raw[el.name]=el.valueAsNumber
-   const payload=await prepare(raw)
-   if(ask&&!confirm(typeof ask==='function'?ask(payload):ask))return
-   const result=await call(op,{...payload,uid:f.dataset.uid||=crypto.randomUUID()})
-   notice(op==='card'&&payload.mode!=='roll'?'Hadiah dikirim ke '+result.value+' pemain.':op==='stars'?'Saldo baru '+result.value+' ★':'Berhasil disimpan.')
-   await draw()
-  })}
- }
- async function profile(){
-  const p=await call('profile',{target:chosen}),s=p.state
-  $('info').innerHTML=`<h2>${esc(chosen)} · ${money(p.balance)} ★</h2><p>${money(s?.cash||0)} koin tersimpan · ${s?.owned.length||0} kartu · ${s?.draws||0} roll</p>
-  <form id="stars" class="row">${num('delta','Perubahan bintang (+/−)',1,-100000,100000)}<button>Ubah saldo</button></form><div class="plots catalog">${(s?.owned||[]).map(c=>`<div class="slot full">${artCard(c)}<small>Lv. ${c.lv} · ${s.slots.includes(c.id)?'Plot '+(1+s.slots.indexOf(c.id)):'Koleksi'}</small></div>`).join('')}</div>`
-  bind('stars','stars',d=>`Ubah saldo ${chosen} sebesar ${d.delta} ★?`,async d=>({...d,target:chosen}))
- }
- async function draw(){
-  main.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('picked',b.dataset.view===view))
-  cfg=await call('config');catalogue()
-  if(view==='Pemain'||view==='Log'){
-   const {users,log}=await call('users',{query,skip})
-   if(view==='Log'){desk.innerHTML='<h2>10 aksi terakhir</h2>'+(log||[]).map(l=>`<p>${new Date(l.stamp).toLocaleString('id-ID')} · ${esc(l.op)} · ${esc(l.target||'')} ${l.delta??''}</p>`).join('');return}
-   desk.innerHTML=`<form id="search" class="row"><input placeholder="Cari username" name="query" value="${esc(query)}"><button>Cari</button></form><div class="people">${users.map((u,i)=>`<button class="line muted" data-user="${i}"><b>${esc(u.username)}</b><small>${u.total} kartu · ${u.balance} ★</small></button>`).join('')||'Belum ada profil game.'}</div>
-   <div class="line"><button class="text" id="prev" ${skip?'':'disabled'}>← Kembali</button><button class="text" id="more" ${users.length<60?'disabled':''}>Berikutnya →</button></div><section id="info"></section>`
-   $('search').onsubmit=e=>{e.preventDefault();query=e.target.elements.query.value.trim();skip=0;chosen='';task(draw)}
-   $('prev').onclick=()=>{skip-=60;task(draw)};$('more').onclick=()=>{skip+=60;task(draw)}
-   desk.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>task(async()=>{chosen=users[b.dataset.user].username;await profile();$('info').scrollIntoView()}))
-   if(chosen)await profile()
-  }else if(view==='Oshi Roll'){
-   desk.innerHTML=`<h2>Kartu edisi khusus</h2><form class="maker" id="maker">
-   <div><div id="proof"><div class="ghost">Pratinjau kartu</div></div>${input('photo','Foto publik','type="file" accept="image/*"')}</div><div class="stack">
-   ${input('name','Nama kartu','maxlength="24"') }${input('label','Nama rarity','maxlength="16" placeholder="Misalnya Aurora"')}
-   <label>Bingkai, biaya upgrade & efek<select name="rank">${ranks.map((r,i)=>`<option value="${i}">${r}</option>`).join('')}</select></label>
-   ${num('income','Koin per detik',50,1,100000)}${num('price','Harga beli (juga dasar nilai lepas)',500,0,1000000000)}
-   <label>Distribusi<select name="mode"><option value="roll">Masuk pool roll</option><option value="all">Hadiah semua pemain saat ini</option><option value="single">Hadiah satu username</option></select></label>
-   ${input('target','Username','maxlength="80"') }${num('weight','Bobot roll per sejuta bobot normal',10000,1,1000000)}<small id="estimate"></small>
-   <button>Terbitkan kartu</button></div></form><h3>Kartu khusus</h3>${cfg.cards.map((o,i)=>`<div class="line"><b>${esc(o.name)} · ${esc(o.label)}</b>${o.weight?`<button class="muted" data-tog="${i}">${o.active?'Tarik dari roll':'Aktifkan roll'}</button>`:'Hadiah'}</div>`).join('')}`
-   const form=$('maker'),el=form.elements
-   let jpg='',generation=0
-   const show=()=>{
-    const mode=el.mode.value
-    el.target.parentElement.hidden=el.target.disabled=mode!=='single'
-    el.weight.parentElement.hidden=el.weight.disabled=mode!=='roll'
-    const w=+el.weight.value
-    $('estimate').textContent=mode==='roll'?'Peluang dasar '+(w*100/(1000000+w+cfg.cards.reduce((n,x)=>n+(x.active?x.weight:0),0))).toFixed(5)+'% sebelum event.':'Plot penuh? Kartu masuk koleksi. Nilai lepas 40% harga.'
-    if(jpg){embedded.preview=jpg;const c={member:'preview',rank:+el.rank.value}
-     const obj={id:'preview',name:el.namedItem('name').value||'Nama',label:el.label.value||'Edisi'}
-     const j=roster.findIndex(x=>x.id==='preview');if(j<0)roster.push(obj);else roster[j]=obj
-     $('proof').innerHTML=artCard(c)}
+import {heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,eventOf,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
+import {cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update,act} from './roll-engine.mjs'
+import {roster,pool,ids} from './collection.mjs'
+const embedded={}
+const coverURL='oshitalk-cover.jpg'
+const newPages=['roll','tebak','puzzle','brewek']
+const names={tebak:'Tebak gambar',puzzle:'Photo Puzzle',brewek:'Brewek'}
+const gameIds={tebak:'guess',puzzle:'puzzle',brewek:'tear'}
+const navs={draw:'Roll',plot:'Plot',album:'Koleksi',tree:'Skill',tasks:'Misi'}
+const money=n=>Number(n).toLocaleString('id-ID',{maximumFractionDigits:2})
+const personFor=id=>roster.find(o=>o.id===id)||{name:'Arsip',photo:'',archive:true}
+const fullName=id=>esc(personFor(id).name)
+const src=id=>embedded[id]||'cards/'+encodeURIComponent(personFor(id).photo)
+const fic=pool.some(o=>o.demo)
+const sample=fic?'Potret demo fiktif':(pool[0].rank!==undefined?ids.length+' kartu · 8 rarity':'Foto lokal')
+const example=j=>ids[j%ids.length]
+const imageTag=(id,cls='')=>id.startsWith('c-')?`<img class="${cls}" draggable="false" alt="" data-photo="${id}">`:`<img class="${cls}" draggable="false" alt="" src="${src(id)}">`
+
+const coin='<i class="coin" aria-label="Koin"></i>'
+const logoMark=`<svg viewBox="0 0 36 36" width="32" height="32" fill="none"><g transform="rotate(-17 18 18)" stroke="currentColor" stroke-width="2.7"><rect x="5" y="5" width="21" height="25" rx="4"/><rect x="10" y="9" width="21" height="25" rx="4" transform="rotate(30 20 22)" fill="var(--paper)"/></g><path d="M21 12Q21 20 29 21Q21 22 21 30Q20 22 13 21Q20 20 21 12" fill="currentColor"/></svg>`
+let s,rev,offset=0,tab='draw',choosing=null,focusSlot=null,opened=null,reveal=false,selected=-1,odds=false,lock=false
+const time=()=>Date.now()+offset
+const emptySlot=state=>state.slots.indexOf(null)
+function applyData(data,now){
+ offset=now-Date.now()
+ rev=data?.rev||0
+ s=data?.state||create(now)
+}
+function dayReady(state){return quests.filter(([k,n],i)=>state.progress[k]>=n&&!state.claimed.includes(i)).length}
+function banner(){
+ return `<div class="balance"><span>${coin} <b>${money(s.cash)}</b></span><span>+${money(totalRate(s)*boostAt(cfg,time()).income)}/dtk</span><a href="/bintang">★ ${me.u.balance}</a></div>`
+}
+let catalog=false,tier=-1,preview=null
+const fixedSet=pool.some(o=>o.rank!==undefined)
+const variant=id=>esc(personFor(id).version||'')
+const focal=id=>id==='secret-shani'?83:id==='ss-melody'?6:32
+const cardName=id=>fullName(id)+(variant(id)?' · '+variant(id):'')
+function rangeFor(i){
+ const values=pool.filter(o=>o.rank===i).map(o=>o.income)
+ if(!values.length)return money(rate({skill:[0,0]}, {rank:i,member:example(0),lv:1}))
+ const lo=Math.min(...values),hi=Math.max(...values)
+ return money(lo)+(lo===hi?'':'–'+money(hi))
+}
+function frame(k){
+ if(!k)return ''
+ const edge=['','M0 18V5Q0 0 5 0H18','M0 22V9L9 0H22M3 12L12 3','M0 24V13L5 8V4H9L13 0H25M1 10L10 1M6 14L13 7',
+ 'M0 26V16Q0 8 7 7Q8 0 16 0H29M3 17Q2 11 10 10Q11 2 17 3M0 8L8 0',
+ 'M0 30V18L4 14V7L9 3H16L19 0H34M1 15L10 6L19 4L8 12L5 21L1 23M1 8L8 1',
+ 'M0 40V21L4 16L2 11L10 2L16 4L21 0H37M2 27L9 9L26 3L14 12L11 18M2 4L12 14L19 11M4 32V24L9 18',
+ 'M0 42V24Q7 19 4 13Q2 6 10 6Q6 1 20 3L25 0H39M2 29L10 12Q13 9 19 10Q21 6 28 6M2 14Q15 18 15 4M5 30Q17 19 7 18M20 4Q20 17 32 4']
+ const diamond=k>=3?'<path fill="currentColor" stroke="none" d="M3 0L6 3 3 6 0 3Z M0 23L1.5 26 0 29 -1.5 26Z"/>':''
+ const extra=k>4?'<path fill="currentColor" stroke="none" d="M13 10Q13 16 18 16Q13 16 13 22Q13 16 8 16Q13 16 13 10Z"/>':''
+ const corner=`<path d="${edge[k]}"/>${diamond}${extra}`
+ const jewel=k===7?'<path fill="currentColor" d="M39 134L37 127L44 131L50 124L56 131L63 127L61 134Z"/>':k>=4?'<path fill="currentColor" d="M44 132L50 128L56 132L50 136Z"/>':''
+ return `<svg aria-hidden="true" class="inlay" viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width=".6" stroke-linejoin="round">
+ <rect x="2.3" y="2.3" width="95.4" height="135.4" rx="4" opacity=".65"/>
+ ${['translate(2 2)','translate(98 2) scale(-1 1)','translate(2 138) scale(1 -1)','translate(98 138) scale(-1 -1)'].map(t=>`<g transform="${t}">${corner}</g>`).join('')}${jewel}</svg>`
+}
+function artCard(c,style=''){
+ if(c.custom&&!roster.some(m=>m.id===c.member))roster.push(c.custom)
+ const k=c.rank,meta=personFor(c.member)
+ const gems=k>=5?Array.from({length:k===7?9:k===6?7:4},(_,j)=>`<i class="spark" style="--x:${[5,89,8,93,6,80,94,13,49][j]}%;--y:${[26,83,91,16,66,5,56,6,96][j]}%;--wait:-${(j*.47).toFixed(2)}s"></i>`).join(''):''
+ return `<div class="print grade${k} ${style}" style="--focal:${focal(c.member)}%" aria-label="${cardName(c.member)} · ${label(c)}">
+ <div class="innerprint">${imageTag(c.member)}<div class="etch"></div>
+ <div class="byline"><small>${label(c)}</small><b style="font-size:${Math.min(13.6,115/meta.name.length)}cqw">${fullName(c.member)}</b>
+ ${variant(c.member)?`<span>${variant(c.member)}</span>`:''}</div></div>
+ ${frame(k)}${gems}</div>`
+}
+function exhibit(id,r,j){
+ const o=pool.find(a=>a.id===id)||pool[j%pool.length]
+ return artCard({member:o.id,rank:o.rank??r})
+}
+function fan(){
+ return `<div class="fan" aria-hidden="true">${exhibit('secret-zee',6,5)}${exhibit('ss-melody',7,3)}${exhibit('mythic-trisha-ayo-senyumlah-ver',5,1)}</div>`
+}
+function shelf(){
+ const got=new Set(s.owned.map(c=>c.member)),shown=pool.filter(o=>tier<0||tier===o.rank)
+ return `<div class="line linehead"><div><h2>Katalog kartu</h2><p>${pool.filter(o=>got.has(o.id)).length} dari ${pool.length} kartu dimiliki · Tarif dasar level 1</p></div><button class="muted" data-do="mine">Koleksi saya</button></div>
+ <div class="filters">${['Semua',...ranks].map((r,i)=>`<button class="sub ${tier===i-1?'picked':'muted'}" data-do="tier" data-num="${i-1}">${r}</button>`).join('')}</div>
+ <div class="plots catalog">${shown.map(o=>`<button class="slot full" data-do="view" data-num="${pool.indexOf(o)}">${artCard({rank:o.rank,member:o.id})}<b>+${money(o.income)} koin/dtk</b><small>${got.has(o.id)?'✓ Dimiliki':ranks[o.rank]}</small></button>`).join('')}</div>`
+}
+function inspect(o){
+ return `<div class="detail inspect">${artCard({rank:o.rank,member:o.id})}<div class="detailcopy"><span class="tag">Katalog · ${ranks[o.rank]}</span><h2>${fullName(o.id)}</h2><b>${variant(o.id)}</b><span>Lv. 1 · +${money(o.income)} koin/dtk</span><span>Harga · ${coin} ${money(prices[o.rank])}</span><small>Pratinjau kartu. Kartu bisa dibeli saat muncul di Roll.</small></div></div>`
+}
+
+function portrait(){return `<div class="standin">${imageTag(ids.find(x=>x.includes('mythic-trisha'))||example(0))}</div><img alt="OshiTalk" src="${coverURL}" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true">`}
+function skyline(){return ''}
+function lobby(){
+ const u=me.u
+ main.innerHTML=`<div class="line userline"><div class="who"><i>${esc(me.name[0].toUpperCase())}</i><div><b>${esc(me.name)}</b><small>Lv. ${1+Math.floor(u.earned/50)} · ${money(u.balance)} ★ · Misi ${u.today}/20</small></div></div><a href="/roll#tasks" class="missionlink">Misi harian ${dayReady(s)?' · '+dayReady(s):'↗'}</a></div>
+ <a class="feature" href="/roll"><div class="featuretext"><span class="overline">TRISHAADAILY &nbsp; / &nbsp; CARD STUDIO</span><h1>Oshi <em>Roll</em></h1><p>Kumpulkan kartu, susun plot, dan bangun koleksi favoritmu.</p><strong class="primary">${s.draws?'Lanjut main':'Mulai main'} &nbsp; →</strong></div>${fan()}<span class="legend">${sample}</span></a>
+ <a class="portal" href="/rimba"><canvas width="530" height="145" id="previewRPG"></canvas><div><small>SURVIVAL RPG &nbsp; / &nbsp; BETA</small><b>Rimba Laras</b></div><strong>Main ↗</strong></a>
+ <div class="line sectionline"><h2>Studio foto</h2><span>${sample}</span></div>
+ <div class="minis">${Object.keys(names).map((key,j)=>`<a href="/${key}"><div class="mini m${j}">${imageTag(example([48,53,61][j]))}<i></i></div><div><small>0${j+1} &nbsp;/&nbsp; ${['Kenali wajah','Susun potongan','Buka booster'][j]}</small><h3>${names[key]} ↗</h3></div></a>`).join('')}</div>
+ <a class="oshi" href="/sela"><div class="photoframe">${portrait()}</div><div class="grow"><span class="overline">Ruang obrolan</span><h2>Chat OshiTalk</h2><p>Ceritain kartu favoritmu ke Trisha AI.</p></div><strong>↗</strong></a>`
+ const starter=startWorld(0,Date.now())
+ scene($('previewRPG'))(starter,1200,28,34,[],false)
+}
+function offer(){
+ const c=s.offer
+ return `<section class="drawzone">
+ <div class="expo ${reveal?'reveal':''}">${c?artCard(c):fan()}<small>${c&&personFor(c.member).demo?'Potret demo fiktif':!c?sample:''}</small></div>
+ <div class="descrip"><div class="line"><span class="overline">SERIES 01 &nbsp; / &nbsp; ${String(s.draws).padStart(3,'0')}</span><button class="text" data-do="odds">Peluang ↗</button></div>
+ ${c?`<h1>${fullName(c.member)}</h1>${variant(c.member)?`<b class="choicesLabel">${variant(c.member)}</b>`:''}<div class="line"><span class="band grade${c.rank}">${label(c)}</span><b>+${money(liveRate(s,c))} koin/dtk</b></div>
+ <p>${cardPrice(c)>s.cash?'Kurang '+money(cardPrice(c)-s.cash)+' koin. Tawaran tetap ada sampai lu roll lagi.':'Beli lalu pilih plot. Roll lagi akan mengganti tawaran ini.'}</p>
+ <button data-do="buy" ${cardPrice(c)>s.cash?'disabled':''}>Beli kartu &nbsp; · &nbsp; ${coin} ${money(cardPrice(c))}</button>`:`<h1>Oshi <em>Roll</em></h1><p>Roll gratis untuk lihat satu kartu. Beli yang kamu suka, lalu pasang di plot untuk menghasilkan koin.</p>`}
+ <button class="${c?'muted':''}" data-do="roll">${c?'Roll lagi':'Roll pertama'} &nbsp; ✦ &nbsp; Gratis</button>
+ <div class="line"><small>${s.owned.length} kartu · ${s.slots.filter(Boolean).length}/${s.slots.length} plot</small>${fixedSet?'<button class="text" data-do="shelf">Katalog ↗</button>':''}</div>
+ </div></section>`
+}
+function oddsTable(){
+ const {probs,extra}=oddsFor(s.skill[0],cfg,time())
+ return `<h2>Peluang roll</h2><p>Lucky Star Lv. ${s.skill[0]} · Global ${boostAt(cfg,time()).luck}×</p><div class="tablewrap"><table><thead><tr><th>Jenis</th><th>Peluang</th><th>Harga</th><th>Dasar/dtk</th></tr></thead><tbody>${probs.map((v,i)=>{
+ const o=extra[i-8]
+ return `<tr><td>${o?esc(o.label+' · '+o.name):ranks[i]}</td><td>${+(100*v).toPrecision(4)}%</td><td>${money(o?o.price:prices[i])}</td><td>${o?money(o.income):rangeFor(i)}</td></tr>`
+ }).join('')}</tbody></table></div>`
+}
+function plots(){
+ return `<div class="line linehead"><div><h2>Plot aktif</h2><p>Ketuk kartu untuk klaim, upgrade, atau simpan ke koleksi.</p></div><button data-do="claim" data-num="0">Klaim semua · <span id="sum">0</span></button></div>
+ <div class="plots">${s.slots.map((id,i)=>{
+ const c=inSlot(s,i)
+ return `<button class="slot ${id?'full':''}" data-do="${c?'open':'vacant'}" data-num="${id||i}"><span class="slotname">PLOT ${String(i+1).padStart(2,'0')}</span>${c?artCard(c)+`<b>${coin} <span data-bank="${c.id}"></span></b><small>Lv.${c.lv} · +${money(liveRate(s,c))}/dtk</small>`:'<span class="plus">＋</span><small>Pasang kartu</small>'}</button>`
+ }).join('')}</div><p class="tip">Koin terus menumpuk saat kamu pergi. Kartu di koleksi berhenti menghasilkan. Sisa koin lama tetap bisa diklaim.</p>`
+}
+function album(){
+ if(catalog&&fixedSet)return shelf()
+
+ return `<div class="line linehead"><div><h2>${focusSlot===null?'Koleksi':'Pilih kartu untuk plot '+(focusSlot+1)}</h2><p>${s.owned.length} / 120 kartu · ${new Set(s.owned.map(o=>o.member)).size} potret berbeda</p></div><div class="book">${fixedSet?'<button data-do="shelf">Katalog kartu</button>':''}<button class="muted" data-do="draw">Roll gratis</button></div></div>
+ <div class="plots">${[...s.owned].reverse().map(c=>`<button class="slot full" data-do="open" data-num="${c.id}">${artCard(c)}<b>Lv.${c.lv} · +${money(liveRate(s,c))}/dtk</b><small>${s.slots.includes(c.id)?'Plot '+(s.slots.indexOf(c.id)+1):'Cadangan'}</small></button>`).join('')}</div>
+ ${!s.owned.length?'<div class="void">Belum ada kartu. Roll gratis dulu, lalu beli kartu dengan koin.</div>':''}`
+}
+function details(c){
+ const index=s.slots.indexOf(c.id),active=index>=0
+ return `<div class="detail">${artCard(c)}<div class="detailcopy"><small>${active?'Plot '+(index+1):'Koleksi'} · ${label(c)}</small><h2>${fullName(c.member)}</h2><span>${variant(c.member)}</span><b>Lv. ${c.lv} / 20 · +${money(liveRate(s,c))}/dtk</b>
+ <button data-do="claim" data-num="${c.id}" class="muted">Klaim ${coin} <span data-bank="${c.id}"></span></button>
+ ${c.lv<20?`<button data-do="level" data-num="${c.id}" ${cost(c)>s.cash?'disabled':''}>Upgrade · ${coin} ${money(cost(c))}</button><small>Berikutnya +${money(liveRate(s,{...c,lv:c.lv+1}))}/dtk</small>`:'<b>Level maksimum</b>'}
+ ${active?`<button class="muted" data-do="remove" data-num="${index}">Simpan ke koleksi</button>`:`<button data-do="choose" data-num="${c.id}">Pilih plot →</button><button data-do="release" data-num="${c.id}" class="text">Lepas · +${money(Math.floor(cardPrice(c)*.4))} koin</button>`}</div></div>`
+}
+function slotPicker(){
+ return `<h2>Pasang ${fullName(choosing.member)}</h2><p>Pilih satu plot kosong.</p><div class="slotpick">${s.slots.map((id,i)=>`<button class="${id?'muted':''}" data-do="place" data-num="${i}" ${id?'disabled':''}>${i+1} ${id?'✓':'＋'}</button>`).join('')}</div>${emptySlot(s)<0?'<p>Semua plot terisi. Simpan salah satu kartu ke koleksi dulu.</p>':''}`
+}
+function tree(){
+ return `<div class="linehead"><h2>Skill tree</h2><p>Bonus permanen untuk koleksi ini. Gunakan koin dari plot untuk naik level.</p></div><div class="branches">${skills.map(([name,note,steps],i)=>{
+ const lv=s.skill[i],fee=steps[lv]
+ return `<div class="branch"><i>${['✧','↗','⊞'][i]}</i><h3>${name}</h3><p>${note}</p><div class="nodes">${steps.map((_,j)=>`<b class="${j<lv?'lit':''}">${j+1}</b>`).join('')}</div><small>Lv. ${lv} / ${steps.length}</small>
+ <button data-do="skill" data-num="${i}" ${!fee||fee>s.cash||!skillOpen(s,i)?'disabled':''}>${!skillOpen(s,i)?'Butuh Royalties Lv. 1':fee?'Upgrade · '+money(fee):'Maksimal'}</button></div>`
+ }).join('')}</div>`
+}
+function missions(){
+ return `<div class="linehead"><h2>Misi harian</h2><p>Reset pukul 00.00 WITA · Maksimal 20 ★ per hari. Koin dan Bintang disimpan terpisah.</p></div><div class="quests">${quests.map(([k,n,a,t],i)=>{
+ const got=s.claimed.includes(i),v=Math.min(n,s.progress[k]||0)
+ return `<div class="quest"><div class="grow"><b>${t}</b><div class="meter"><i style="width:${v/n*100}%"></i></div><small>${money(v)} / ${money(n)}</small></div><button class="sub" data-do="quest" data-num="${i}" ${got||v<n?'disabled':''}>${got?'Diambil ✓':'Klaim '+a+' ★'}</button></div>`
+ }).join('')}</div>`
+}
+function game(){
+ if(page!=='roll')return mini()
+ main.innerHTML=`<div class="line gamebar"><a href="/piko">← Playland</a>${banner()}</div>
+ ${boostAt(cfg,time()).endms?`<p class="tag">Event · ${boostAt(cfg,time()).luck}× luck · ${boostAt(cfg,time()).income}× pendapatan · sampai ${new Date(boostAt(cfg,time()).endms).toLocaleTimeString('id-ID')}</p>`:''}
+ <div class="tabs">${Object.keys(navs).map(k=>`<button data-do="${k}" class="${tab===k?'on':''}">${navs[k]}${k==='tasks'&&dayReady(s)?'<sup>●</sup>':''}</button>`).join('')}</div>
+ <section class="studio">${({draw:offer,album,plot:plots,tree,tasks:missions})[tab]()}</section>
+ <dialog id="panel"><button class="close" aria-label="Tutup" data-do="close">×</button><div class="panelbody"></div></dialog>`
+ const d=$('panel')
+ d.onclose=()=>{if(d.isConnected){choosing=opened=null;preview=null;odds=false}}
+ if(choosing||opened||odds||preview){
+  d.querySelector('.panelbody').innerHTML=preview?inspect(preview):odds?oddsTable():choosing?slotPicker():details(s.owned.find(c=>c.id===opened))
+  d.showModal()
+ }
+ if(reveal){
+  const panel=main.querySelector('.expo')
+  if(panel)setTimeout(()=>panel.classList.remove('reveal'),890)
+ }
+ reveal=false;tick()
+}
+function tick(){
+ if(!s||page!=='roll')return
+ const state=update(s,time(),cfg)
+ if($('sum'))$('sum').textContent=money(state.owned.reduce((n,o)=>n+claimable(o),0))
+ document.querySelectorAll('[data-bank]').forEach(el=>{const c=state.owned.find(o=>o.id===+el.dataset.bank);if(c)el.textContent=money(claimable(c))})
+}
+setInterval(tick,400)
+window.addEventListener('focus',()=>{if(page==='roll'&&s&&dayAt(time())!==s.day)location.reload()})
+async function action(move){
+ const result=await api('studio',{move,rev})
+ applyData(result.data,result.now)
+ me.u.games.studio=result.data
+ me.u.balance+=result.data.added;me.u.today+=result.data.added
+ if(result.msg)setTimeout(()=>notice(result.msg),50)
+ if(result.data.added)notice('Misi selesai · +'+result.data.added+' ★')
+}
+document.getElementById('main').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-do]')
+ if(!b||busy||lock||b.disabled)return
+ const op=b.dataset.do,i=Number(b.dataset.num)
+ if(op==='close'){opened=choosing=null;preview=null;odds=false;$('panel').close();return}
+ if(op==='shelf'){tab='album';catalog=true;tier=-1;return game()}
+ if(op==='mine'){catalog=false;return game()}
+ if(op==='tier'){tier=i;return game()}
+ if(op==='view'){preview=pool[i];return game()}
+ if(op in navs){catalog=false;tab=op;focusSlot=null;return game()}
+ if(op==='odds'){odds=true;return game()}
+ if(op==='vacant'){catalog=false;focusSlot=i;tab='album';return game()}
+ if(op==='open'){
+  if(focusSlot!==null&&!s.slots.includes(i)){choosing=s.owned.find(c=>c.id===i);return playMove({op:'place',i:focusSlot,id:i})}
+  opened=i;return game()
+ }
+ if(op==='choose'){choosing=s.owned.find(c=>c.id===i);return game()}
+ if(op==='release'&&!confirm('Lepas kartu selamanya? Kamu mendapat 40% harga awal dan saldo koin utuh kartu.'))return
+ if(op==='roll'&&s.offer?.rank>=3&&!confirm('Ganti tawaran '+(s.offer.custom?.label||ranks[s.offer.rank])+' ini?'))return
+ await playMove({op,i,id:op==='place'?choosing.id:i,day:s.day})
+})
+async function playMove(m){
+ if(lock)return
+ lock=true
+ try{
+  if(m.op==="roll")sound.play("roll")
+  await action(m)
+  if(m.op==='roll'){reveal=true;sound.play('card',s.offer.rank)}else sound.play(m.op)
+  if(m.op==='buy'){catalog=false;choosing=s.owned.at(-1);tab='album'}
+  if(['place','remove','release'].includes(m.op)){
+   opened=choosing=focusSlot=null;tab=m.op==='release'?'album':'plot'
+  }
+  game()
+ }catch(e){notice(e.message);if([401,409].includes(e.status))setTimeout(()=>location.reload(),1100)}
+ finally{lock=false}
+}
+
+
+
+let hint=0,peek=false
+function mini(){
+ const k=gameIds[page],g=s.games[k],success=s.stats[k]||0
+ let content=''
+ if(!g||!ids.includes(g.member)){
+  content=`<div class="ministart">${imageTag(example(({guess:4,puzzle:2,tear:3})[k]))}<p>${({guess:'Tebak nama dari potongan foto. Gunakan petunjuk kalau perlu.',puzzle:'Ketuk dua potongan untuk menukar posisinya sampai gambar utuh.',tear:'Sobek segel foil lalu tarik kartu dari bungkusnya.'})[k]}</p></div>`
+ }else if(g.done){
+  const won=k!=='guess'||g.answer===g.member
+  content=`<div class="solved">${k==='tear'?artCard({member:g.member,rank:personFor(g.member).rank??0}):imageTag(g.member)}<h2>${won?'✦ ':''}${fullName(g.member)}</h2><p>${!won?'Belum tepat. Coba foto lain, yuk.':k==='puzzle'?'Selesai dalam '+g.turns+' langkah.':k==='tear'?'Kartu terbuka! Main Oshi Roll untuk mengoleksinya.':'Tebakan kamu tepat!'}</p></div>`
+ }else if(k==='guess'){
+  content=`<div class="guess" style="--scale:${[3.6,2,1][hint]}">${imageTag(g.member)}</div><div class="answers">${g.options.map(id=>`<button data-answer="${esc(id)}">${fullName(id)}</button>`).join('')}</div><button id="hint" class="text" ${hint===2?'disabled':''}>Lihat lebih luas · ${2-hint} petunjuk</button>`
+ }else if(k==='puzzle'){
+  const n=g.n
+  content=`<div class="line"><b>${g.turns} langkah</b><button id="peek" class="muted sub">${peek?'Kembali':'Intip foto'}</button></div>
+  <div class="pieces" style="--n:${n}">${g.tiles.map((t,i)=>{
+   const v=peek?i:t
+   return `<button data-piece="${i}" aria-label="Petak ${i+1}" class="${selected===i?'marked':''}" ${peek?'disabled':''}><img draggable="false" alt="" src="${src(g.member)}" style="--focal:${focal(g.member)}%;left:-${(v%n)*100}%;top:-${Math.floor(v/n)*100}%"></button>`
+  }).join('')}</div><p>Pilih dua potongan untuk ditukar.</p>`
+ }else{
+  content=packMarkup(g)
+ }
+ if(!g||g.done||!ids.includes(g.member))content+=`<div class="row"><button class="grow" data-new="3">${k==='puzzle'?'Main 3 × 3':g?'Main lagi':'Mulai'}</button>${k==='puzzle'?'<button class="grow muted" data-new="4">Main 4 × 4</button>':''}</div>`
+ main.innerHTML=`<div class="line gamebar"><a href="/piko">← Playland</a><a href="/roll#tasks">Misi · ${me.u.balance} ★</a></div>
+ <div class="minigame"><span class="overline">${sample} &nbsp; / &nbsp; ${success} sukses</span><h1>${names[page]}</h1>${content}</div>`
+ async function submit(m){
+  if(lock)return
+  lock=true
+  try{await action(m);if(m.op!=='rip')sound.play(m.op);selected=-1;hint=0;peek=false;mini()}
+  catch(e){notice(e.message);if(e.status===409||e.status===401)setTimeout(()=>location.reload(),900);else mini()}
+  finally{lock=false}
+ }
+ main.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>submit({op:'new',kind:k,n:+b.dataset.new}))
+ main.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>submit({op:'answer',answer:b.dataset.answer}))
+ if($('hint'))$('hint').onclick=()=>{hint++;mini()}
+ if($('peek'))$('peek').onclick=()=>{peek=!peek;selected=-1;mini()}
+ main.querySelectorAll('[data-piece]').forEach((b,i)=>b.onclick=()=>{
+  if(lock)return
+  if(selected===i||selected===-1){selected=selected===i?-1:i;b.classList.toggle('marked',selected===i);return}
+  submit({op:'swap',moves:[[selected,i]]})
+ })
+ if($('envelope'))bindPack(g,submit)
+}
+document.documentElement.dataset.theme=localStorage.getItem('td-play-theme')||'light'
+function theme(){
+ const dark=document.documentElement.dataset.theme==='dark'
+ document.getElementById('theme').textContent=dark?'☀':'☾'
+ document.getElementById('theme').ariaLabel=dark?'Ganti ke mode terang':'Ganti ke mode gelap'
+}
+theme()
+document.getElementById('theme').onclick=()=>{
+ const val=document.documentElement.dataset.theme==='dark'?'light':'dark'
+ localStorage.setItem('td-play-theme',val);document.documentElement.dataset.theme=val;theme()
+}
+async function adminGame(){
+ main.innerHTML='<div class="box narrow">Memeriksa sesi admin…</div>'
+ if(!window.supabase||!window.SB_URL||!window.SB_ANON){main.textContent='Koneksi ke login admin belum tersedia. Cek config.js dan koneksi internet.';return}
+ const sb=window.supabase.createClient(window.SB_URL,window.SB_ANON)
+ async function checkAdmin(){
+  const {data:{session}}=await sb.auth.getSession()
+  if(session){
+   const r=await fetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'owner'})})
+   if(r.ok)return dashboard(sb)
+   main.innerHTML=`<div class="box stack narrow"><span class="tag">TrishaaDaily Playland</span><h1>${r.ok?'Admin Game':'Akses ditolak'}</h1><p>${r.ok?'Login pemilik terverifikasi. Fitur pengelolaan game akan hadir di tahap berikutnya.':'Gunakan akun pemilik yang sama dengan panel utama.'}</p><a href="/piko">Ke Playland →</a><button id="adminOut">Keluar dari sesi admin</button></div>`
+   $('adminOut').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()}
+  }else{
+   main.innerHTML='<form class="box login stack" id="signin"><span class="tag">TrishaaDaily Playland</span><h1>Admin Game</h1><p>Masuk dengan akun admin website.</p><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button>Masuk</button></form>'
+   $('signin').onsubmit=e=>{e.preventDefault();task(async()=>{const {error}=await sb.auth.signInWithPassword(Object.fromEntries(new FormData($('signin'))));if(error)throw Error('Login admin gagal. Cek akun dan koneksi.');await checkAdmin()})}
+  }
+ }
+ await checkAdmin()
+}
+
+
+const $=id=>document.getElementById(id),main=$('main'),page=document.body.dataset.page
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const titles={roll:1,tebak:1,puzzle:1,brewek:1}
+let me,busy=false,timer
+document.querySelector('nav a[href="/'+(titles[page]?'piko':page)+'"]')?.classList.add('on')
+function notice(t){
+ const d=document.querySelector('dialog[open]')
+ if(d){d.querySelector('.toast')?.remove();const n=document.createElement('div');n.className='toast';n.textContent=t;d.append(n);setTimeout(()=>n.remove(),2200);return}
+ clearTimeout(timer);$('notice').hidden=false;$('notice').textContent=t;timer=setTimeout(()=>$('notice').hidden=true,6000)}
+async function task(fn){
+ if(busy)return
+ busy=true;main.inert=true
+ try{await fn()}catch(e){notice(e.message);if(e.status===401||e.status===409)await init().catch(()=>{})}
+ finally{main.inert=false;busy=false}
+}
+async function api(action,data={},route='piko'){
+ const res=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','x-td':'1'},body:JSON.stringify({action,...data,...(route==='piko'&&action!=='me'?{account:me.name}:{})})})
+ const r=await res.json().catch(()=>({error:'Periksa koneksi dan API.'}))
+ if(!res.ok||r.error)throw Object.assign(Error(r.error||'Gagal terhubung'),{status:res.status})
+ return r
+}
+function gate(){
+ const ready=!!me.name
+ main.innerHTML=`<div class="login stack"><div class="hero">${skyline()}<small class="tag">TrishaaDaily</small><h1>${page==='sela'?'Chat OshiTalk':'Playland'}</h1></div>
+ <div class="box stack"><h2>${ready?'Hai, '+esc(me.name)+'!':'Satu akun buat semuanya'}</h2>
+ <p>${ready?'Aktifkan profil dengan akun streaming yang sedang masuk.':'Progres game, tiket, dan obrolan terhubung ke akun streaming kamu.'}</p>
+ <button id="join">Gunakan akun streaming</button>
+ ${ready?'':`<div class="row"><button class="soft grow" id="login">Masuk</button><button id="register" class="hot grow">Buat akun</button></div>
+ <form id="account" hidden><label>Username<input name="username" autocomplete="username" required pattern="[a-zA-Z0-9_]{3,24}" maxlength="24" placeholder="huruf, angka, atau _"></label>
+ <label>Password<input type="password" required name="password" minlength="8" maxlength="128" placeholder="Minimal 8 karakter"></label>
+ <button id="submit"></button><small>Akun baru otomatis terhubung ke Streaming.</small></form>`}</div></div>`
+ const join=async()=>{await api('join');await init()}
+ $('join').onclick=()=>ready?task(join): (notice('Kamu belum login. Masuk dengan akun streaming atau buat akun dulu ya.'),$('login').click())
+ if(!ready)for(const a of ['register','login'])$(a).onclick=()=>{
+  const f=$('account');f.hidden=false;$('submit').textContent=a==='login'?'Masuk & lanjutkan':'Buat akun & lanjutkan'
+  f.elements.password.autocomplete=a==='login'?'current-password':'new-password'
+  f.onsubmit=e=>{e.preventDefault();task(async()=>{me=await api(a,Object.fromEntries(new FormData(f)),'stream');await join()})}
+ }
+}
+async function shop(){
+ const {items,claims}=await api('shop')
+ main.innerHTML=`<section class="stack narrow"><div class="hero">${skyline()}<small class="tag">Kios Bintang</small><h1>★ ${me.u.balance}</h1></div>
+ <button id="reloadKios" class="muted">Perbarui Kios</button><p>Tiket langsung membuka show untuk akun ini. Penukaran berlaku sekali per show dan tidak bisa dipindahkan.</p>
+ ${items.map((x,i)=>`<div class="box line"><div><h3>${esc(x.title)}</h3><small>Sisa ${x.stock} tiket</small></div><button data-offer="${i}" ${x.owned||!x.stock||x.cost>me.u.balance?'disabled':''}>${x.owned?'Sudah dimiliki':x.stock?'Tukar '+x.cost+' ★':'Habis'}</button></div>`).join('')||'<div class="box">Belum ada show yang dibuka untuk penukaran.</div>'}
+ <h2>Riwayat penukaran</h2>${claims.map(x=>`<a class="box line" href="/streaming/${esc(x.event)}">${esc(x.title)} · −${x.cost} ★ <small>${new Date(x.at_time).toLocaleDateString('id-ID')} →</small></a>`).join('')||'<small>Belum ada tiket yang ditukar.</small>'}<a href="/piko">← Main lagi</a></section>`
+ $('reloadKios').onclick=()=>task(init)
+ main.querySelectorAll('[data-offer]').forEach(el=>el.onclick=()=>task(async()=>{
+  const x=items[el.dataset.offer]
+  if(confirm('Tukar '+x.cost+' Bintang untuk '+x.title+'?')){
+   await api('buy',{event:x.id,cost:x.cost});await init();notice('Tiket aktif! Buka show dari riwayat.')
+  }
+ }))
+}
+async function compress(file){
+ if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>6000000)throw Error('Pilih JPG, PNG, atau WebP maksimal 6 MB.')
+ const im=await createImageBitmap(file),scale=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas')
+ c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale))
+ c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close()
+ const result=c.toDataURL('image/jpeg',.76)
+ if(result.length>930000)throw Error('Foto terlalu besar. Coba foto lain.')
+ return result
+}
+async function sela(){
+ const head=`<div class="row"><div class="avatar">${portrait()}</div><div><h2>Trisha AI</h2><small>Simulasi buatan fans · Bukan member asli</small></div></div>`
+ if(location.hash!=='#trisha'){
+  main.innerHTML=`<section class="narrow stack"><div class="hero">${skyline()}<span class="tag">TrishaaDaily</span><h1>Chat OshiTalk</h1></div>
+  <h2>Mau ngobrol sama siapa?</h2><article class="box stack">${head}<p>Lembut, suka bercanda, kadang jahil dikit. Cerita soal hari kamu atau tunjukin foto favoritmu.</p><a class="btn hot" href="#trisha">Buka obrolan →</a></article></section>`
+  return
+ }
+ const {history}=await api('history')
+ main.innerHTML=`<section class="box stack narrow"><div class="line"><a href="/sela#pilih">← Karakter</a><button class="soft sub" id="clear">Hapus riwayat</button></div>${head}
+ <div class="talk" id="talk" aria-live="polite"></div>
+ <details><summary>Privasi & batas chat</summary><small>Pesan dan foto untuk AI dikirim ke OpenAI. Jangan kirim data pribadi, foto sensitif, atau foto orang tanpa izin. Website menyimpan 12 pasang pesan terakhir dan nama file album, tanpa menyimpan foto unggahan. Balasan bisa keliru. Kuota 12 permintaan per akun per hari, termasuk foto album. Admin database dapat membaca riwayat. OpenAI dapat menyimpan log keamanan hingga 30 hari secara default. Hapus riwayat hanya berlaku di website ini.</small></details>
+ <label><input type="checkbox" id="agree"> <small>Aku setuju pesan dan foto diproses oleh OpenAI.</small></label>
+ <img hidden alt="Lampiran" id="preview"><div class="row"><label class="pick" for="pic">+ Foto</label><input hidden id="pic" type="file" accept="image/jpeg,image/png,image/webp"><button id="remove" hidden class="sub soft">Lepas</button>
+ ${me.album?'<button id="album" class="sub soft">Foto acak dari album</button>':''}</div>
+ <form class="row" id="send"><textarea rows="2" class="grow" maxlength="600" placeholder="Tulis cerita kamu…" id="msg"></textarea><button ${me.ready?'':'disabled'}>Kirim</button></form><small id="status">${me.ready?'':'AI belum diaktifkan admin.'}</small></section>`
+ const talk=$('talk'),pic=$('pic'),msg=$('msg')
+ let image=''
+ function render(h){
+  talk.replaceChildren()
+  if(!h.length)talk.textContent='Mulai obrolan baru di sini ♡'
+  for(const m of h){
+   const el=document.createElement('div');el.className='bubble'+(m.role==='user'?' me':'');el.textContent=m.content
+   if(m.photo&&/^[\w-]+\.(jpg|png|webp)$/.test(m.photo)){const im=new Image();im.src='/sela-album/'+m.photo;im.alt='Album komunitas';im.onload=()=>talk.scrollTop=talk.scrollHeight;el.append(im)}
+   talk.append(el)
+  }
+  talk.scrollTop=talk.scrollHeight
+ }
+ render(history)
+ function reset(){image='';pic.value='';$('preview').removeAttribute('src');$('preview').hidden=$('remove').hidden=true}
+ $('remove').onclick=reset
+ pic.onchange=()=>task(async()=>{const f=pic.files[0];reset();if(f){image=await compress(f);$('preview').src=image;$('preview').hidden=$('remove').hidden=false}})
+ $('clear').onclick=()=>task(async()=>{if(confirm('Hapus riwayat Trisha AI dari akun ini?')){await api('clear');reset();msg.value='';render([])}})
+ const send=photo=>task(async()=>{
+  if(!$('agree').checked)return notice('Baca privasi dan centang persetujuan dulu.')
+  if(!photo&&!image&&!msg.value.trim())return notice('Isi pesan atau pilih foto.')
+  $('status').textContent='Menunggu balasan…'
+  try{
+   const r=await api('say',{consent:true,photo,text:photo?'':msg.value,image:photo?'':image})
+   render(r.history);if(!photo){msg.value='';reset()}
+  }finally{$('status').textContent=''}
+ })
+ $('send').onsubmit=e=>{e.preventDefault();send(false)}
+ if($('album'))$('album').onclick=()=>send(true)
+}
+async function dashboard(sb){
+ const call=async(op,data={})=>{
+  const {data:{session}}=await sb.auth.getSession()
+  if(!session)throw Error('Login lagi sebagai admin.')
+  const r=await fetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'owner',op,...data})})
+  const out=await r.json()
+  if(!r.ok)throw Error(out.error||'Akses ditolak.')
+  return out
+ }
+ let skip=0,chosen='',query='',view='Pemain'
+ const pages=['Pemain','Kios','Oshi Roll','Event','Pengumuman','Log']
+ main.innerHTML=`<div class="line" style="flex-wrap:wrap"><h1>Admin Game</h1><button class="muted" id="adminOut">Keluar</button></div><div class="filters">${pages.map(k=>`<button class="muted" data-view="${k}">${k}</button>`).join('')}</div><section id="desk" class="box stack"></section>`
+ $('adminOut').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()}
+ const desk=$('desk')
+ const refreshButton=document.createElement('button');refreshButton.className='text';refreshButton.textContent='Perbarui'
+ refreshButton.onclick=()=>task(draw);$('adminOut').before(refreshButton)
+ const input=(n,label,props='')=>`<label>${label}<input required name="${n}" ${props}></label>`
+ const num=(n,label,value,min,max)=>input(n,label,`type="number" min="${min}" max="${max}" value="${value}"`)
+ const bind=(id,op,ask,prepare=async x=>x)=>{
+  const f=$(id)
+  f.onsubmit=e=>{e.preventDefault();task(async()=>{
+   const raw=Object.fromEntries(new FormData(f))
+   for(const el of f.querySelectorAll('input[type=number]'))raw[el.name]=el.valueAsNumber
+   const payload=await prepare(raw)
+   if(ask&&!confirm(typeof ask==='function'?ask(payload):ask))return
+   const result=await call(op,{...payload,uid:f.dataset.uid||=crypto.randomUUID()})
+   notice(op==='card'&&payload.mode!=='roll'?'Hadiah dikirim ke '+result.value+' pemain.':op==='stars'?'Saldo baru '+result.value+' ★':'Berhasil disimpan.')
+   await draw()
+  })}
+ }
+ async function profile(){
+  const p=await call('profile',{target:chosen}),s=p.state
+  $('info').innerHTML=`<h2>${esc(chosen)} · ${money(p.balance)} ★</h2><p>${money(s?.cash||0)} koin tersimpan · ${s?.owned.length||0} kartu · ${s?.draws||0} roll</p>
+  <form id="stars" class="row">${num('delta','Perubahan bintang (+/−)',1,-100000,100000)}<button>Ubah saldo</button></form><div class="plots catalog">${(s?.owned||[]).map(c=>`<div class="slot full">${artCard(c)}<small>Lv. ${c.lv} · ${s.slots.includes(c.id)?'Plot '+(1+s.slots.indexOf(c.id)):'Koleksi'}</small></div>`).join('')}</div>`
+  bind('stars','stars',d=>`Ubah saldo ${chosen} sebesar ${d.delta} ★?`,async d=>({...d,target:chosen}))
+ }
+ async function draw(){
+  main.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('picked',b.dataset.view===view))
+  if(view==='Kios'){
+   const {events}=await call('storeList')
+   desk.innerHTML=`<h2>Kios Bintang</h2><p>Atur akses per acara. Stok adalah jumlah tiket yang masih tersedia. Menyembunyikan acara tidak mencabut akses yang sudah dimiliki.</p>
+   <input id="findShow" type="search" placeholder="Cari judul atau ID acara" aria-label="Cari acara">
+   <small id="foundShows"></small><div id="offers" class="stack"></div>`
+   function renderOffer(x,i){
+    const o=x.offer,blocked=x.free?'Acara gratis':x.state==='ended'&&!x.replay?'Replay belum aktif':''
+    const form=document.createElement('form')
+    form.className='box stack'
+    form.innerHTML=`<div class="line" style="flex-wrap:wrap"><b style="flex:1">${esc(x.title)}</b><span class="tag">${blocked||(!o?.active?'Tersembunyi':o.stock?'Tampil':'Tampil · habis')}</span></div>
+    <small>${esc(x.state)}${x.replay?' · Replay aktif':''} · ${esc(x.id)}</small>
+    ${blocked&&!o?.active?'<p>Hanya acara bertoken yang tersedia dapat ditampilkan.</p>':`<div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))">
+    ${num('cost','Harga (★)',o?.cost??100,1,100000)}${num('stock','Sisa tiket',o?.stock??1,0,2147483647)}
+    </div><div class="line" style="flex-wrap:wrap"><label style="display:flex;align-items:center;margin:0"><input type="checkbox" name="active" style="width:20px;height:20px" ${o?.active&&!blocked?'checked':''} ${blocked?'disabled':''}> Tampilkan di Kios</label><button>Simpan</button></div>`}`
+    form.onsubmit=e=>{e.preventDefault();task(async()=>{
+     const f=form.elements
+     const res=await call('storeSave',{event:x.id,active:f.active.checked,cost:f.cost.valueAsNumber,stock:f.stock.valueAsNumber,previous:o})
+     x.offer=res.offer
+     form.replaceWith(renderOffer(x,i));notice(x.title+' · Pengaturan Kios tersimpan.')
+    })}
+    form.dataset.title=(x.title+' '+x.id).toLowerCase()
+    return form
    }
-   el.photo.onchange=async()=>{
-    const seq=++generation;jpg='';$('proof').textContent='Menyiapkan foto…'
-    try{
-     const img=await createImageBitmap(el.photo.files[0]),cv=document.createElement('canvas')
-     cv.width=450;cv.height=630
-     const z=Math.max(450/img.width,630/img.height)
-     cv.getContext('2d').drawImage(img,(450-img.width*z)/2,(630-img.height*z)*.32,img.width*z,img.height*z)
-     img.close();if(seq!==generation)return
-     jpg=cv.toDataURL('image/jpeg',.84);if(jpg.length>=260000)jpg=cv.toDataURL('image/jpeg',.58)
-     show()
-    }catch{$('proof').textContent='Pilih JPG atau PNG yang valid.'}
-   }
-   form.oninput=show;show()
-   bind('maker','card',d=>d.mode==='all'?'Bagikan ke SEMUA profil game sekarang?':'Terbitkan kartu ini?',async d=>{
-    if(!jpg)throw Error('Tunggu pratinjau foto.')
-    delete d.photo;return {...d,rank:+d.rank,jpg}
-   })
-   desk.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>task(async()=>{const o=cfg.cards[b.dataset.tog];await call('toggle',{uid:crypto.randomUUID(),active:!o.active,id:o.id});await draw()}))
-  }else if(view==='Event'){
-   const x=boostAt(cfg,Date.now())
-   desk.innerHTML=`<h2>Bonus global</h2><p>${x.luck}× luck · ${x.income}× pendapatan ${x.endms?'sampai '+new Date(x.endms).toLocaleString('id-ID'):''}</p>
-   <form id="bonus" class="stack">${num('luck','Pengali luck',2,1,10000)}${num('income','Pengali pendapatan',1,1,10000)}${num('minutes','Durasi (menit)',60,1,10080)}
-   <small>Event baru mengganti yang berjalan. Luck meningkatkan bobot rarity dan kartu khusus, bukan jaminan hasil.</small><button>Mulai event</button></form><button class="muted" id="stop">Hentikan event</button>`
-   bind('bonus','boost','Ganti bonus semua pemain sekarang?')
-   $('stop').onclick=()=>task(async()=>{await call('boost',{uid:crypto.randomUUID(),minutes:0,income:1,luck:1});await draw()})
-  }else{
-   desk.innerHTML=`<h2>Pesan global Playland</h2><form class="stack" id="post">${input('msg','Pengumuman','maxlength="240"') }${num('minutes','Durasi (menit)',30,1,10080)}<button>Siarkan</button></form><button class="muted" id="stop">Tarik pengumuman</button>`
-   bind('post','say','Umumkan kepada semua pemain?')
-   $('stop').onclick=()=>task(async()=>{await call('clear',{uid:crypto.randomUUID()});notice('Pengumuman ditarik.')})
-  }
- }
- main.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;task(draw)})
- await draw()
-}
-
-const localMode=false,tracks={'menu': '/menu.mp3', 'roll': '/roll.mp3'}
-const sound=(()=>{
- let ctx,bgm,vol=+(localStorage.getItem('tdvol')??32),fx=+(localStorage.getItem('tdfx')??65),mix,beat=0
- const music=page==='roll'?'roll':page==='rimba'||page==='admingame'?null:'menu'
- function unlock(){
-  try{
-   if(!ctx){ctx=new AudioContext();mix=ctx.createGain();mix.connect(ctx.destination)}
-   mix.gain.value=.6
-   ctx.resume().catch(()=>{})
-   if(music&&vol&&!document.hidden){
-    if(!bgm){bgm=new Audio(tracks[music]);bgm.loop=true}
-    bgm.volume=vol/100
-    if(bgm.paused)bgm.play().catch(()=>{})
-   }else bgm?.pause()
-  }catch{}
- }
- function tone(hz,d=.15,start=0,type='sine',amp=.18,end=hz,song=false){
-  if(!ctx||document.hidden||!(song?vol:fx))return
-  const t=ctx.currentTime+start,o=ctx.createOscillator(),g=ctx.createGain()
-  o.type=type;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(end,t+d)
-  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(amp*(song?vol:fx)/100,t+.009);g.gain.exponentialRampToValueAtTime(.0001,t+d)
-  o.connect(g).connect(mix);o.start(t);o.stop(t+d+.01)
- }
- function play(name,r=0){
-  if(!ctx||!fx)return
-  const notes={roll:[240,320,480,640,860],buy:[523,784,1046],place:[440,660],claim:[960,1440,1920,1440,1920],level:[392,523,659,784,1047],skill:[330,494,659,988,1318],quest:[523,659,784,1047,1568],remove:[660,440],release:[820,520,310],new:[330,495],answer:[440,554,660],swap:[560,720],heal:[330,392,494,660],craft:[740,493,987],enter:[392,294],tear:[460,920,1380]}
-  if(name==='card'){
-   const song=[[440,660],[523,784],[554,830,1108],[440,554,659,880],[392,494,587,784,1175],[294,440,587,698,880,1175,1760],[277,415,554,659,831,1109,1319,1661],[392,494,587,784,988,1175,1568,1976,2349]][r]
-   song.forEach((f,i)=>{tone(f,.52,.25+i*.083,'triangle',.32);if(r>=5)tone(f/2,.76,.34+i*.083,'sine',.25)})
-   if(r>=3)tone(185,.6,.18,'sine',.48,44)
-   if(r>=5){[1,1.5,2,3].forEach(x=>tone(song[0]*x,1.55,.85,'triangle',.23));for(let i=0;i<(r-4)*7;i++)tone(1230*2**(i%6/6),.3,.84+i*.049,'sine',.085)}
-  }else if(notes[name])notes[name].forEach((n,i)=>tone(n,.3,i*(name==='roll'?.042:.078),'triangle',.32))
-  else if(name==='rip'||name==='chop'||name==='slash'){
-   for(let j=0;j<9;j++)tone(200+Math.random()*1700,.052,.011*j,'sawtooth',.045,75)
-   tone(name==='chop'?200:640,.13,0,'triangle',.32,68)
-  }else if(['hurt','boss','roar','kill'].includes(name)){tone(170,.36,0,'sawtooth',.18,38);tone(100,.58,.02,'sine',.42,32);if(name==='boss'||name==='roar')for(let j=0;j<6;j++)tone(250-j*22,.62,j*.12,'triangle',.34,41)}
-  else tone(700,.07,0,'sine',.14,420)
- }
- function melody(fight=false){
-  if(!ctx||!vol)return
-  const k=beat++%32,f=fight?147:196,scale=fight?[0,2,3,7,8]:[0,2,4,7,9]
-  const note=i=>f*2**(scale[i]/12)
-  if(k%4===0)tone(note([0,3,4,1,0,4,3,0][k/4])/2,1.45,0,'triangle',.3,undefined,true)
-  const i=[0,2,3,4,3,-1,2,1,0,-1,1,3,2,1,-1,-1,3,4,3,1,0,-1,2,4,3,1,2,1,0,-1,-1,-1][k]
-  if(i>=0){tone(note(i)*2,.71,0,'sine',.31,undefined,true);tone(note(i)*4,.19,0,'triangle',.1,undefined,true)}
-  if(fight)tone(108,.22,0,'triangle',.26,47,true)
- }
- const btn=document.createElement('button'),panel=document.createElement('dialog')
- btn.className='audioBtn';btn.textContent='♫';btn.title='Atur suara'
- panel.className='soundBox';panel.innerHTML=`<h2>Suara</h2><label>Musik<input type="range" value="${vol}" id="bgv"></label><label>Efek<input type="range" value="${fx}" id="fxv"></label><button>Tutup</button>`
- $('theme').before(btn);document.body.append(panel)
- btn.onclick=()=>{unlock();panel.showModal()}
- panel.querySelector('button').onclick=()=>panel.close()
- $('bgv').oninput=e=>{vol=+e.target.value;localStorage.setItem('tdvol',vol);unlock()}
- $('fxv').oninput=e=>{fx=+e.target.value;localStorage.setItem('tdfx',fx);play('click')}
- document.addEventListener('pointerdown',unlock,true);document.addEventListener('keydown',unlock,true)
- document.addEventListener('visibilitychange',()=>{if(document.hidden){bgm?.pause();ctx?.suspend()}else if(ctx)unlock()})
- if(music&&vol&&navigator.userActivation?.hasBeenActive)unlock()
- return {play,melody,settings:()=>btn.click()}
-})()
-
-
-let synced=false,lastBoost;let cfg={cards:[],events:[]},version,after=0,polling=false
-const label=c=>esc(c.custom?.label||personFor(c.member).label||ranks[c.rank])
-const liveRate=(s,c)=>rate(s,c)*boostAt(cfg,time()).income
-function catalogue(){
- for(const o of cfg.cards){
-  if(!roster.some(x=>x.id===o.id))roster.push(o)
- }
-}
-const observer=new IntersectionObserver(entries=>entries.forEach(({target:t,isIntersecting:seen})=>{
- if(!seen)return
- observer.unobserve(t)
- const id=t.dataset.photo
- if(embedded[id]){t.src=embedded[id];return}
- fetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1'},body:JSON.stringify({action:'image',id})}).then(r=>r.json()).then(o=>{if(o.jpg)t.src=embedded[id]=o.jpg}).catch(()=>{})
-}))
-const watchPhotos=()=>document.querySelectorAll('img[data-photo]:not([src])').forEach(el=>observer.observe(el))
-new MutationObserver(watchPhotos).observe(main,{childList:true,subtree:true})
-const feed=document.createElement('div')
-feed.className='feed';feed.setAttribute('aria-live','polite');document.body.append(feed)
-function flash(msg,kind){
- const el=document.createElement('p');el.textContent=msg;el.className=kind
- feed.append(el);if(feed.children.length>3)feed.firstChild.remove()
- setTimeout(()=>el.remove(),kind==='admin'?12000:5500)
-}
-async function pulse(){
- if(localMode||!me?.u||document.hidden||polling||busy||lock)return
- polling=true
- try{
-  const r=await api('pulse',{after})
-  if(lock||busy)return
-  for(const item of r.news){after=Math.max(after,item.id);flash(item.msg,item.kind)}
-  const refresh=version!==r.version
-  if(synced&&refresh&&!localMode)flash('Pengaturan kartu atau event telah diperbarui.','admin')
-  synced=true
-  if(refresh){cfg=await api('config');catalogue();version=r.version}
-  if(busy||lock)return
-  const dirty=r.balance!==me.u.balance||lastBoost!==boostAt(cfg,time()).endms;lastBoost=boostAt(cfg,time()).endms
-  me.u.balance=r.balance
-  if(page==='rimba')return
-  if(r.rev!==rev){
-   const x=await api('me')
-   if(!x.u||x.name!==me.name||lock||busy)return
-   me=x;applyData(x.u.games.studio,x.now)
-   flash('Koleksi diperbarui. Cek plot dan kartu cadangan.','admin')
-  }else if(!dirty&&!refresh)return
-  if(page==='roll'){
-   if(!$('panel')?.open)game()
-   else $('panel').addEventListener('close',()=>{if(!lock&&!busy)game()},{once:true})
-  }
-  if(dirty&&['tebak','puzzle','brewek'].includes(page)){
-    const a=main.querySelector('.gamebar a:last-child');if(a)a.textContent='Misi · '+r.balance+' ★'
-  }
-  if(page==='piko'){lobby();if(localMode)photoTools()}
-  if(page==='bintang'&&dirty)await shop()
- }catch{}finally{polling=false}
-}
-if(!localMode&&page!=='admingame'){setInterval(pulse,6000);window.addEventListener('focus',pulse)}
-function packMarkup(g){
- return `<div class="envelope" id="envelope">
- <div class="pull">${artCard({member:g.member,rank:personFor(g.member).rank??0})}</div>
- <div class="wrap"><div class="seal"></div><div class="foilLogo">TD <span>STUDIO</span></div><div class="foilStar">✦</div><b>Afterglow</b><small>PHOTO SERIES &nbsp; / &nbsp; 01</small><small>1 PHOTO CARD</small></div>
- <div class="tearline"></div><div class="notch">➜</div>
- </div><p id="helpPack">Geser segel atas dari kiri ke kanan.</p><button class="muted sub" id="assist">Buka segel</button>`
-}
-function bindPack(g,submit){
- const pack=$('envelope'),btn=$('assist')
- let cut=Math.min(1,(g.cuts?.[0]||0)/100),lift=0,grab=null,saved=cut===1,finished=false
- const paint=()=>{
-  pack.style.setProperty('--cut',cut*100+'%')
-  pack.style.setProperty('--lift',lift*100+'%');pack.style.setProperty('--fade',Math.max(0,(lift-.56)/.44))
-  pack.classList.toggle('unsealed',cut===1)
-  btn.textContent=cut===1?'Tarik kartu':'Buka segel'
-  if(cut===1)$('helpPack').textContent='Tarik kartunya ke atas!'
- }
- function seal(){
-  if(saved||lock)return
-  saved=true;cut=1;paint();sound.play('rip')
-  submit({op:'rip',cuts:[100,0,0,0,0,0,0]})
- }
- function finish(){
-  if(lock||finished)return
-  finished=true;lift=1;paint();sound.play('tear')
-  setTimeout(()=>submit({op:'rip',cuts:Array(7).fill(100)}),400)
- }
- btn.onclick=()=>saved?finish():seal()
- pack.onpointerdown=e=>{
-  if(lock||finished||!e.isPrimary)return
-  const r=pack.getBoundingClientRect()
-  if(!saved&&(e.clientY>r.top+r.height*.29||e.clientX>r.left+r.width*(cut+.32)))return
-  grab={x:e.clientX,y:e.clientY,r,start:cut};pack.setPointerCapture(e.pointerId)
- }
- pack.onpointermove=e=>{
-  if(!grab||!e.isPrimary)return
-  if(saved)lift=Math.max(0,Math.min(1,(grab.y-e.clientY)/grab.r.height*2.6))
-  else{
-   const p=cut;cut=Math.min(1,Math.max(cut,grab.start+(e.clientX-grab.x)/grab.r.width*1.25))
-   if(Math.floor(cut*6)>Math.floor(p*6))sound.play('rip')
-  }
-  paint()
- }
- pack.onpointerup=pack.onpointercancel=pack.onlostpointercapture=()=>{
-  if(!grab)return
-  grab=null
-  if(saved&&lift>.52)return finish()
-  if(!saved&&cut>.83)return seal()
-  lift=0;paint()
- }
- paint()
-}
-
-// Original isometric pixel scenery, drawn in integer world pixels.
-function scene(canvas){
- const ctx=canvas.getContext('2d',{alpha:false})
- let c=ctx,W,H,T,meX,meY,room,frame=0
- const cache=new Map()
- function box(x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h))}
- function oval(x,y,a,b,col){
-  for(let j=-b;j<=b;j++){
-   const d=Math.round(a*Math.sqrt(1-(j/(b+.35))**2));box(x-d,y+j,2*d+1,1,col)
-  }
- }
- function diamond(x,y,w,h,col){for(let j=-h;j<h;j++){const d=Math.round(w*(1-Math.abs(j+.5)/h));box(x-d,y+j,d*2,1,col)}}
- function line(x,y,u,v,col,w=1){const n=Math.max(Math.abs(u-x),Math.abs(v-y),1);for(let i=0;i<=n;i++)box(x+(u-x)*i/n,y+(v-y)*i/n,w,w,col)}
- function stamp(id,w,h,x,y,fn){
-  if(!cache.has(id)){
-   const img=document.createElement('canvas');img.width=w;img.height=h
-   const tmp=c;c=img.getContext('2d');fn();c=tmp;cache.set(id,img)
-  }
-  c.drawImage(cache.get(id),Math.round(x),Math.round(y))
- }
- function pos(x,y){return [Math.round(W/2+16*(x-y-meX+meY)),Math.round(H*.52+8*(x+y-meX-meY)-(room<0?(elevation(x,y)-elevation(meX,meY))*5:0))]}
- const green=['#669852','#72a156','#7ba658','#6b9b50'],sun=['#a3bc61','#b3c966','#d0d973','#99ba51']
- function tile(x,y){
-  const [a,b]=pos(x,y),g=room<0?ground(x,y):'floor'
-  if(a< -18||a>W+18||b< -24||b>H+12)return
-  const seed=Math.floor(hash(y,x+101)*12),high=y<15,shade=hash(x+2,y+1)>.6
-  stamp(g+seed+high,34,27,a-17,b-8,()=>{
-   let col=g==='path'?['#deb379','#e4bd84','#edca92'][seed%3]:g==='water'?'#2d9290':g==='bridge'?'#ba7044':g==='rock'?'#918b88':g==='edge'?'#385b53':g==='floor'?'#c58a57':g==='rice'?'#86aa44':high?'#88906d':green[seed%4]
-   if(high)for(let j=6;j>0;j--)diamond(17,8+j,16,8,'#685758')
-   diamond(17,8,16,8,col)
-   for(let i=0;i<8;i++){
-    let dx=Math.floor(hash(i,seed)*18)-9,dy=Math.floor(hash(seed,i)*7)-3
-    box(17+dx,8+dy,i%3+1,1,i%2?'#fff5ad42':'#2939412b')
-   }
-   if(g==='floor'||g==='bridge'){line(1,8,16,15,'#8f5336');line(17,0,32,7,'#e7ab6a');line(9,12,24,5,'#57394155')}
-   if(g==='grass'||g==='rice'){
-    for(let j=0;j<(g==='rice'?5:2);j++){
-     const m=10+j*3,n=8+(j%2)*2
-     box(m,n,4,1,'#548045');box(m+1,n-3,1,3,'#a9cc59');box(m+3,n-2,1,2,'#c6d876')
-     if(seed===1)box(m+1,n-4,2,2,j?'#fff7c5':'#f5b0a1')
+   $('offers').append(...events.map(renderOffer))
+   const filter=()=>{
+    let count=0
+    for(const f of $('offers').children){
+     const visible=f.dataset.title.includes($('findShow').value.trim().toLowerCase())
+     f.style.display=visible?'':'none';if(visible)count++
     }
+    $('foundShows').textContent=count+' dari '+events.length+' acara streaming'
    }
-  })
-  if(g==='water'){box(a+Math.sin(T/600+y)*6,b,6,1,'#96e2ce');box(a-7,b+3,3,1,'#53b8b1')}
- }
- function tree(a,b,n){
-  stamp('tree'+n,64,78,a-32,b-69,()=>{
-   oval(31,67,24,7,'#123b3466');box(26,32,12,35,'#4d3730');box(28,39,5,27,'#935634');box(28,53,2,9,'#c38149')
-   line(30,53,14,40,'#563632',4);line(34,48,45,35,'#573a31',4)
-   const colors=[['#224d43','#276046','#458146','#78a74c','#b2ce60'],['#154847','#195847','#277451','#4a9854','#88bd53'],['#503932','#903f29','#c05b2f','#e68d39','#ffcf63'],['#233f46','#335849','#416a50','#619053','#9cb95a']][n%4]
-   for(const [x,y,r] of [[33,38,20],[18,35,15],[47,31,14],[29,23,20],[32,14,12]]){
-    oval(x,y+3,r,Math.floor(r*.72),colors[0]);oval(x,y,r-1,Math.floor(r*.73),colors[1])
-    for(let i=0;i<29;i++){
-     const dx=Math.floor((hash(i+x,y+n)*2-1)*(r-3)),dy=Math.floor((hash(i+y,x)*2-1)*Math.sqrt(r*r-dx*dx)*.62)
-     oval(x+dx,y+dy,2+i%4,2,colors[dy>4?1:dy+dx*.38< -6?3:2])
-     if(dy+dx*.3< -4)box(x+dx-2,y+dy-1,3,2,colors[4])
-    }
-   }
-  })
- }
- function house(a,b,j){
-  const roof=['#933e31','#aa4733','#2f6d69','#514957','#963939','#a76130'][j]
-  stamp('house'+j,132,112,a-67,b-87,()=>{
-   diamond(66,79,63,30,'#28393466')
-   for(let i=0;i<48;i++){
-    const y=31+Math.floor(i/2)
-    box(16+i,y,1,39,i%9<2?'#6b3a29':'#d69b58')
-    box(64+i,55-Math.floor(i/2),1,39,i%9<2?'#522e2c':'#935334')
-    box(16+i,y+34,1,4,'#69372b');box(64+i,89-i*.5,1,4,'#452c2c')
-   }
-   for(const x of [22,44,79,94]){
-    const y=x<64?44+(x-16)*.5:67-(x-64)*.5
-    box(x,y,12,15,'#512d28');box(x+2,y+2,8,10,'#ffd56a');box(x+5,y+2,2,11,'#744231');box(x+1,y+6,10,2,'#744231')
-   }
-   box(48,62,16,26,'#4d3129');box(51,64,10,23,'#794333');box(58,77,2,2,'#ffc355')
-   for(let i=0;i<59;i++){
-    const x=6+i,y=34+i*.48
-    box(x,y-8,1,13,'#442739');box(65+i,53-i*.48,1,12,'#442739')
-   }
-   for(let i=0;i<29;i++){
-    const x=34-i,y=6+i
-    line(x,y,x+58,y+28,i%5===0?'#662f2e':roof,3)
-    
-    if(i%4===0)line(x,y,x+57,y+28,j===2?'#76a990':'#e1864a')
-   }
-   line(33,4,93,33,'#592e2d',4);line(33,3,93,32,'#f6af62',2)
-   line(6,35,64,63,'#f3aa54',2);line(64,63,123,34,'#c57c46',2)
-   for(let i=0;i<=29;i++)line(93-i,34+i,93+i,34,i%5?'#864332':'#572e2a',2)
-   line(92,33,64,62,'#efb765',2);line(92,33,121,34,'#dc8846',2)
-   if(j===4){line(92,30,92,4,'#40282f',2);box(94,5,18,6,'#c33e33');box(94,11,18,6,'#ffeec6')}
-   for(const x of [16,66]){const y=44+(x-16)*.49;box(x,y,1,8,'#4a2d2d');oval(x,y+10,4,5,'#cf3d21');box(x-2,y+7,4,6,'#ffba42')}
-   if(j===5)for(let i=0;i<12;i++)box(12+i*4,48+i*2,4,9,i%2?'#ffdb88':'#447864')
-  })
- }
- const skin=['#c84236','#327596','#734f95','#d78236','#518955','#9d5159']
- function actor(x,y,j,walk=false,blade=0){
-  const foot=walk?Math.round(Math.sin(T/65)*2):0,cloth=skin[j%6]
-  oval(x,y,8,3,'#1e302e66');y-=Math.abs(foot)>1?1:0
-  box(x-5,y-6+foot,4,6,'#3f2c2c');box(x+1,y-6-foot,4,6,'#3f2c2c')
-  box(x-6,y-14,12,10,'#382833');box(x-5,y-14,10,8,cloth);box(x-5,y-8,10,2,'#ffce6d')
-  box(x-8,y-13,3,6,cloth);box(x+5,y-13,3,6,cloth);box(x-8,y-9,3,3,'#efa461');box(x+6,y-9,3,3,'#efa461')
-  oval(x,y-19,8,7,'#332533');box(x-6,y-21,12,8,'#f1ab71');box(x-3,y-20,9,6,'#ffcf93')
-  box(x-7,y-24,14,5,'#422838');box(x-6,y-22,5,5,'#422838');box(x-5,y-24,7,2,'#734438')
-  box(x-2,y-18,2,3,'#221d2a');box(x+4,y-18,2,3,'#221d2a')
-  if(j===1){box(x-8,y-23,16,3,'#f1bc44');box(x-9,y-25,17,2,'#d95331')}
-  else if(j>2){oval(x,y-24,11,3,'#855136');oval(x,y-25,10,3,'#e7ae55');oval(x,y-28,5,2,'#ffe084')}
-  else{oval(x-6,y-25,4,4,'#332533');box(x-8,y-23,5,3,cloth);box(x-6,y-24,2,2,'#ffdf76')}
-  if(j<3){
-   const L=[7,10,11,16][blade],color=['#c3d7c3','#eafafa','#ff9b3b','#64f1e3'][blade]
-   line(x+7,y-8,x+8+L,y-12-L,'#493641',3)
-   line(x+8,y-9,x+9+L,y-13-L,color,blade===3?1:2)
-   line(x+6,y-13,x+12,y-8,'#eab347',1)
-   if(blade>=2)box(x+9+L,y-13-L,3,3,'#fffdbc')
+   $('findShow').oninput=filter;filter();return
   }
- }
- function mob(x,y,b,s){
-  const boss=b.k>=5,k=b.k,R=boss?19:k===0?5:9,col=b.red>=s.t?'#fff4dc':['#ffefcd','#774434','#6ea940','#904256','#70475b','#26796c','#9e3529','#bf692a','#306c87','#468048'][k]
-  oval(x,y,R+3,4,'#1b304066');y-=R+Math.round(Math.sin(T/230+b.id)*1.5)
-  if(k===0){box(x,y-8,3,4,'#c03d30');box(x+4,y,5,3,'#ffac26')}
-  if(boss){
-   for(const side of [-1,1]){
-    line(x+side*12,y-7,x+side*24,y-25,'#3d2943',5)
-    line(x+side*12,y-7,x+side*24,y-26,'#ffcd72',3)
-    for(let i=0;i<4;i++)line(x+side*12,y+7,x+side*(29+i*2),y-15+i*6,'#513044',4)
-   }
-  }
-  oval(x,y,R+1,R,'#322837');oval(x,y,R,R-1,col)
-  oval(x-2,y-R*.6,Math.ceil(R*.61),Math.ceil(R*.23),'#fff2be55')
-  for(const d of [-1,1]){
-   box(x+d*R*.47-1,y-2,boss?5:2,boss?6:3,k<2?'#302635':'#ffe275')
-   if(boss){box(x+d*R*.47,y,2,4,'#de5334');line(x+d*9,y-3,x+d*16,y-8,'#38243d',3)}
-  }
-  if(k===1||k===3){
-   for(const side of [-1,1]){box(x+side*6-1,y-10,4,5,col);box(x+side*7,y+4,2,4,'#fff0c4')}
-  }
-  if(k===2){line(x,y-7,x-4,y-13,'#225737',2);oval(x-5,y-13,3,2,'#d8e25d')}
-  if(k===4){for(let j=-2;j<=2;j++)box(x+j*3,y-9-Math.abs(j),2,5,'#ff7542');box(x-3,y+2,7,1,'#ffae4e')}
-  if(boss){
-   const hue=['#42c59b','#ff7933','#ffdb6c','#61c6df','#9fec50'][k-5]
-   for(let i=-1;i<2;i++)diamond(x+9*i,y-12+Math.abs(i)*2,4,5,hue)
-   for(let d of [-1,1]){line(x+d*12,y+5,x+d*9,y+14,'#fffad7',3);box(x+d*15,y-2,3,7,hue)}
-   if(k===7)for(let j=0;j<5;j++)for(let d of [-1,1])line(x+d*17,y,x+d*(42-j*2),y-20+j*6,hue,3)
-  }
-  if(k===1)box(x-4,y+2,9,5,'#e49378')
-  if(boss||b.hp<b.max){box(x-R,y-R-7,2*R,3,'#3e2d32');box(x-R,y-R-7,Math.max(0,b.hp/b.max)*R*2,2,'#ff7863')}
- }
- function label(x,y,str){
-  c.font='bold 9px monospace';c.textAlign='center';const w=c.measureText(str).width
-  box(x-w/2-3,y-9,w+6,12,'#2e2026da');c.fillStyle='#ffe2a1';c.fillText(str,x,y)
- }
- function interior(j){
-  for(let i=1;i<=9;i++)for(let k=1;k<=9;k++)tile(i,k)
-  for(let i=1;i<=9;i++)for(const [a,b] of [[i,1],[1,i]]){
-   const [x,y]=pos(a,b);box(x-12,y-48,24,49,j%2?'#784637':'#865239');box(x-11,y-46,21,39,'#cc925b')
-   if(i%3===0){box(x-7,y-40,14,20,'#493431');box(x-5,y-38,10,14,'#f9cc65');box(x,y-38,1,14,'#543531')}
-  }
-  const [x,y]=pos(5,5)
-  diamond(x,y,49,25,['#865039','#934331','#287568','#50394b','#a74233','#386981'][j]);diamond(x,y,40,20,'#efbc70');diamond(x,y,37,18,'#874436')
-  if(j)actor(...pos(5,2),j+3)
-  for(let i=3;i<=7;i++){
-   const [u,v]=pos(i,3);box(u-11,v-13,23,15,'#60382f');diamond(u,v-14,21,9,j?'#bf7946':'#f3b664')
-   if(j===2||j===1)oval(u,v-19,4,5,j===2?'#68c887':'#ffde86')
-   if(j===3)line(u-6,v-17,u+7,v-23,'#bbe0d8',3)
-   if(j===5)box(u-5,v-23,11,9,'#e99c42')
-  }
-  if(j===4)label(x,y-64,'LURAH')
-  label(...pos(5,10),'Keluar')
- }
- function draw(s,T0,px,py,effects,walk){
-  W=canvas.width;H=canvas.height;T=T0;meX=px;meY=py;room=s.room;frame++
-  c.imageSmoothingEnabled=false
-  box(0,0,W,H,room>=0?'#32202b':'#30534c')
-  const items=[],put=(x,y,fn)=>items.push([x+y,fn])
-  if(room>=0)interior(room)
-  else{
-   let r=Math.ceil(W/64+H/32)+3
-   for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
-    const x=Math.floor(px)+i,y=Math.floor(py)+j
-    tile(x,y)
-    if(x<1||y<1||x>62||y>62||s.down[x*100+y]>s.t)continue
-    const [a,b]=pos(x,y)
-    if(a< -50||b< -10||a>W+50||b>H+75)continue
-    const k=objectAt(x,y)
-    if(k==='kayu')put(x,y,()=>{if(b>H*.52&&Math.abs(a-W/2)<27&&b<H*.52+72)c.globalAlpha=.36
-     tree(a,b,Math.floor(hash(y,x)*9));c.globalAlpha=1})
-    if(k==='besi')put(x,y,()=>{oval(a,b,10,5,'#564759');oval(a,b-3,9,6,'#81797f');oval(a-2,b-6,6,3,'#b5afb1');box(a-5,b-8,3,2,'#e8e6cb')})
-    if(k==='daun')put(x,y,()=>{oval(a,b-2,6,4,'#356639');box(a-3,b-6,3,4,'#c8df57');box(a+1,b-7,4,3,'#ffae49')})
-   }
-   buildings.forEach(([x,y,name],j)=>{
-    const [a,b]=pos(x,y)
-    put(x,y,()=>{const hidden=px+py<x+y&&Math.abs(a-W/2)<64&&b>H*.52-15&&b<H*.52+92;if(hidden)c.globalAlpha=.1
-     house(a,b,j);c.globalAlpha=1;if(!hidden)label(a,b-89,name)})
-   })
-   people.forEach(([x,y,name],j)=>put(x,y,()=>{const [a,b]=pos(x,y);actor(a,b,j+3);label(a,b-35,name+(s.done[j]===s.period?'':' !'))}))
-   for(const b of s.beasts)if(b.hp>0){
-    const [x,y]=pos(b.x,b.y)
-    if(b.wind){diamond(...pos(b.target.x,b.target.y),79,39,frame%8<4?'#ff433787':'#ff60374f')}
-    if(x>=-45&&x<W+45&&y>=-30&&y<H+60)put(b.x,b.y,()=>{mob(x,y,b,s);if(b.k>=5)label(x,y-54,b.name)})
-   }
-  }
-  put(px+.2,py,()=>actor(...pos(px,py),s.hero,walk,s.blade))
-  items.sort((a,b)=>a[0]-b[0]).forEach(it=>it[1]())
-  if(room<0){
-   const n=near(s)
-   let marker=n[0]==='door'?buildings[n[2]]:n[0]==='npc'?people[n[2]]:n[0]==='take'?[n[2].x,n[2].y]:null
-   if(marker){const [u,v]=pos(...marker);diamond(u,v-29+Math.sin(T/180)*2,5,4,'#573523');diamond(u,v-30+Math.sin(T/180)*2,4,3,'#ffdf61')}
-  }
-  if(room<0){
-   const night=Math.max(0,-Math.cos(s.t/500))
-   box(0,0,W,H,'rgba(27,26,79,'+night*.48+')')
-   for(let i=0;i<37;i++)box((hash(i)*W+T*.012)%W,(hash(19,i)*H+T*.008)%H,2,1,night>.2?'#ffe98b':'#ffed917e')
-  }
-  for(const e of effects){
-   const t=(T-e.at)/e.life
-   if(t<0||t>1)continue
-   const [a,b]=pos(e.x,e.y)
-   c.globalAlpha=1-t
-   if(e.k==='slash'&&e.damage)label(a,b-26-18*t,'-'+e.damage)
-   if(e.k==='slash')for(let j=0;j<40;j++){const q=j*.066+t*4;box(a+Math.cos(q)*23,b-10+Math.sin(q)*15,4,3,'#fff7c0')}
-   if(e.k==='hurt')box(0,0,W,H,'#e942414a')
-   if(e.k==='boss')for(let j=0;j<96;j++)box(a+Math.cos(j)*84*t,b+Math.sin(j)*39*t,4,3,'#ff723f')
-   for(let i=0;i<(e.k==='boss'?48:14);i++){
-    const d=t*(10+hash(i,5)*(e.k==='boss'?72:25))
-    box(a+Math.cos(i*5)*d,b-12+Math.sin(i*5)*d-t*18,3,3,['heal','level'].includes(e.k)?'#86ffc0':i%2?'#fff1ac':'#ff833c')
-   }
-   c.globalAlpha=1
-  }
- }
- return draw
-}
-
-function adventure(){
- document.body.classList.add("adventure");main.innerHTML=`<section id="world">
- <canvas id="view"></canvas><div id="hud"></div><div id="rmsg"></div>
- <div id="playkeys" hidden><div id="pad"><i></i></div><div class="moves"><button id="food">Nasi</button><button id="pot">Jamu</button><button id="use">Aksi</button><button id="hit">⚔</button></div></div>
- <div class="hudbar"><button id="snd">♫</button><button id="fs">⛶</button><button id="map">Peta</button><button id="bag">Tas</button><button id="pause">Ⅱ</button></div>
- <section id="overlay"></section></section>`
- window.addEventListener('beforeunload',e=>{if(!error&&(pending.length||saving)){e.preventDefault();e.returnValue=''}})
- const canvas=$('view'),draw=scene(canvas),overlay=$('overlay'),pad=$('pad'),keys=new Set()
- let saved=me.u.games.rimba,w=structuredClone(saved?.state||startWorld(0,time())),last=0,at=0,musicAt=0,x=w.x,y=w.y,room=w.room
- let playing=false,joystick=-1,hit=false,commands=[],pending=[],saving=null,screen='',error='',nextHero=w.hero
- const effects=[]
- function size(){
-  const z=Math.max(1.45,Math.min(3,Math.max(innerWidth/520,innerHeight/400)))
-  canvas.width=Math.round(innerWidth/z);canvas.height=Math.round(innerHeight/z)
- }
- size();window.addEventListener('resize',size)
- function effect(k,p=w,damage=0){
-  if(k==='event'){flash(p.name+' muncul di '+p.area+' ('+p.x+', '+p.y+')!','admin');sound.play('roar');return}
-  sound.play(k)
-  effects.push({k,damage,x:p?.x??w.x,y:p?.y??w.y,at:performance.now(),life:k==='boss'?910:380})
- }
- function reset(){keys.clear();joystick=-1;hit=false;pad.firstChild.style.transform='';commands=[]}
- window.addEventListener('blur',reset)
- function flush(){
-  if(saving)return saving
-  if(!pending.length||error)return Promise.resolve()
-  const moves=pending.splice(0,50)
-  saving=api('rimba',{rev:saved.rev,moves}).then(r=>{
-   saved=r.data;me.u.balance=r.balance
-   if(r.award)flash('Rimba Laras · +'+r.award+' ★ ke Kios','admin')
-   w=structuredClone(saved.state)
-   for(const c of pending)step(w,c,Math.floor(time()/1800000))
-  }).catch(e=>{error=e.message;menu('error')}).finally(()=>saving=null)
-  return saving
- }
- async function sync(){while((saving||pending.length)&&!error)await flush()}
- function resume(){
-  reset();screen='';playing=true;overlay.hidden=true;$('playkeys').hidden=false;last=performance.now();hud()
- }
- function enqueue(cmd){if(commands.length<4)commands.push(cmd)}
- const bagItems=()=>Object.entries(w.bag).map(([k,v])=>`<span>${k} ×${v}</span>`).join('')
- const side=()=>w.side?'Untuk '+people[w.side.i][2]+' · '+w.side.n+' '+w.side.k:'Sapa warga bertanda ! untuk tugas tambahan.'
- const current=()=>eventOf(Math.floor(time()/1800000))
- function menu(mode){
-  playing=false;reset();hud();screen=mode;overlay.hidden=false;$('playkeys').hidden=true
-  const ev=current(),boss=w.beasts.find(b=>b.id===80&&b.hp>0),j=w.stage
-  const btn=(cmd,l)=>`<button data-r="${cmd}">${l}</button>`
-  let body=''
-  if(mode==='title')body=`<small>TRISHAADAILY &nbsp; / &nbsp; NUSANTARA</small><h1>Rimba<br><em>Laras</em></h1><p>Di balik hutan, pelita terakhir menunggu.</p>
-  ${saved?`<p>${heroes[w.hero][0]} · Lv. ${w.lv} · ${story[j][0]}</p>`:''}
-  ${btn(saved?'resume':'heroes',saved?'Lanjutkan perjalanan':'Mulai perjalanan')}${btn('help','Cara main')}${btn('exit','← Playland')}`
-  else if(mode==='heroes')body=`<h2>Pilih perantau</h2><p>Satu karakter per akun. Pilihan tersimpan setelah kamu mulai.</p>${heroes.map(([n,d],i)=>btn('hero'+i,n+' · '+d)).join('')}${btn('title','Kembali')}`
-  else if(mode==='map')body=`<h2>Peta Laras · ${w.room<0?w.x+', '+w.y:buildings[w.room][2]}</h2><canvas id="chart" width="256" height="256"></canvas>
-  <p>Putih kamu · kuning bangunan · biru warga · merah boss. Atas peta searah gerak ↗ di dunia.</p>
-  <b>${story[j][0]}</b><p>${story[j][1]} Balai desa (34,42). Baya (9,36), Kala (29,6).</p><p>${side()}</p>
-  <p>${ev.name} · ${boss?ev.area+' ('+ev.x+','+ev.y+')':'Tumbang'} · ganti dalam ${Math.ceil((1800000-time()%1800000)/60000)} menit</p>${btn('resume','Tutup')}`
-  else if(mode==='bag')body=`<h2>${heroes[w.hero][0]} · Lv. ${w.lv}</h2><p>${w.cash} keping · ${w.xp}/${w.lv*36} XP · ${w.kills} monster</p>
-  <p>${['Parang','Golok baja','Keris bara','Tombak naga'][w.blade]} · Pelindung +${w.armor*4}</p>
-  <div class="stock">${bagItems()}</div><h3>Racik & tempa</h3>
-  ${recipes.map(([name,need,k,n],i)=>btn('c'+i,name+' · '+Object.entries(need).map(([k,n])=>n+' '+k).join(', '))).join('')}
-  ${btn('home','Pulang ke pondok (jeda 30 dtk)')}${btn('resume','Tutup')}`
-  else if(mode==='help')body=`<h2>Bekal perantau</h2><p>Pakai WASD, panah atau stik sentuh. Tahan Spasi atau ⚔ untuk menyerang sasaran terdekat. E untuk berinteraksi. Q makan, R minum jamu, B tas, M peta.</p>
-  <p>Dekati sisi kiri bawah rumah, lalu pilih Masuk. Dekati meja untuk transaksi, jalan ke depan untuk keluar. Mulai dari Balai desa di bawah layar, sedikit ke kiri.</p><p>Tebang dan tambang dari samping. Berburu ayam atau babi menghasilkan daging. Masak di Tas. Hindari bidang merah sebelum serangan boss. Kalau tumbang, 10% keping hilang.</p>
-  <p>Event berganti setiap setengah jam. Gunakan Jeda lalu Simpan sebelum keluar.</p>${btn(saved?'pause':'title','Kembali')}`
-  else if(mode==='error')body=`<h2>Sinkronisasi terhenti</h2><p>${esc(error)} Progres terakhir yang dikonfirmasi tetap tersimpan.</p>${btn('reload','Muat ulang')}`
-  else body=`<h2>Istirahat</h2><p>${story[j][1]}</p><p>${side()}</p>${btn('resume','Lanjut')}${btn('map','Peta & misi')}${btn('help','Cara main')}${btn('title','Simpan & menu utama')}${btn('exit','Simpan & kembali ke Playland')}`
-  overlay.className=mode
-  overlay.innerHTML=`<div class="wood">${body}</div>`
-  if(mode==='map'){
-   const c=$('chart').getContext('2d')
-   function dot(x,y,col,r=2){c.fillStyle=col;c.fillRect(x*4-r+2,y*4-r+2,r*2,r*2)}
-   for(let i=0;i<64;i++)for(let k=0;k<64;k++)dot(i,k,({water:'#288597',path:'#d6b772',rock:'#8d8479',bridge:'#a65d3a'})[ground(i,k)]||'#477458')
-   buildings.forEach(([x,y])=>dot(x,y,'#ffd444',5));people.forEach(([x,y])=>dot(x,y,'#70eafe',3));w.beasts.filter(b=>b.hp>0&&b.k>=5).forEach(b=>dot(b.x,b.y,'#ff6851',5))
-   dot(...(w.room<0?[w.x,w.y]:buildings[w.room].slice(0,2)),'white',4)
-  }
-  if(mode!=='error')flush()
- }
- overlay.onclick=async e=>{
-  const op=e.target.dataset.r
-  if(!op||overlay.inert)return
-  if(op==='reload')return location.reload()
-  sound.play('click')
-  if(op.startsWith('hero')&&op.length===5){
-   overlay.inert=true
-   try{nextHero=+op[4];const r=await api('rimba',{hero:nextHero,rev:0});saved=r.data;w=structuredClone(saved.state);resume();effect('level')}
-   catch(e){error=e.message;menu('error')}finally{overlay.inert=false}return
-  }
-  if(op==='title'||op==='exit'){overlay.inert=true;await sync();overlay.inert=false;if(error)return}
-  if(op==='exit'){if(localMode){location.hash='/piko';return}location.href='/piko';return}
-  if(op==='resume')return resume()
-  if(op==='home'||/^c\d/.test(op)){resume();enqueue(op);return}
-  menu(op)
- }
- $('snd').onclick=()=>{if(playing)menu('pause');sound.settings()}
- $('fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{flash('Gunakan mode layar penuh browser.','admin')}}
- for(const k of ['pause','bag','map'])$(k).onclick=()=>{if(saved&&!error)menu(k)}
- for(const k of ['use','food','pot'])$(k).onclick=()=>enqueue(k)
- $('hit').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);hit=true;enqueue('hit')}
- $('hit').onpointerup=$('hit').onlostpointercapture=()=>hit=false
- function stick(e){
-  const r=pad.getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2
-  const m=Math.atan2(b,a)
-  joystick=Math.hypot(a,b)>7?(Math.round(m*4/Math.PI)+10)%8:-1
-  pad.firstChild.style.transform=`translate(${Math.cos(m)*28}px,${Math.sin(m)*28}px)`
- }
- pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);stick(e);if(joystick>=0)enqueue("m"+joystick)}
- pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))stick(e)}
- pad.onlostpointercapture=()=>{joystick=-1;pad.firstChild.style.transform=''}
- document.addEventListener('keydown',e=>{
-  if(document.querySelector('dialog[open]')||!saved||error)return
-  const k=e.key.toLowerCase()
-  if(!e.repeat&&k==='escape')return playing?menu('pause'):resume()
-  if(!playing)return
-  if(k===' '||k.startsWith('arrow'))e.preventDefault()
-  if(!e.repeat&&["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"].includes(k)){keys.add(k);if(!commands.length)enqueue(command())}else keys.add(k)
-  if(!e.repeat){if(k==='m'||k==='b')menu(k==='m'?'map':'bag')
-   if(['e','q','r',' '].includes(k))enqueue(({e:'use',q:'food',r:'pot',' ':'hit'})[k])
-  }
- })
- document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)menu('pause')})
- function command(){
-  if(commands.length)return commands.shift()
-  const has=(a,b)=>+(keys.has(a)||keys.has(b))
-  const u=has('d','arrowright')-has('a','arrowleft'),v=has('s','arrowdown')-has('w','arrowup')
-  if(hit||keys.has(' '))return 'hit'
-  if(u||v)return 'm'+((Math.round(Math.atan2(v,u)*4/Math.PI)+10)%8)
-  return joystick>=0?'m'+joystick:'idle'
- }
- function hud(){
-  const b=w.room<0&&w.beasts.find(b=>b.k>=5&&b.hp>0&&gap(w,b)<8)
-  $('hud').hidden=!playing;$('rmsg').hidden=!playing
-  if(!playing)return
-  $('hud').innerHTML=`<b>${heroes[w.hero][0]} · Lv.${w.lv} &nbsp; ★ ${me.u.balance}</b>
-  <div><i style="width:${w.life*100/maxlife(w)}%"></i></div><div><i style="width:${w.hunger}%"></i></div>
-  <small>HP ${w.life} · Kenyang ${w.hunger}%</small>
-  <p>${w.room<0?zone(w.x,w.y)+' · '+w.x+','+w.y:buildings[w.room][2]}<br>${story[w.stage][0]} · ${saving?'Sinkron…':pending.length?'…':'✓'}</p>`
-  $('rmsg').textContent=w.t-w.msgAt<22?w.message:b?b.name+' · '+b.hp+'/'+b.max+' HP':story[w.stage][1]
-  $('use').textContent=near(w)[1];$('food').textContent='Nasi '+w.bag.nasi;$('pot').textContent='Jamu '+w.bag.jamu
- }
- function loop(now){
-  requestAnimationFrame(loop)
-  if(now-at<30||document.hidden)return
-  at=now
-  if(playing&&now-last>=200&&pending.length<45){
-   last=now
-   const cmd=command(),amount=w.stars
-   step(w,cmd,Math.floor(time()/1800000),effect)
-   pending.push(cmd)
-   if(w.room!==room||gap({x,y},w)>3){room=w.room;x=w.x;y=w.y}
-   if(pending.length>19||w.stars!==amount||['use','pot','food'].includes(cmd)||cmd[0]==='c')flush()
-  }
-  if(now>musicAt){const fight=playing&&w.room<0&&w.beasts.some(b=>b.power&&b.hp>0&&gap(w,b)<5)
-   sound.melody(fight);musicAt=now+(fight?220:385);hud()}
-  while(effects.length&&now-effects[0].at>1000)effects.shift()
-  const walk=Math.abs(w.x-x)+Math.abs(w.y-y)>.13
-  x+=(w.x-x)*.36;y+=(w.y-y)*.36
-  draw(w,now,x,y,effects,walk)
- }
- menu('title');requestAnimationFrame(loop)
-}
-
-async function init(){
- try{
-  me=await api('me')
-  $('out').hidden=!me.name
-  if(!me.u)return gate()
-  if(!localMode){cfg=await api('config');catalogue();setTimeout(pulse,180)}
-  applyData(me.u.games.studio,me.now)
-  if(page==='rimba')return adventure()
-  if(page==='roll'&&location.hash.includes('tasks'))tab='tasks'
-  if(page==='piko')lobby()
-  else if(page==='sela')await sela()
-  else if(page==='bintang')await shop()
-  else game()
- }catch(e){main.innerHTML='<div class="box stack"><p>'+esc(e.message)+'</p><a href="/streaming">Ke Streaming</a><a href="'+location.pathname+'">Coba lagi</a></div>'}
-}
-$('out').onclick=()=>task(async()=>{await api('logout',{},'stream');location.reload()})
-window.addEventListener('hashchange',()=>location.reload())
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-if(page==='admingame')task(adminGame);else task(init)
-
-
+  cfg=await call('config');catalogue()
+  if(view==='Pemain'||view==='Log'){
+   const {users,log}=await call('users',{query,skip})
+   if(view==='Log'){desk.innerHTML='<h2>10 aksi terakhir</h2>'+(log||[]).map(l=>`<p>${new Date(l.stamp).toLocaleString('id-ID')} · ${esc(l.op)} · ${esc(l.target||'')} ${l.delta??''}</p>`).join('');return}
+   desk.innerHTML=`<form id="search" class="row"><input placeholder="Cari username" name="query" value="${esc(query)}"><button>Cari</button></form><div class="people">${users.map((u,i)=>`<button class="line muted" data-user="${i}"><b>${esc(u.username)}</b><small>${u.total} kartu · ${u.balance} ★</small></button>`).join('')||'Belum ada profil game.'}</div>
+   <div class="line"><button class="text" id="prev" ${skip?'':'disabled'}>← Kembali</button><button class="text" id="more" ${users.length<60?'disabled':''}>Berikutnya →</button></div><section id="info"></section>`
+   $('search').onsubmit=e=>{e.preventDefault();query=e.target.elements.query.value.trim();skip=0;chosen='';task(draw)}
+   $('prev').onclick=()=>{skip-=60;task(draw)};$('more').onclick=()=>{skip+=60;task(draw)}
+   desk.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>task(async()=>{chosen=users[b.dataset.user].username;await profile();$('info').scrollIntoView()}))
+   if(chosen)await profile()
+  }else if(view==='Oshi Roll'){
+   desk.innerHTML=`<h2>Kartu edisi khusus</h2><form class="maker" id="maker">
+   <div><div id="proof"><div class="ghost">Pratinjau kartu</div></div>${input('photo','Foto publik','type="file" accept="image/*"')}</div><div class="stack">
+   ${input('name','Nama kartu','maxlength="24"') }${input('label','Nama rarity','maxlength="16" placeholder="Misalnya Aurora"')}
+   <label>Bingkai, biaya upgrade & efek<select name="rank">${ranks.map((r,i)=>`<option value="${i}">${r}</option>`).join('')}</select></label>
+   ${num('income','Koin per detik',50,1,100000)}${num('price','Harga beli (juga dasar nilai lepas)',500,0,1000000000)}
+   <label>Distribusi<select name="mode"><option value="roll">Masuk pool roll</option><option value="all">Hadiah semua pemain saat ini</option><option value="single">Hadiah satu username</option></select></label>
+   ${input('target','Username','maxlength="80"') }${num('weight','Bobot roll per sejuta bobot normal',10000,1,1000000)}<small id="estimate"></small>
+   <button>Terbitkan kartu</button></div></form><h3>Kartu khusus</h3>${cfg.cards.map((o,i)=>`<div class="line"><b>${esc(o.name)} · ${esc(o.label)}</b>${o.weight?`<button class="muted" data-tog="${i}">${o.active?'Tarik dari roll':'Aktifkan roll'}</button>`:'Hadiah'}</div>`).join('')}`
+   const form=$('maker'),el=form.elements
+   let jpg='',generation=0
+   const show=()=>{
+    const mode=el.mode.value
+    el.target.parentElement.hidden=el.target.disabled=mode!=='single'
+    el.weight.parentElement.hidden=el.weight.disabled=mode!=='roll'
+    const w=+el.weight.value
+    $('estimate').textContent=mode==='roll'?'Peluang dasar '+(w*100/(1000000+w+cfg.cards.reduce((n,x)=>n+(x.active?x.weight:0),0))).toFixed(5)+'% sebelum event.':'Plot penuh? Kartu masuk koleksi. Nilai lepas 40% harga.'
+    if(jpg){embedded.preview=jpg;const c={member:'preview',rank:+el.rank.value}
+     const obj={id:'preview',name:el.namedItem('name').value||'Nama',label:el.label.value||'Edisi'}
+     const j=roster.findIndex(x=>x.id==='preview');if(j<0)roster.push(obj);else roster[j]=obj
+     $('proof').innerHTML=artCard(c)}
+   }
+   el.photo.onchange=async()=>{
+    const seq=++generation;jpg='';$('proof').textContent='Menyiapkan foto…'
+    try{
+     const img=await createImageBitmap(el.photo.files[0]),cv=document.createElement('canvas')
+     cv.width=450;cv.height=630
+     const z=Math.max(450/img.width,630/img.height)
+     cv.getContext('2d').drawImage(img,(450-img.width*z)/2,(630-img.height*z)*.32,img.width*z,img.height*z)
+     img.close();if(seq!==generation)return
+     jpg=cv.toDataURL('image/jpeg',.84);if(jpg.length>=260000)jpg=cv.toDataURL('image/jpeg',.58)
+     show()
+    }catch{$('proof').textContent='Pilih JPG atau PNG yang valid.'}
+   }
+   form.oninput=show;show()
+   bind('maker','card',d=>d.mode==='all'?'Bagikan ke SEMUA profil game sekarang?':'Terbitkan kartu ini?',async d=>{
+    if(!jpg)throw Error('Tunggu pratinjau foto.')
+    delete d.photo;return {...d,rank:+d.rank,jpg}
+   })
+   desk.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>task(async()=>{const o=cfg.cards[b.dataset.tog];await call('toggle',{uid:crypto.randomUUID(),active:!o.active,id:o.id});await draw()}))
+  }else if(view==='Event'){
+   const x=boostAt(cfg,Date.now())
+   desk.innerHTML=`<h2>Bonus global</h2><p>${x.luck}× luck · ${x.income}× pendapatan ${x.endms?'sampai '+new Date(x.endms).toLocaleString('id-ID'):''}</p>
+   <form id="bonus" class="stack">${num('luck','Pengali luck',2,1,10000)}${num('income','Pengali pendapatan',1,1,10000)}${num('minutes','Durasi (menit)',60,1,10080)}
+   <small>Event baru mengganti yang berjalan. Luck meningkatkan bobot rarity dan kartu khusus, bukan jaminan hasil.</small><button>Mulai event</button></form><button class="muted" id="stop">Hentikan event</button>`
+   bind('bonus','boost','Ganti bonus semua pemain sekarang?')
+   $('stop').onclick=()=>task(async()=>{await call('boost',{uid:crypto.randomUUID(),minutes:0,income:1,luck:1});await draw()})
+  }else{
+   desk.innerHTML=`<h2>Pesan global Playland</h2><form class="stack" id="post">${input('msg','Pengumuman','maxlength="240"') }${num('minutes','Durasi (menit)',30,1,10080)}<button>Siarkan</button></form><button class="muted" id="stop">Tarik pengumuman</button>`
+   bind('post','say','Umumkan kepada semua pemain?')
+   $('stop').onclick=()=>task(async()=>{await call('clear',{uid:crypto.randomUUID()});notice('Pengumuman ditarik.')})
+  }
+ }
+ main.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;task(draw)})
+ await draw()
+}
+
+const localMode=false,tracks={'menu': '/menu.mp3', 'roll': '/roll.mp3'}
+const sound=(()=>{
+ let ctx,bgm,vol=+(localStorage.getItem('tdvol')??32),fx=+(localStorage.getItem('tdfx')??65),mix,beat=0
+ const music=page==='roll'?'roll':page==='rimba'||page==='admingame'?null:'menu'
+ function unlock(){
+  try{
+   if(!ctx){ctx=new AudioContext();mix=ctx.createGain();mix.connect(ctx.destination)}
+   mix.gain.value=.6
+   ctx.resume().catch(()=>{})
+   if(music&&vol&&!document.hidden){
+    if(!bgm){bgm=new Audio(tracks[music]);bgm.loop=true}
+    bgm.volume=vol/100
+    if(bgm.paused)bgm.play().catch(()=>{})
+   }else bgm?.pause()
+  }catch{}
+ }
+ function tone(hz,d=.15,start=0,type='sine',amp=.18,end=hz,song=false){
+  if(!ctx||document.hidden||!(song?vol:fx))return
+  const t=ctx.currentTime+start,o=ctx.createOscillator(),g=ctx.createGain()
+  o.type=type;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(end,t+d)
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(amp*(song?vol:fx)/100,t+.009);g.gain.exponentialRampToValueAtTime(.0001,t+d)
+  o.connect(g).connect(mix);o.start(t);o.stop(t+d+.01)
+ }
+ function play(name,r=0){
+  if(!ctx||!fx)return
+  const notes={roll:[240,320,480,640,860],buy:[523,784,1046],place:[440,660],claim:[960,1440,1920,1440,1920],level:[392,523,659,784,1047],skill:[330,494,659,988,1318],quest:[523,659,784,1047,1568],remove:[660,440],release:[820,520,310],new:[330,495],answer:[440,554,660],swap:[560,720],heal:[330,392,494,660],craft:[740,493,987],enter:[392,294],tear:[460,920,1380]}
+  if(name==='card'){
+   const song=[[440,660],[523,784],[554,830,1108],[440,554,659,880],[392,494,587,784,1175],[294,440,587,698,880,1175,1760],[277,415,554,659,831,1109,1319,1661],[392,494,587,784,988,1175,1568,1976,2349]][r]
+   song.forEach((f,i)=>{tone(f,.52,.25+i*.083,'triangle',.32);if(r>=5)tone(f/2,.76,.34+i*.083,'sine',.25)})
+   if(r>=3)tone(185,.6,.18,'sine',.48,44)
+   if(r>=5){[1,1.5,2,3].forEach(x=>tone(song[0]*x,1.55,.85,'triangle',.23));for(let i=0;i<(r-4)*7;i++)tone(1230*2**(i%6/6),.3,.84+i*.049,'sine',.085)}
+  }else if(notes[name])notes[name].forEach((n,i)=>tone(n,.3,i*(name==='roll'?.042:.078),'triangle',.32))
+  else if(name==='rip'||name==='chop'||name==='slash'){
+   for(let j=0;j<9;j++)tone(200+Math.random()*1700,.052,.011*j,'sawtooth',.045,75)
+   tone(name==='chop'?200:640,.13,0,'triangle',.32,68)
+  }else if(['hurt','boss','roar','kill'].includes(name)){tone(170,.36,0,'sawtooth',.18,38);tone(100,.58,.02,'sine',.42,32);if(name==='boss'||name==='roar')for(let j=0;j<6;j++)tone(250-j*22,.62,j*.12,'triangle',.34,41)}
+  else tone(700,.07,0,'sine',.14,420)
+ }
+ function melody(fight=false){
+  if(!ctx||!vol)return
+  const k=beat++%32,f=fight?147:196,scale=fight?[0,2,3,7,8]:[0,2,4,7,9]
+  const note=i=>f*2**(scale[i]/12)
+  if(k%4===0)tone(note([0,3,4,1,0,4,3,0][k/4])/2,1.45,0,'triangle',.3,undefined,true)
+  const i=[0,2,3,4,3,-1,2,1,0,-1,1,3,2,1,-1,-1,3,4,3,1,0,-1,2,4,3,1,2,1,0,-1,-1,-1][k]
+  if(i>=0){tone(note(i)*2,.71,0,'sine',.31,undefined,true);tone(note(i)*4,.19,0,'triangle',.1,undefined,true)}
+  if(fight)tone(108,.22,0,'triangle',.26,47,true)
+ }
+ const btn=document.createElement('button'),panel=document.createElement('dialog')
+ btn.className='audioBtn';btn.textContent='♫';btn.title='Atur suara'
+ panel.className='soundBox';panel.innerHTML=`<h2>Suara</h2><label>Musik<input type="range" value="${vol}" id="bgv"></label><label>Efek<input type="range" value="${fx}" id="fxv"></label><button>Tutup</button>`
+ $('theme').before(btn);document.body.append(panel)
+ btn.onclick=()=>{unlock();panel.showModal()}
+ panel.querySelector('button').onclick=()=>panel.close()
+ $('bgv').oninput=e=>{vol=+e.target.value;localStorage.setItem('tdvol',vol);unlock()}
+ $('fxv').oninput=e=>{fx=+e.target.value;localStorage.setItem('tdfx',fx);play('click')}
+ document.addEventListener('pointerdown',unlock,true);document.addEventListener('keydown',unlock,true)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){bgm?.pause();ctx?.suspend()}else if(ctx)unlock()})
+ if(music&&vol&&navigator.userActivation?.hasBeenActive)unlock()
+ return {play,melody,settings:()=>btn.click()}
+})()
+
+
+let synced=false,lastBoost;let cfg={cards:[],events:[]},version,after=0,polling=false
+const label=c=>esc(c.custom?.label||personFor(c.member).label||ranks[c.rank])
+const liveRate=(s,c)=>rate(s,c)*boostAt(cfg,time()).income
+function catalogue(){
+ for(const o of cfg.cards){
+  if(!roster.some(x=>x.id===o.id))roster.push(o)
+ }
+}
+const observer=new IntersectionObserver(entries=>entries.forEach(({target:t,isIntersecting:seen})=>{
+ if(!seen)return
+ observer.unobserve(t)
+ const id=t.dataset.photo
+ if(embedded[id]){t.src=embedded[id];return}
+ fetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1'},body:JSON.stringify({action:'image',id})}).then(r=>r.json()).then(o=>{if(o.jpg)t.src=embedded[id]=o.jpg}).catch(()=>{})
+}))
+const watchPhotos=()=>document.querySelectorAll('img[data-photo]:not([src])').forEach(el=>observer.observe(el))
+new MutationObserver(watchPhotos).observe(main,{childList:true,subtree:true})
+const feed=document.createElement('div')
+feed.className='feed';feed.setAttribute('aria-live','polite');document.body.append(feed)
+function flash(msg,kind){
+ const el=document.createElement('p');el.textContent=msg;el.className=kind
+ feed.append(el);if(feed.children.length>3)feed.firstChild.remove()
+ setTimeout(()=>el.remove(),kind==='admin'?12000:5500)
+}
+async function pulse(){
+ if(localMode||!me?.u||document.hidden||polling||busy||lock)return
+ polling=true
+ try{
+  const r=await api('pulse',{after})
+  if(lock||busy)return
+  for(const item of r.news){after=Math.max(after,item.id);flash(item.msg,item.kind)}
+  const refresh=version!==r.version
+  if(synced&&refresh&&!localMode)flash('Pengaturan kartu atau event telah diperbarui.','admin')
+  synced=true
+  if(refresh){cfg=await api('config');catalogue();version=r.version}
+  if(busy||lock)return
+  const dirty=r.balance!==me.u.balance||lastBoost!==boostAt(cfg,time()).endms;lastBoost=boostAt(cfg,time()).endms
+  me.u.balance=r.balance
+  if(page==='rimba')return
+  if(r.rev!==rev){
+   const x=await api('me')
+   if(!x.u||x.name!==me.name||lock||busy)return
+   me=x;applyData(x.u.games.studio,x.now)
+   flash('Koleksi diperbarui. Cek plot dan kartu cadangan.','admin')
+  }else if(!dirty&&!refresh)return
+  if(page==='roll'){
+   if(!$('panel')?.open)game()
+   else $('panel').addEventListener('close',()=>{if(!lock&&!busy)game()},{once:true})
+  }
+  if(dirty&&['tebak','puzzle','brewek'].includes(page)){
+    const a=main.querySelector('.gamebar a:last-child');if(a)a.textContent='Misi · '+r.balance+' ★'
+  }
+  if(page==='piko'){lobby();if(localMode)photoTools()}
+  if(page==='bintang'&&dirty)await shop()
+ }catch{}finally{polling=false}
+}
+if(!localMode&&page!=='admingame'){setInterval(pulse,6000);window.addEventListener('focus',pulse)}
+function packMarkup(g){
+ return `<div class="envelope" id="envelope">
+ <div class="pull">${artCard({member:g.member,rank:personFor(g.member).rank??0})}</div>
+ <div class="wrap"><div class="seal"></div><div class="foilLogo">TD <span>STUDIO</span></div><div class="foilStar">✦</div><b>Afterglow</b><small>PHOTO SERIES &nbsp; / &nbsp; 01</small><small>1 PHOTO CARD</small></div>
+ <div class="tearline"></div><div class="notch">➜</div>
+ </div><p id="helpPack">Geser segel atas dari kiri ke kanan.</p><button class="muted sub" id="assist">Buka segel</button>`
+}
+function bindPack(g,submit){
+ const pack=$('envelope'),btn=$('assist')
+ let cut=Math.min(1,(g.cuts?.[0]||0)/100),lift=0,grab=null,saved=cut===1,finished=false
+ const paint=()=>{
+  pack.style.setProperty('--cut',cut*100+'%')
+  pack.style.setProperty('--lift',lift*100+'%');pack.style.setProperty('--fade',Math.max(0,(lift-.56)/.44))
+  pack.classList.toggle('unsealed',cut===1)
+  btn.textContent=cut===1?'Tarik kartu':'Buka segel'
+  if(cut===1)$('helpPack').textContent='Tarik kartunya ke atas!'
+ }
+ function seal(){
+  if(saved||lock)return
+  saved=true;cut=1;paint();sound.play('rip')
+  submit({op:'rip',cuts:[100,0,0,0,0,0,0]})
+ }
+ function finish(){
+  if(lock||finished)return
+  finished=true;lift=1;paint();sound.play('tear')
+  setTimeout(()=>submit({op:'rip',cuts:Array(7).fill(100)}),400)
+ }
+ btn.onclick=()=>saved?finish():seal()
+ pack.onpointerdown=e=>{
+  if(lock||finished||!e.isPrimary)return
+  const r=pack.getBoundingClientRect()
+  if(!saved&&(e.clientY>r.top+r.height*.29||e.clientX>r.left+r.width*(cut+.32)))return
+  grab={x:e.clientX,y:e.clientY,r,start:cut};pack.setPointerCapture(e.pointerId)
+ }
+ pack.onpointermove=e=>{
+  if(!grab||!e.isPrimary)return
+  if(saved)lift=Math.max(0,Math.min(1,(grab.y-e.clientY)/grab.r.height*2.6))
+  else{
+   const p=cut;cut=Math.min(1,Math.max(cut,grab.start+(e.clientX-grab.x)/grab.r.width*1.25))
+   if(Math.floor(cut*6)>Math.floor(p*6))sound.play('rip')
+  }
+  paint()
+ }
+ pack.onpointerup=pack.onpointercancel=pack.onlostpointercapture=()=>{
+  if(!grab)return
+  grab=null
+  if(saved&&lift>.52)return finish()
+  if(!saved&&cut>.83)return seal()
+  lift=0;paint()
+ }
+ paint()
+}
+
+// Original isometric pixel scenery, drawn in integer world pixels.
+function scene(canvas){
+ const ctx=canvas.getContext('2d',{alpha:false})
+ let c=ctx,W,H,T,meX,meY,room,frame=0
+ const cache=new Map()
+ function box(x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h))}
+ function oval(x,y,a,b,col){
+  for(let j=-b;j<=b;j++){
+   const d=Math.round(a*Math.sqrt(1-(j/(b+.35))**2));box(x-d,y+j,2*d+1,1,col)
+  }
+ }
+ function diamond(x,y,w,h,col){for(let j=-h;j<h;j++){const d=Math.round(w*(1-Math.abs(j+.5)/h));box(x-d,y+j,d*2,1,col)}}
+ function line(x,y,u,v,col,w=1){const n=Math.max(Math.abs(u-x),Math.abs(v-y),1);for(let i=0;i<=n;i++)box(x+(u-x)*i/n,y+(v-y)*i/n,w,w,col)}
+ function stamp(id,w,h,x,y,fn){
+  if(!cache.has(id)){
+   const img=document.createElement('canvas');img.width=w;img.height=h
+   const tmp=c;c=img.getContext('2d');fn();c=tmp;cache.set(id,img)
+  }
+  c.drawImage(cache.get(id),Math.round(x),Math.round(y))
+ }
+ function pos(x,y){return [Math.round(W/2+16*(x-y-meX+meY)),Math.round(H*.52+8*(x+y-meX-meY)-(room<0?(elevation(x,y)-elevation(meX,meY))*5:0))]}
+ const green=['#669852','#72a156','#7ba658','#6b9b50'],sun=['#a3bc61','#b3c966','#d0d973','#99ba51']
+ function tile(x,y){
+  const [a,b]=pos(x,y),g=room<0?ground(x,y):'floor'
+  if(a< -18||a>W+18||b< -24||b>H+12)return
+  const seed=Math.floor(hash(y,x+101)*12),high=y<15,shade=hash(x+2,y+1)>.6
+  stamp(g+seed+high,34,27,a-17,b-8,()=>{
+   let col=g==='path'?['#deb379','#e4bd84','#edca92'][seed%3]:g==='water'?'#2d9290':g==='bridge'?'#ba7044':g==='rock'?'#918b88':g==='edge'?'#385b53':g==='floor'?'#c58a57':g==='rice'?'#86aa44':high?'#88906d':green[seed%4]
+   if(high)for(let j=6;j>0;j--)diamond(17,8+j,16,8,'#685758')
+   diamond(17,8,16,8,col)
+   for(let i=0;i<8;i++){
+    let dx=Math.floor(hash(i,seed)*18)-9,dy=Math.floor(hash(seed,i)*7)-3
+    box(17+dx,8+dy,i%3+1,1,i%2?'#fff5ad42':'#2939412b')
+   }
+   if(g==='floor'||g==='bridge'){line(1,8,16,15,'#8f5336');line(17,0,32,7,'#e7ab6a');line(9,12,24,5,'#57394155')}
+   if(g==='grass'||g==='rice'){
+    for(let j=0;j<(g==='rice'?5:2);j++){
+     const m=10+j*3,n=8+(j%2)*2
+     box(m,n,4,1,'#548045');box(m+1,n-3,1,3,'#a9cc59');box(m+3,n-2,1,2,'#c6d876')
+     if(seed===1)box(m+1,n-4,2,2,j?'#fff7c5':'#f5b0a1')
+    }
+   }
+  })
+  if(g==='water'){box(a+Math.sin(T/600+y)*6,b,6,1,'#96e2ce');box(a-7,b+3,3,1,'#53b8b1')}
+ }
+ function tree(a,b,n){
+  stamp('tree'+n,64,78,a-32,b-69,()=>{
+   oval(31,67,24,7,'#123b3466');box(26,32,12,35,'#4d3730');box(28,39,5,27,'#935634');box(28,53,2,9,'#c38149')
+   line(30,53,14,40,'#563632',4);line(34,48,45,35,'#573a31',4)
+   const colors=[['#224d43','#276046','#458146','#78a74c','#b2ce60'],['#154847','#195847','#277451','#4a9854','#88bd53'],['#503932','#903f29','#c05b2f','#e68d39','#ffcf63'],['#233f46','#335849','#416a50','#619053','#9cb95a']][n%4]
+   for(const [x,y,r] of [[33,38,20],[18,35,15],[47,31,14],[29,23,20],[32,14,12]]){
+    oval(x,y+3,r,Math.floor(r*.72),colors[0]);oval(x,y,r-1,Math.floor(r*.73),colors[1])
+    for(let i=0;i<29;i++){
+     const dx=Math.floor((hash(i+x,y+n)*2-1)*(r-3)),dy=Math.floor((hash(i+y,x)*2-1)*Math.sqrt(r*r-dx*dx)*.62)
+     oval(x+dx,y+dy,2+i%4,2,colors[dy>4?1:dy+dx*.38< -6?3:2])
+     if(dy+dx*.3< -4)box(x+dx-2,y+dy-1,3,2,colors[4])
+    }
+   }
+  })
+ }
+ function house(a,b,j){
+  const roof=['#933e31','#aa4733','#2f6d69','#514957','#963939','#a76130'][j]
+  stamp('house'+j,132,112,a-67,b-87,()=>{
+   diamond(66,79,63,30,'#28393466')
+   for(let i=0;i<48;i++){
+    const y=31+Math.floor(i/2)
+    box(16+i,y,1,39,i%9<2?'#6b3a29':'#d69b58')
+    box(64+i,55-Math.floor(i/2),1,39,i%9<2?'#522e2c':'#935334')
+    box(16+i,y+34,1,4,'#69372b');box(64+i,89-i*.5,1,4,'#452c2c')
+   }
+   for(const x of [22,44,79,94]){
+    const y=x<64?44+(x-16)*.5:67-(x-64)*.5
+    box(x,y,12,15,'#512d28');box(x+2,y+2,8,10,'#ffd56a');box(x+5,y+2,2,11,'#744231');box(x+1,y+6,10,2,'#744231')
+   }
+   box(48,62,16,26,'#4d3129');box(51,64,10,23,'#794333');box(58,77,2,2,'#ffc355')
+   for(let i=0;i<59;i++){
+    const x=6+i,y=34+i*.48
+    box(x,y-8,1,13,'#442739');box(65+i,53-i*.48,1,12,'#442739')
+   }
+   for(let i=0;i<29;i++){
+    const x=34-i,y=6+i
+    line(x,y,x+58,y+28,i%5===0?'#662f2e':roof,3)
+    
+    if(i%4===0)line(x,y,x+57,y+28,j===2?'#76a990':'#e1864a')
+   }
+   line(33,4,93,33,'#592e2d',4);line(33,3,93,32,'#f6af62',2)
+   line(6,35,64,63,'#f3aa54',2);line(64,63,123,34,'#c57c46',2)
+   for(let i=0;i<=29;i++)line(93-i,34+i,93+i,34,i%5?'#864332':'#572e2a',2)
+   line(92,33,64,62,'#efb765',2);line(92,33,121,34,'#dc8846',2)
+   if(j===4){line(92,30,92,4,'#40282f',2);box(94,5,18,6,'#c33e33');box(94,11,18,6,'#ffeec6')}
+   for(const x of [16,66]){const y=44+(x-16)*.49;box(x,y,1,8,'#4a2d2d');oval(x,y+10,4,5,'#cf3d21');box(x-2,y+7,4,6,'#ffba42')}
+   if(j===5)for(let i=0;i<12;i++)box(12+i*4,48+i*2,4,9,i%2?'#ffdb88':'#447864')
+  })
+ }
+ const skin=['#c84236','#327596','#734f95','#d78236','#518955','#9d5159']
+ function actor(x,y,j,walk=false,blade=0){
+  const foot=walk?Math.round(Math.sin(T/65)*2):0,cloth=skin[j%6]
+  oval(x,y,8,3,'#1e302e66');y-=Math.abs(foot)>1?1:0
+  box(x-5,y-6+foot,4,6,'#3f2c2c');box(x+1,y-6-foot,4,6,'#3f2c2c')
+  box(x-6,y-14,12,10,'#382833');box(x-5,y-14,10,8,cloth);box(x-5,y-8,10,2,'#ffce6d')
+  box(x-8,y-13,3,6,cloth);box(x+5,y-13,3,6,cloth);box(x-8,y-9,3,3,'#efa461');box(x+6,y-9,3,3,'#efa461')
+  oval(x,y-19,8,7,'#332533');box(x-6,y-21,12,8,'#f1ab71');box(x-3,y-20,9,6,'#ffcf93')
+  box(x-7,y-24,14,5,'#422838');box(x-6,y-22,5,5,'#422838');box(x-5,y-24,7,2,'#734438')
+  box(x-2,y-18,2,3,'#221d2a');box(x+4,y-18,2,3,'#221d2a')
+  if(j===1){box(x-8,y-23,16,3,'#f1bc44');box(x-9,y-25,17,2,'#d95331')}
+  else if(j>2){oval(x,y-24,11,3,'#855136');oval(x,y-25,10,3,'#e7ae55');oval(x,y-28,5,2,'#ffe084')}
+  else{oval(x-6,y-25,4,4,'#332533');box(x-8,y-23,5,3,cloth);box(x-6,y-24,2,2,'#ffdf76')}
+  if(j<3){
+   const L=[7,10,11,16][blade],color=['#c3d7c3','#eafafa','#ff9b3b','#64f1e3'][blade]
+   line(x+7,y-8,x+8+L,y-12-L,'#493641',3)
+   line(x+8,y-9,x+9+L,y-13-L,color,blade===3?1:2)
+   line(x+6,y-13,x+12,y-8,'#eab347',1)
+   if(blade>=2)box(x+9+L,y-13-L,3,3,'#fffdbc')
+  }
+ }
+ function mob(x,y,b,s){
+  const boss=b.k>=5,k=b.k,R=boss?19:k===0?5:9,col=b.red>=s.t?'#fff4dc':['#ffefcd','#774434','#6ea940','#904256','#70475b','#26796c','#9e3529','#bf692a','#306c87','#468048'][k]
+  oval(x,y,R+3,4,'#1b304066');y-=R+Math.round(Math.sin(T/230+b.id)*1.5)
+  if(k===0){box(x,y-8,3,4,'#c03d30');box(x+4,y,5,3,'#ffac26')}
+  if(boss){
+   for(const side of [-1,1]){
+    line(x+side*12,y-7,x+side*24,y-25,'#3d2943',5)
+    line(x+side*12,y-7,x+side*24,y-26,'#ffcd72',3)
+    for(let i=0;i<4;i++)line(x+side*12,y+7,x+side*(29+i*2),y-15+i*6,'#513044',4)
+   }
+  }
+  oval(x,y,R+1,R,'#322837');oval(x,y,R,R-1,col)
+  oval(x-2,y-R*.6,Math.ceil(R*.61),Math.ceil(R*.23),'#fff2be55')
+  for(const d of [-1,1]){
+   box(x+d*R*.47-1,y-2,boss?5:2,boss?6:3,k<2?'#302635':'#ffe275')
+   if(boss){box(x+d*R*.47,y,2,4,'#de5334');line(x+d*9,y-3,x+d*16,y-8,'#38243d',3)}
+  }
+  if(k===1||k===3){
+   for(const side of [-1,1]){box(x+side*6-1,y-10,4,5,col);box(x+side*7,y+4,2,4,'#fff0c4')}
+  }
+  if(k===2){line(x,y-7,x-4,y-13,'#225737',2);oval(x-5,y-13,3,2,'#d8e25d')}
+  if(k===4){for(let j=-2;j<=2;j++)box(x+j*3,y-9-Math.abs(j),2,5,'#ff7542');box(x-3,y+2,7,1,'#ffae4e')}
+  if(boss){
+   const hue=['#42c59b','#ff7933','#ffdb6c','#61c6df','#9fec50'][k-5]
+   for(let i=-1;i<2;i++)diamond(x+9*i,y-12+Math.abs(i)*2,4,5,hue)
+   for(let d of [-1,1]){line(x+d*12,y+5,x+d*9,y+14,'#fffad7',3);box(x+d*15,y-2,3,7,hue)}
+   if(k===7)for(let j=0;j<5;j++)for(let d of [-1,1])line(x+d*17,y,x+d*(42-j*2),y-20+j*6,hue,3)
+  }
+  if(k===1)box(x-4,y+2,9,5,'#e49378')
+  if(boss||b.hp<b.max){box(x-R,y-R-7,2*R,3,'#3e2d32');box(x-R,y-R-7,Math.max(0,b.hp/b.max)*R*2,2,'#ff7863')}
+ }
+ function label(x,y,str){
+  c.font='bold 9px monospace';c.textAlign='center';const w=c.measureText(str).width
+  box(x-w/2-3,y-9,w+6,12,'#2e2026da');c.fillStyle='#ffe2a1';c.fillText(str,x,y)
+ }
+ function interior(j){
+  for(let i=1;i<=9;i++)for(let k=1;k<=9;k++)tile(i,k)
+  for(let i=1;i<=9;i++)for(const [a,b] of [[i,1],[1,i]]){
+   const [x,y]=pos(a,b);box(x-12,y-48,24,49,j%2?'#784637':'#865239');box(x-11,y-46,21,39,'#cc925b')
+   if(i%3===0){box(x-7,y-40,14,20,'#493431');box(x-5,y-38,10,14,'#f9cc65');box(x,y-38,1,14,'#543531')}
+  }
+  const [x,y]=pos(5,5)
+  diamond(x,y,49,25,['#865039','#934331','#287568','#50394b','#a74233','#386981'][j]);diamond(x,y,40,20,'#efbc70');diamond(x,y,37,18,'#874436')
+  if(j)actor(...pos(5,2),j+3)
+  for(let i=3;i<=7;i++){
+   const [u,v]=pos(i,3);box(u-11,v-13,23,15,'#60382f');diamond(u,v-14,21,9,j?'#bf7946':'#f3b664')
+   if(j===2||j===1)oval(u,v-19,4,5,j===2?'#68c887':'#ffde86')
+   if(j===3)line(u-6,v-17,u+7,v-23,'#bbe0d8',3)
+   if(j===5)box(u-5,v-23,11,9,'#e99c42')
+  }
+  if(j===4)label(x,y-64,'LURAH')
+  label(...pos(5,10),'Keluar')
+ }
+ function draw(s,T0,px,py,effects,walk){
+  W=canvas.width;H=canvas.height;T=T0;meX=px;meY=py;room=s.room;frame++
+  c.imageSmoothingEnabled=false
+  box(0,0,W,H,room>=0?'#32202b':'#30534c')
+  const items=[],put=(x,y,fn)=>items.push([x+y,fn])
+  if(room>=0)interior(room)
+  else{
+   let r=Math.ceil(W/64+H/32)+3
+   for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
+    const x=Math.floor(px)+i,y=Math.floor(py)+j
+    tile(x,y)
+    if(x<1||y<1||x>62||y>62||s.down[x*100+y]>s.t)continue
+    const [a,b]=pos(x,y)
+    if(a< -50||b< -10||a>W+50||b>H+75)continue
+    const k=objectAt(x,y)
+    if(k==='kayu')put(x,y,()=>{if(b>H*.52&&Math.abs(a-W/2)<27&&b<H*.52+72)c.globalAlpha=.36
+     tree(a,b,Math.floor(hash(y,x)*9));c.globalAlpha=1})
+    if(k==='besi')put(x,y,()=>{oval(a,b,10,5,'#564759');oval(a,b-3,9,6,'#81797f');oval(a-2,b-6,6,3,'#b5afb1');box(a-5,b-8,3,2,'#e8e6cb')})
+    if(k==='daun')put(x,y,()=>{oval(a,b-2,6,4,'#356639');box(a-3,b-6,3,4,'#c8df57');box(a+1,b-7,4,3,'#ffae49')})
+   }
+   buildings.forEach(([x,y,name],j)=>{
+    const [a,b]=pos(x,y)
+    put(x,y,()=>{const hidden=px+py<x+y&&Math.abs(a-W/2)<64&&b>H*.52-15&&b<H*.52+92;if(hidden)c.globalAlpha=.1
+     house(a,b,j);c.globalAlpha=1;if(!hidden)label(a,b-89,name)})
+   })
+   people.forEach(([x,y,name],j)=>put(x,y,()=>{const [a,b]=pos(x,y);actor(a,b,j+3);label(a,b-35,name+(s.done[j]===s.period?'':' !'))}))
+   for(const b of s.beasts)if(b.hp>0){
+    const [x,y]=pos(b.x,b.y)
+    if(b.wind){diamond(...pos(b.target.x,b.target.y),79,39,frame%8<4?'#ff433787':'#ff60374f')}
+    if(x>=-45&&x<W+45&&y>=-30&&y<H+60)put(b.x,b.y,()=>{mob(x,y,b,s);if(b.k>=5)label(x,y-54,b.name)})
+   }
+  }
+  put(px+.2,py,()=>actor(...pos(px,py),s.hero,walk,s.blade))
+  items.sort((a,b)=>a[0]-b[0]).forEach(it=>it[1]())
+  if(room<0){
+   const n=near(s)
+   let marker=n[0]==='door'?buildings[n[2]]:n[0]==='npc'?people[n[2]]:n[0]==='take'?[n[2].x,n[2].y]:null
+   if(marker){const [u,v]=pos(...marker);diamond(u,v-29+Math.sin(T/180)*2,5,4,'#573523');diamond(u,v-30+Math.sin(T/180)*2,4,3,'#ffdf61')}
+  }
+  if(room<0){
+   const night=Math.max(0,-Math.cos(s.t/500))
+   box(0,0,W,H,'rgba(27,26,79,'+night*.48+')')
+   for(let i=0;i<37;i++)box((hash(i)*W+T*.012)%W,(hash(19,i)*H+T*.008)%H,2,1,night>.2?'#ffe98b':'#ffed917e')
+  }
+  for(const e of effects){
+   const t=(T-e.at)/e.life
+   if(t<0||t>1)continue
+   const [a,b]=pos(e.x,e.y)
+   c.globalAlpha=1-t
+   if(e.k==='slash'&&e.damage)label(a,b-26-18*t,'-'+e.damage)
+   if(e.k==='slash')for(let j=0;j<40;j++){const q=j*.066+t*4;box(a+Math.cos(q)*23,b-10+Math.sin(q)*15,4,3,'#fff7c0')}
+   if(e.k==='hurt')box(0,0,W,H,'#e942414a')
+   if(e.k==='boss')for(let j=0;j<96;j++)box(a+Math.cos(j)*84*t,b+Math.sin(j)*39*t,4,3,'#ff723f')
+   for(let i=0;i<(e.k==='boss'?48:14);i++){
+    const d=t*(10+hash(i,5)*(e.k==='boss'?72:25))
+    box(a+Math.cos(i*5)*d,b-12+Math.sin(i*5)*d-t*18,3,3,['heal','level'].includes(e.k)?'#86ffc0':i%2?'#fff1ac':'#ff833c')
+   }
+   c.globalAlpha=1
+  }
+ }
+ return draw
+}
+
+function adventure(){
+ document.body.classList.add("adventure");main.innerHTML=`<section id="world">
+ <canvas id="view"></canvas><div id="hud"></div><div id="rmsg"></div>
+ <div id="playkeys" hidden><div id="pad"><i></i></div><div class="moves"><button id="food">Nasi</button><button id="pot">Jamu</button><button id="use">Aksi</button><button id="hit">⚔</button></div></div>
+ <div class="hudbar"><button id="snd">♫</button><button id="fs">⛶</button><button id="map">Peta</button><button id="bag">Tas</button><button id="pause">Ⅱ</button></div>
+ <section id="overlay"></section></section>`
+ window.addEventListener('beforeunload',e=>{if(!error&&(pending.length||saving)){e.preventDefault();e.returnValue=''}})
+ const canvas=$('view'),draw=scene(canvas),overlay=$('overlay'),pad=$('pad'),keys=new Set()
+ let saved=me.u.games.rimba,w=structuredClone(saved?.state||startWorld(0,time())),last=0,at=0,musicAt=0,x=w.x,y=w.y,room=w.room
+ let playing=false,joystick=-1,hit=false,commands=[],pending=[],saving=null,screen='',error='',nextHero=w.hero
+ const effects=[]
+ function size(){
+  const z=Math.max(1.45,Math.min(3,Math.max(innerWidth/520,innerHeight/400)))
+  canvas.width=Math.round(innerWidth/z);canvas.height=Math.round(innerHeight/z)
+ }
+ size();window.addEventListener('resize',size)
+ function effect(k,p=w,damage=0){
+  if(k==='event'){flash(p.name+' muncul di '+p.area+' ('+p.x+', '+p.y+')!','admin');sound.play('roar');return}
+  sound.play(k)
+  effects.push({k,damage,x:p?.x??w.x,y:p?.y??w.y,at:performance.now(),life:k==='boss'?910:380})
+ }
+ function reset(){keys.clear();joystick=-1;hit=false;pad.firstChild.style.transform='';commands=[]}
+ window.addEventListener('blur',reset)
+ function flush(){
+  if(saving)return saving
+  if(!pending.length||error)return Promise.resolve()
+  const moves=pending.splice(0,50)
+  saving=api('rimba',{rev:saved.rev,moves}).then(r=>{
+   saved=r.data;me.u.balance=r.balance
+   if(r.award)flash('Rimba Laras · +'+r.award+' ★ ke Kios','admin')
+   w=structuredClone(saved.state)
+   for(const c of pending)step(w,c,Math.floor(time()/1800000))
+  }).catch(e=>{error=e.message;menu('error')}).finally(()=>saving=null)
+  return saving
+ }
+ async function sync(){while((saving||pending.length)&&!error)await flush()}
+ function resume(){
+  reset();screen='';playing=true;overlay.hidden=true;$('playkeys').hidden=false;last=performance.now();hud()
+ }
+ function enqueue(cmd){if(commands.length<4)commands.push(cmd)}
+ const bagItems=()=>Object.entries(w.bag).map(([k,v])=>`<span>${k} ×${v}</span>`).join('')
+ const side=()=>w.side?'Untuk '+people[w.side.i][2]+' · '+w.side.n+' '+w.side.k:'Sapa warga bertanda ! untuk tugas tambahan.'
+ const current=()=>eventOf(Math.floor(time()/1800000))
+ function menu(mode){
+  playing=false;reset();hud();screen=mode;overlay.hidden=false;$('playkeys').hidden=true
+  const ev=current(),boss=w.beasts.find(b=>b.id===80&&b.hp>0),j=w.stage
+  const btn=(cmd,l)=>`<button data-r="${cmd}">${l}</button>`
+  let body=''
+  if(mode==='title')body=`<small>TRISHAADAILY &nbsp; / &nbsp; NUSANTARA</small><h1>Rimba<br><em>Laras</em></h1><p>Di balik hutan, pelita terakhir menunggu.</p>
+  ${saved?`<p>${heroes[w.hero][0]} · Lv. ${w.lv} · ${story[j][0]}</p>`:''}
+  ${btn(saved?'resume':'heroes',saved?'Lanjutkan perjalanan':'Mulai perjalanan')}${btn('help','Cara main')}${btn('exit','← Playland')}`
+  else if(mode==='heroes')body=`<h2>Pilih perantau</h2><p>Satu karakter per akun. Pilihan tersimpan setelah kamu mulai.</p>${heroes.map(([n,d],i)=>btn('hero'+i,n+' · '+d)).join('')}${btn('title','Kembali')}`
+  else if(mode==='map')body=`<h2>Peta Laras · ${w.room<0?w.x+', '+w.y:buildings[w.room][2]}</h2><canvas id="chart" width="256" height="256"></canvas>
+  <p>Putih kamu · kuning bangunan · biru warga · merah boss. Atas peta searah gerak ↗ di dunia.</p>
+  <b>${story[j][0]}</b><p>${story[j][1]} Balai desa (34,42). Baya (9,36), Kala (29,6).</p><p>${side()}</p>
+  <p>${ev.name} · ${boss?ev.area+' ('+ev.x+','+ev.y+')':'Tumbang'} · ganti dalam ${Math.ceil((1800000-time()%1800000)/60000)} menit</p>${btn('resume','Tutup')}`
+  else if(mode==='bag')body=`<h2>${heroes[w.hero][0]} · Lv. ${w.lv}</h2><p>${w.cash} keping · ${w.xp}/${w.lv*36} XP · ${w.kills} monster</p>
+  <p>${['Parang','Golok baja','Keris bara','Tombak naga'][w.blade]} · Pelindung +${w.armor*4}</p>
+  <div class="stock">${bagItems()}</div><h3>Racik & tempa</h3>
+  ${recipes.map(([name,need,k,n],i)=>btn('c'+i,name+' · '+Object.entries(need).map(([k,n])=>n+' '+k).join(', '))).join('')}
+  ${btn('home','Pulang ke pondok (jeda 30 dtk)')}${btn('resume','Tutup')}`
+  else if(mode==='help')body=`<h2>Bekal perantau</h2><p>Pakai WASD, panah atau stik sentuh. Tahan Spasi atau ⚔ untuk menyerang sasaran terdekat. E untuk berinteraksi. Q makan, R minum jamu, B tas, M peta.</p>
+  <p>Dekati sisi kiri bawah rumah, lalu pilih Masuk. Dekati meja untuk transaksi, jalan ke depan untuk keluar. Mulai dari Balai desa di bawah layar, sedikit ke kiri.</p><p>Tebang dan tambang dari samping. Berburu ayam atau babi menghasilkan daging. Masak di Tas. Hindari bidang merah sebelum serangan boss. Kalau tumbang, 10% keping hilang.</p>
+  <p>Event berganti setiap setengah jam. Gunakan Jeda lalu Simpan sebelum keluar.</p>${btn(saved?'pause':'title','Kembali')}`
+  else if(mode==='error')body=`<h2>Sinkronisasi terhenti</h2><p>${esc(error)} Progres terakhir yang dikonfirmasi tetap tersimpan.</p>${btn('reload','Muat ulang')}`
+  else body=`<h2>Istirahat</h2><p>${story[j][1]}</p><p>${side()}</p>${btn('resume','Lanjut')}${btn('map','Peta & misi')}${btn('help','Cara main')}${btn('title','Simpan & menu utama')}${btn('exit','Simpan & kembali ke Playland')}`
+  overlay.className=mode
+  overlay.innerHTML=`<div class="wood">${body}</div>`
+  if(mode==='map'){
+   const c=$('chart').getContext('2d')
+   function dot(x,y,col,r=2){c.fillStyle=col;c.fillRect(x*4-r+2,y*4-r+2,r*2,r*2)}
+   for(let i=0;i<64;i++)for(let k=0;k<64;k++)dot(i,k,({water:'#288597',path:'#d6b772',rock:'#8d8479',bridge:'#a65d3a'})[ground(i,k)]||'#477458')
+   buildings.forEach(([x,y])=>dot(x,y,'#ffd444',5));people.forEach(([x,y])=>dot(x,y,'#70eafe',3));w.beasts.filter(b=>b.hp>0&&b.k>=5).forEach(b=>dot(b.x,b.y,'#ff6851',5))
+   dot(...(w.room<0?[w.x,w.y]:buildings[w.room].slice(0,2)),'white',4)
+  }
+  if(mode!=='error')flush()
+ }
+ overlay.onclick=async e=>{
+  const op=e.target.dataset.r
+  if(!op||overlay.inert)return
+  if(op==='reload')return location.reload()
+  sound.play('click')
+  if(op.startsWith('hero')&&op.length===5){
+   overlay.inert=true
+   try{nextHero=+op[4];const r=await api('rimba',{hero:nextHero,rev:0});saved=r.data;w=structuredClone(saved.state);resume();effect('level')}
+   catch(e){error=e.message;menu('error')}finally{overlay.inert=false}return
+  }
+  if(op==='title'||op==='exit'){overlay.inert=true;await sync();overlay.inert=false;if(error)return}
+  if(op==='exit'){if(localMode){location.hash='/piko';return}location.href='/piko';return}
+  if(op==='resume')return resume()
+  if(op==='home'||/^c\d/.test(op)){resume();enqueue(op);return}
+  menu(op)
+ }
+ $('snd').onclick=()=>{if(playing)menu('pause');sound.settings()}
+ $('fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{flash('Gunakan mode layar penuh browser.','admin')}}
+ for(const k of ['pause','bag','map'])$(k).onclick=()=>{if(saved&&!error)menu(k)}
+ for(const k of ['use','food','pot'])$(k).onclick=()=>enqueue(k)
+ $('hit').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);hit=true;enqueue('hit')}
+ $('hit').onpointerup=$('hit').onlostpointercapture=()=>hit=false
+ function stick(e){
+  const r=pad.getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2
+  const m=Math.atan2(b,a)
+  joystick=Math.hypot(a,b)>7?(Math.round(m*4/Math.PI)+10)%8:-1
+  pad.firstChild.style.transform=`translate(${Math.cos(m)*28}px,${Math.sin(m)*28}px)`
+ }
+ pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);stick(e);if(joystick>=0)enqueue("m"+joystick)}
+ pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))stick(e)}
+ pad.onlostpointercapture=()=>{joystick=-1;pad.firstChild.style.transform=''}
+ document.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]')||!saved||error)return
+  const k=e.key.toLowerCase()
+  if(!e.repeat&&k==='escape')return playing?menu('pause'):resume()
+  if(!playing)return
+  if(k===' '||k.startsWith('arrow'))e.preventDefault()
+  if(!e.repeat&&["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"].includes(k)){keys.add(k);if(!commands.length)enqueue(command())}else keys.add(k)
+  if(!e.repeat){if(k==='m'||k==='b')menu(k==='m'?'map':'bag')
+   if(['e','q','r',' '].includes(k))enqueue(({e:'use',q:'food',r:'pot',' ':'hit'})[k])
+  }
+ })
+ document.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)menu('pause')})
+ function command(){
+  if(commands.length)return commands.shift()
+  const has=(a,b)=>+(keys.has(a)||keys.has(b))
+  const u=has('d','arrowright')-has('a','arrowleft'),v=has('s','arrowdown')-has('w','arrowup')
+  if(hit||keys.has(' '))return 'hit'
+  if(u||v)return 'm'+((Math.round(Math.atan2(v,u)*4/Math.PI)+10)%8)
+  return joystick>=0?'m'+joystick:'idle'
+ }
+ function hud(){
+  const b=w.room<0&&w.beasts.find(b=>b.k>=5&&b.hp>0&&gap(w,b)<8)
+  $('hud').hidden=!playing;$('rmsg').hidden=!playing
+  if(!playing)return
+  $('hud').innerHTML=`<b>${heroes[w.hero][0]} · Lv.${w.lv} &nbsp; ★ ${me.u.balance}</b>
+  <div><i style="width:${w.life*100/maxlife(w)}%"></i></div><div><i style="width:${w.hunger}%"></i></div>
+  <small>HP ${w.life} · Kenyang ${w.hunger}%</small>
+  <p>${w.room<0?zone(w.x,w.y)+' · '+w.x+','+w.y:buildings[w.room][2]}<br>${story[w.stage][0]} · ${saving?'Sinkron…':pending.length?'…':'✓'}</p>`
+  $('rmsg').textContent=w.t-w.msgAt<22?w.message:b?b.name+' · '+b.hp+'/'+b.max+' HP':story[w.stage][1]
+  $('use').textContent=near(w)[1];$('food').textContent='Nasi '+w.bag.nasi;$('pot').textContent='Jamu '+w.bag.jamu
+ }
+ function loop(now){
+  requestAnimationFrame(loop)
+  if(now-at<30||document.hidden)return
+  at=now
+  if(playing&&now-last>=200&&pending.length<45){
+   last=now
+   const cmd=command(),amount=w.stars
+   step(w,cmd,Math.floor(time()/1800000),effect)
+   pending.push(cmd)
+   if(w.room!==room||gap({x,y},w)>3){room=w.room;x=w.x;y=w.y}
+   if(pending.length>19||w.stars!==amount||['use','pot','food'].includes(cmd)||cmd[0]==='c')flush()
+  }
+  if(now>musicAt){const fight=playing&&w.room<0&&w.beasts.some(b=>b.power&&b.hp>0&&gap(w,b)<5)
+   sound.melody(fight);musicAt=now+(fight?220:385);hud()}
+  while(effects.length&&now-effects[0].at>1000)effects.shift()
+  const walk=Math.abs(w.x-x)+Math.abs(w.y-y)>.13
+  x+=(w.x-x)*.36;y+=(w.y-y)*.36
+  draw(w,now,x,y,effects,walk)
+ }
+ menu('title');requestAnimationFrame(loop)
+}
+
+async function init(){
+ try{
+  me=await api('me')
+  $('out').hidden=!me.name
+  if(!me.u)return gate()
+  if(!localMode){cfg=await api('config');catalogue();setTimeout(pulse,180)}
+  applyData(me.u.games.studio,me.now)
+  if(page==='rimba')return adventure()
+  if(page==='roll'&&location.hash.includes('tasks'))tab='tasks'
+  if(page==='piko')lobby()
+  else if(page==='sela')await sela()
+  else if(page==='bintang')await shop()
+  else game()
+ }catch(e){if(e.status===403&&e.message.startsWith('Akun streaming')){$('out').hidden=false;$('out').textContent='Keluar dari akun streaming'}main.innerHTML='<div class="box stack"><p>'+esc(e.message)+'</p><a href="/streaming">Ke Streaming</a><a href="'+location.pathname+'">Coba lagi</a></div>'}
+}
+$('out').onclick=()=>task(async()=>{await api('logout',{},'stream');location.reload()})
+window.addEventListener('hashchange',()=>location.reload())
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+if(page==='admingame')task(adminGame);else task(init)
+
+
