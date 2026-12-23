@@ -69,6 +69,24 @@ function mediaFields(m){
   used.add(h);return {path:f.path,h}
  })}
 }
+async function relayAdminObs({payload,mac}){
+ const url=liveConfig();
+ ensure(typeof payload==='string'&&payload.length<3500&&typeof mac==='string'&&/^[a-f0-9]{64}$/.test(mac),'Izin OBS tidak lengkap.',403);
+ const expected=createHmac('sha256',E.TD_LIVE_SECRET).update(payload).digest();
+ ensure(timingSafeEqual(expected,Buffer.from(mac,'hex')),'Izin OBS tidak cocok.',403);
+ const {cmd,exp}=JSON.parse(payload);
+ ensure(['status','open','close','scene','mute','unmute'].includes(cmd)&&Number.isSafeInteger(exp)&&exp>Date.now(),'Izin OBS kedaluwarsa atau tidak sesuai. Klik Perbarui.',403);
+ let response,data;
+ try{
+  response=await fetch(url+'/control',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8500),
+   headers:{'Content-Type':'application/json',Origin:'https://trishaa-daily.vercel.app'},body:JSON.stringify({payload,mac})});
+  data=await response.json().catch(()=>null);
+ }catch(e){
+  ensure(false,e.name==='TimeoutError'?'Funnel tidak merespons dalam 8,5 detik.':'Vercel gagal menghubungi Funnel. Periksa TD_LIVE_URL dan launcher.',502);
+ }
+ ensure(response.ok&&data?.ok===true,data?.error||('Funnel mengembalikan HTTP '+response.status+' tanpa respons controller yang valid.'),502);
+ return data;
+}
 function liveConfig(){
  const url=E.TD_LIVE_URL?.replace(/\/$/,'');
  ensure(/^https:\/\/[a-z0-9.-]+$/i.test(url)&&/^[a-f0-9]{64}$/.test(E.TD_LIVE_SECRET||''),'Periksa TD_LIVE_URL dan TD_LIVE_SECRET di Vercel.',503);
@@ -371,6 +389,7 @@ async function run(req,res){
  const limit=async (k,n)=>ensure(await db('rpc/td_limit','POST',{k:hash(k),lim:n}),'Terlalu banyak percobaan. Coba lagi dalam 10 menit.',429);
  if(a.startsWith('admin.')){
   await admin(req);
+  if(a==='admin.obsRelay')return relayAdminObs(b);
   if(a.startsWith('admin.popup.'))return popupAction(a,b,null);
   if(a==='admin.stats')return statReport(b);
   if(a.startsWith('admin.feedback.'))return adminFeedback(a,b);

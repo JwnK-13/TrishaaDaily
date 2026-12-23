@@ -214,11 +214,7 @@ function clearCodes(){$('#codes').value='';$('#newCodes').hidden=true}
 const obsButtons=all('[data-obs]'),obsInfo=$('#obsInfo');
 let obsToken,checking=false,lastGood=0,obsBusy=false;
 async function controller(t){
- const res=await fetch(t.url+'/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(t),signal:AbortSignal.timeout(9500),redirect:'error'}).catch(()=>null);
- if(!res)throw Error('Jalur publik belum merespons. Cek Funnel, TD_LIVE_URL dan domain website di setup.');
- const r=await res.json().catch(()=>({}));
- if(!res.ok||!r.ok)throw Error(r.error||'Controller HTTP '+res.status);
- return r
+ return api('obsRelay',{payload:t.payload,mac:t.mac})
 }
 function displayObsStatus(r){
  const sel=$('#obsScene'),keep=sel.value;
