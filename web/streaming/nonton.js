@@ -606,6 +606,42 @@ function partnerQuality(p,h,H,alive){
   h.on(H.Events.LEVEL_SWITCHED,status)
  }else refresh()
 }
+
+// Playlist HLS dari partner kadang datang tanpa #EXT-X-TARGETDURATION (HTTP 200 tapi tidak lengkap).
+// hls.js menganggap itu error fatal. Di sini playlist diperbaiki dulu, atau dipakai playlist valid terakhir.
+function repairPlaylist(text){
+ if(typeof text!=='string')return null;
+ const t=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+ if(!/^\s*#EXTM3U/.test(t))return null;
+ if(/#EXT-X-STREAM-INF/.test(t))return t;
+ const durations=[...t.matchAll(/#EXTINF:\s*([\d.]+)/g)].map(m=>parseFloat(m[1])).filter(x=>x>0);
+ if(!durations.length)return null;
+ const td=t.match(/#EXT-X-TARGETDURATION:\s*([\d.]+)/);
+ if(td&&parseFloat(td[1])>0)return t;
+ const tag='#EXT-X-TARGETDURATION:'+Math.max(1,Math.ceil(Math.max(...durations)));
+ return t.replace(/^#EXT-X-TARGETDURATION:.*\n?/gm,'').replace(/^(\s*#EXTM3U[^\n]*\n?)/,'$1'+tag+'\n')
+}
+function safePlaylistLoader(H){
+ const Base=H.DefaultConfig.loader,lastGood=new Map();let bad=0,logged=0;
+ return class extends Base{
+  load(context,config,callbacks){
+   const done=callbacks.onSuccess;
+   super.load(context,config,{...callbacks,onSuccess:(response,stats,ctx,details)=>{
+    if(typeof response.data==='string'){
+     const fixed=repairPlaylist(response.data);
+     if(fixed){
+      if(fixed!==response.data.replace(/\r\n?/g,'\n')&&logged++<3)console.warn('[Partner] Playlist diperbaiki (target duration hilang).');
+      lastGood.set(context.url,fixed);bad=0;response.data=fixed
+     }else if(lastGood.has(context.url)&&bad<6){
+      bad++;if(logged++<3)console.warn('[Partner] Playlist tidak valid, memakai playlist terakhir yang valid.');
+      response.data=lastGood.get(context.url)
+     }
+    }
+    done(response,stats,ctx,details)
+   }})
+  }
+ }
+}
 function partnerEstimate(){
  const net=navigator.connection;
  if(net?.saveData||['2g','slow-2g'].includes(net?.effectiveType))return 180000;
@@ -616,6 +652,7 @@ function partnerEstimate(){
 
 let partnerRoom=null;
 function releasePartner(p){
+ clearTimeout(p.retryTimer);p.retryTimer=null;
  p.abort?.abort();p.engine?.destroy();p.engine=null;
  $('#tdLevels').hidden=true;$('#tdResolution').onchange=null;
  if(p.node)p.node.onresize=p.node.onloadedmetadata=null;
@@ -650,7 +687,7 @@ function partnerScreen(d){
  }
  if(switching&&preferred)void startPartner(p,d.primary,preferred,true)
 }
-async function startPartner(p,n,btn,automatic=false){
+async function startPartner(p,n,btn,automatic=false,attempt=0){
  if(p!==partnerRoom||btn.disabled)return;
  releasePartner(p);
  const abort=p.abort=new AbortController(),alive=()=>partnerRoom===p&&!abort.signal.aborted;
@@ -723,13 +760,33 @@ async function startPartner(p,n,btn,automatic=false){
    if(signed&&!info.play_key)throw Error('Kunci sesi tidak tersedia.');
    const src=checked(playlist,base);
    const h=p.engine=new H({startLevel:-1,abrEwmaDefaultEstimate:partnerEstimate(),abrBandWidthFactor:0.85,abrBandWidthUpFactor:0.7,
-    maxBufferLength:40,maxMaxBufferLength:90,maxBufferSize:64000000,backBufferLength:20,
+    maxBufferLength:40,maxMaxBufferLength:90,maxBufferSize:64000000,backBufferLength:20,pLoader:safePlaylistLoader(H),
     xhrSetup(xhr,url){
      if(info.play_key&&new URL(url,src).origin===new URL(src).origin)xhr.setRequestHeader('X-Play-Key',info.play_key)
     }});
    partnerQuality(p,h,H,alive);
    h.on(H.Events.ERROR,(_,e)=>{
     if(!alive()||p.engine!==h||!e.fatal)return;
+    if((n==='2'||n==='3')&&e.details==='levelParsingError'){
+     const status=Number(e.response?.code||e.networkDetails?.status||0);
+     const reason=String(e.reason||e.error?.message||'');
+     const kind=/target.?duration/i.test(reason)?'Durasi playlist tidak valid':
+      /no segments|empty playlist/i.test(reason)?'Playlist kosong':
+      /extm3u|delimiter/i.test(reason)?'Format playlist tidak valid':'Playlist gagal dibaca';
+     const tag=kind+(status>0?' (HTTP '+status+')':'');
+     if(attempt>=2||status===401||status===403){
+      fail(tag+'. Pilih Server 1 jika tersedia.');return
+     }
+     const muted=node.muted;
+     releasePartner(p);
+     box.hidden=true;black.hidden=false;black.textContent='Menyambungkan kembali…';
+     message.textContent=label+' · '+tag+' · Mencoba lagi '+(attempt+1)+'/2';
+     btn.disabled=false;btn.style.opacity='1';
+     p.retryTimer=setTimeout(()=>{
+      if(partnerRoom===p&&p.abort===abort)void startPartner(p,n,btn,muted,attempt+1)
+     },attempt?3000:1000);
+     return
+    }
     if(fallback&&!node.videoHeight){useNative();return}
     fail('HLS '+e.details+' · Coba server lain atau buka sesi baru.')
    });
