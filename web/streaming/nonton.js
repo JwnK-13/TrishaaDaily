@@ -376,7 +376,7 @@ function livePlayer(s,say,current){
    if(s.auto&&s.master&&slow){
     direct=true;s.level=h||s.options.at(-1)||0;
    }else if(native&&tries===1&&!slow)next=!usingNative;
-   else if(s.auto&&s.mobile&&s.options.length){direct=true;s.level=s.options.at(-1)}
+   else if(s.auto&&s.mobile&&s.options.length){direct=true;s.level=slow?(h||s.options.at(-1)):(s.level||s.defaultLevel)}
    else if(s.auto&&!started&&tries>=2&&/50[0234]/.test(reason)){direct=true;s.level=0}
    else if(s.auto&&h){direct=true;s.level=h}
    else if(native)next=!usingNative;
@@ -423,7 +423,7 @@ function livePlayer(s,say,current){
    stage='buffer';s.loading=true;obsState('wait');say(title+' · Menunggu data video…');
    const now=Date.now();stalls=stalls.filter(t=>now-t<40000);
    if(now-lastStall>2000){lastStall=now;stalls.push(now)}
-   stuck++;if(stalls.length>=(s.mobile?1:2)&&s.auto&&lower()){
+   stuck++;if(stalls.length>=(s.mobile?3:2)&&s.auto&&lower()){
     const eng=s.engine;
     if(s.master&&eng?.levels?.length>1){
      // Lower the ABR ceiling without discarding downloaded video.
@@ -504,7 +504,7 @@ async function displayObs(src,force,options=[],sourceHeight=0,adaptive=false,bui
  s.mobile=phone;s.adaptive=!!adaptive&&s.options.length>0;
  s.playlist=lite||phone?'lite.m3u8':'auto.m3u8';
  s.cap=s.options.find(h=>h<=(lite||phone?240:480));
- s.defaultLevel=s.options.find(h=>h<=(phone||lite?144:360))||s.options.at(-1)||0;
+ s.defaultLevel=s.options.find(h=>h<=(lite?144:phone?360:360))||s.options.at(-1)||0;
  if(pinned!==null&&pinned!==0&&!s.options.includes(pinned))pinned=null;
  s.auto=pinned===null&&!!s.options.length;
  s.level=s.auto?s.defaultLevel:pinned||0;
@@ -521,7 +521,115 @@ async function displayObs(src,force,options=[],sourceHeight=0,adaptive=false,bui
  livePlayer(s,say,current)
 }
 
+let partnerRoom=null;
+function releasePartner(p){
+ p.abort?.abort();p.engine?.destroy();p.engine=null;
+ if(p.node){
+  p.node.onplaying=p.node.onerror=null;
+  p.node.pause();p.node.removeAttribute('src');p.node.load();p.node.remove();p.node=null;
+ }
+}
+function endPartner(){
+ const p=partnerRoom;if(!p)return;
+ partnerRoom=null;releasePartner(p);
+ $('#partnerBar').hidden=true;$('#partnerChoices').replaceChildren()
+}
+function partnerScreen(d){
+ if(partnerRoom?.rev===d.revision)return;
+ stop();
+ const p=partnerRoom={rev:d.revision};
+ $('#partnerBar').hidden=false;
+ $('#status').textContent='Live';$('#status').classList.add('onair');
+ $('#guide').textContent='Kalau siaran tersendat, coba server lain yang tersedia.';
+ black.textContent='Pilih server untuk menonton';
+ $('#partnerMessage').textContent='Tekan Putar saat kamu siap.';
+ for(const n of d.servers){
+  const btn=document.createElement('button');btn.type='button';
+  btn.textContent='▶ Putar · Server '+n;btn.className='cta';
+  btn.style.cssText='min-height:42px;padding:9px 15px;border-radius:20px;background:#ffe2ee;color:#772047;font-weight:700;cursor:pointer;border:0';
+  btn.onclick=()=>startPartner(p,n,btn);
+  $('#partnerChoices').append(btn)
+ }
+}
+async function startPartner(p,n,btn){
+ if(p!==partnerRoom||btn.disabled)return;
+ releasePartner(p);
+ const abort=p.abort=new AbortController(),alive=()=>partnerRoom===p&&!abort.signal.aborted;
+ const message=$('#partnerMessage'),box=$('#player'),label='Server '+n;
+ for(const b of $('#partnerChoices').children){
+  b.disabled=b===btn;b.style.opacity=b===btn?'0.65':'1'
+ }
+ const fail=msg=>{
+  if(!alive())return;
+  releasePartner(p);btn.disabled=false;btn.style.opacity='1';
+  box.hidden=true;black.hidden=false;black.textContent='Siaran belum bisa diputar';
+  message.textContent=label+' · '+msg
+ };
+ const read=async(url,options={})=>{
+  const timer=new AbortController(),cancel=()=>timer.abort(),timeout=setTimeout(cancel,14000);
+  abort.signal.addEventListener('abort',cancel,{once:true});
+  let r,raw;
+  try{
+   r=await fetch(url,{...options,cache:'no-store',signal:timer.signal});
+   raw=await r.text()
+  }finally{clearTimeout(timeout);abort.signal.removeEventListener('abort',cancel)}
+  if(r.ok&&raw.trimStart().startsWith('#EXTM3U'))return {playlist_url:r.url||url};
+  let j;try{j=JSON.parse(raw)}catch{throw Error('Respons tidak dikenali (HTTP '+r.status+').')}
+  if(!r.ok||j?.error||j?.success===false){
+   const code=j?.code||j?.error?.code||j?.error;
+   throw Error(url==='/api/stream'&&typeof j?.error==='string'?j.error:/^[A-Z_]{3,40}$/.test(code)?code:'HTTP '+r.status)
+  }
+  return j?.data??j
+ };
+ const checked=(url,base,strict=false)=>{
+  if(typeof url!=='string'||!url)throw Error('Playlist tidak tersedia.');
+  const u=new URL(url,base);
+  if(u.protocol!=='https:'||u.username||u.password||(strict&&u.origin!=='https://everythingjkt48.com'))throw Error('Alamat partner tidak dikenali.');
+  return u.href
+ };
+ try{
+  black.hidden=false;black.textContent='Menghubungkan…';box.hidden=true;
+  message.textContent=label+' · Menyiapkan siaran…';
+  const ticket=await read('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action:'watch',event:id,partnerPlay:true,server:n,seen:'live'})});
+  if(!alive())return;
+  const signed=n==='1',base=signed?'https://everythingjkt48.com':ticket.direct;
+  if(!base||signed&&!ticket.exchange)throw Error('Acara berubah. Tekan Perbarui.');
+  let info=await read(signed?checked(ticket.exchange,base,true):checked(base,location.href),{credentials:'omit'});
+  if(!alive())return;
+  if(!signed&&info.playback_url&&!info.playlist_url&&info.playback_url.includes('/session/exchange/')){
+   info=await read(checked(info.playback_url,base,true),{credentials:'omit'})
+  }
+  if(!alive())return;
+  if(!info)throw Error('Belum ada siaran.');
+  const node=p.node=document.createElement('video');
+  node.controls=true;node.playsInline=true;node.preload='auto';
+  node.onplaying=()=>{if(alive()){message.textContent=label+' · Sedang diputar';metricStart()}};
+  node.onerror=()=>fail('Video gagal dimuat. Coba lagi atau pilih server lain.');
+  const native=node.canPlayType('application/vnd.apple.mpegurl');
+  const playlist=typeof info==='string'?info:info.playlist_url||info.hls_url||info.url||info.playback_url||info.m3u8;
+  const H=native&&((!signed&&!info.play_key)||info.native_playlist_url)?null:await loadHls();
+  if(!alive())return;
+  box.replaceChildren(node);black.hidden=true;box.hidden=false;
+  const play=()=>{if(alive())node.play().catch(()=>{if(alive())message.textContent=label+' · Tekan ▶ pada video.'})};
+  if(H?.isSupported()){
+   if(signed&&!info.play_key)throw Error('Kunci sesi tidak tersedia.');
+   const src=checked(playlist,base);
+   const h=p.engine=new H({maxBufferLength:180,maxMaxBufferLength:360,maxBufferSize:360000000,backBufferLength:45,
+    xhrSetup(xhr,url){
+     if(info.play_key&&new URL(url,src).origin===new URL(src).origin)xhr.setRequestHeader('X-Play-Key',info.play_key)
+    }});
+   h.on(H.Events.ERROR,(_,e)=>{if(e.fatal)fail('HLS '+e.details+' · Coba server lain atau buka sesi baru.')});
+   h.on(H.Events.MANIFEST_PARSED,play);h.loadSource(src);h.attachMedia(node)
+  }else if(native){
+   node.src=checked(info.native_playlist_url||(!signed&&playlist),base);play()
+  }else throw Error('Pemutar HLS tidak tersedia. Coba Chrome atau Safari terbaru.');
+  message.textContent=label+' · Memuat video…';
+  btn.disabled=false;btn.style.opacity='1';btn.textContent='↻ '+label
+ }catch(e){fail(e.name==='TypeError'?'Periksa izin domain dan koneksi partner.':e.message)}
+}
+
 function stop(preserveFull=false){
+ endPartner();
  clearReplayFrame();
  if(obsVideo){const o=obsVideo;obsVideo=null;
  $('#tdMobile').hidden=true;$('#tdRescue').onclick=$('#tdTest').onclick=$('#tdSwap').onclick=null;
@@ -646,7 +754,7 @@ function changeVersion(f,resumeAt,playAfter){
 let metricFrame=null,metricLast=0,metricOpened='',metricUntil=0;
 function metricPlaying(){
  try{
-  const n=obsVideo?.node||local?.node;
+  const n=partnerRoom?.node||obsVideo?.node||local?.node;
   if(n)return !n.paused&&!n.ended&&n.readyState>=2;
   return (metricFrame||player)?.getPlayerState?.()===1
  }catch{return false}
@@ -753,7 +861,7 @@ async function sync(force=false){
   const d=await res.json();if(seq!==request)return;
   if(!res.ok&&res.status>=500&&(obsVideo||local)&&!force){$('#guide').textContent='Mencoba memperbarui sesi…';return}
   if(!res.ok){locked(res.status===401?'Masuk untuk menonton':res.status===403?'Akses belum aktif':'Acara belum tersedia',d.error||'Coba lagi nanti.');return}
-  const activeMode=d.mode==='obs'||d.mode==='media'||!!d.video;
+  const activeMode=d.mode==='partner'||d.mode==='obs'||d.mode==='media'||!!d.video;
   if(activeMode){
    const phase=d.event.state==='replay'?'replay':'live';
    if(usage||phase!==metricOpened){
@@ -766,6 +874,8 @@ async function sync(force=false){
   document.title=e.title+' · TrishaaDaily';$('#title').textContent=e.title;$('#when').textContent=new Date(e.starts).toLocaleString('id-ID',{dateStyle:'full',timeStyle:'short'})+' · waktu perangkat';
   $('#desc').textContent=e.description;$('#notes').hidden=!e.description;
   if(force||!d.video)failed='';
+  if(d.mode==='partner'){partnerScreen(d);return}
+  if(partnerRoom)stop();
   if(d.mode==='obs'){
    const t=d.permit;
    const reply=await fetch(t.url+'/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(t),signal:AbortSignal.timeout(8500),redirect:'error'});

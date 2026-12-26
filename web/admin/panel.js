@@ -115,13 +115,31 @@ function preview(url,aspect){
 }
 let savedMedia=null,assetURL='';
 const source=field('source'),asset=field('asset');
+const partnerNumbers=['1','2','3'];
+function partnerDetails(){
+ $('#partnerDetails').hidden=!$('#ps1').checked;
+}
+$('#ps1').onchange=partnerDetails;
+$('#partnerList').onchange=e=>{$('#partnerSlug').value=e.target.value};
+$('#fetchShows').onclick=async function(){
+ const list=$('#partnerList'),notice=$('#partnerNotice');
+ this.disabled=true;list.hidden=true;notice.textContent='Menghubungi partner…';
+ try{
+  const {shows}=await api('partnerShows');
+  list.replaceChildren(new Option('Pilih show…',''));
+  for(const x of shows)list.add(new Option([x.title,x.date,x.slug].filter(Boolean).join(' · '),x.slug));
+  list.hidden=!shows.length;
+  notice.textContent=shows.length?'Pilih show sesuai jadwal.':'Daftar kosong. Cek slug di Playground.';
+ }catch(e){notice.textContent=e.message}finally{this.disabled=false}
+};
 function renderSource(){
  const type=source.value,video=type==='video',local=video||type==='photo';
- $('#obsHint').hidden=type!=='obs';$('#linksBox').hidden=local||type==='obs';$('#filesBox').hidden=!local;
- field('youtube').disabled=local||type==='obs';asset.disabled=!local;
+ $('#partnerBox').hidden=type!=='partner';partnerDetails();
+ $('#obsHint').hidden=type!=='obs';$('#linksBox').hidden=local||type==='obs'||type==='partner';$('#filesBox').hidden=!local;
+ field('youtube').disabled=local||type==='obs'||type==='partner';asset.disabled=!local;
  asset.multiple=video;asset.accept=video?'video/mp4':'image/jpeg,image/png,image/webp';
  $('#fileHint').textContent=video?'Pilih 1–5 MP4 sekaligus, maks. 50 MB per file. Gunakan video yang sama dengan resolusi berbeda. MP4 H.264 + AAC disarankan.':'Pilih satu JPG, PNG atau WebP, maks. 50 MB.';
- $('#existing').textContent=savedMedia?.kind===type?'Tersimpan · '+savedMedia.files.map(f=>f.h?f.h+'p':'Foto').join(' / ')+'. Kosongkan untuk mempertahankan file. Pilihan baru mengganti semua versi.':'';
+ $('#existing').textContent=local&&savedMedia?.kind===type?'Tersimpan · '+savedMedia.files.map(f=>f.h?f.h+'p':'Foto').join(' / ')+'. Kosongkan untuk mempertahankan file. Pilihan baru mengganti semua versi.':'';
  asset.required=local&&savedMedia?.kind!==type;
  asset.value='';showAsset()
 }
@@ -165,7 +183,10 @@ async function uploadMedia(kind,files){
  return media
 }
 function loadForm(ev){
- version++;editor.reset();savedMedia=ev?.media||null;source.value=ev?.obs_live?"obs":savedMedia?.kind||(ev?.youtube_vod?'vod':'live');renderSource();editId=ev?.id||null;cover=ev?.cover_path||null;ratio=ev?.cover_ratio||null;imageBlob=null;
+ version++;editor.reset();savedMedia=ev?.media||null;
+ for(const n of partnerNumbers)$('#ps'+n).checked=(savedMedia?.servers||['1']).includes(n);
+ $('#partnerSlug').value=savedMedia?.slug||'';$('#partnerList').value='';
+ source.value=ev?.obs_live?"obs":savedMedia?.kind||(ev?.youtube_vod?'vod':'live');renderSource();editId=ev?.id||null;cover=ev?.cover_path||null;ratio=ev?.cover_ratio||null;imageBlob=null;
  field('title').value=ev?.title||'';field('starts').value=ev?localDate(ev.starts):'';
  field('youtube').value=ev?.youtube_id?'https://youtu.be/'+ev.youtube_id:'';
  field('description').value=ev?.description||'';field('free').checked=!!ev?.free;
@@ -198,7 +219,7 @@ submit('#create',async d=>{
  const kind=source.value,files=[...asset.files];data.vod=kind==="vod";data.obs=kind==="obs";
  const lock=[source,asset,pick,$('#cancelEdit'),$('#editEvent'),$('#removePhoto'),$('#poster')];lock.forEach(x=>x.disabled=true);
  try{
-  data.media=await uploadMedia(kind,files);
+  data.media=kind==='partner'?{kind,servers:partnerNumbers.filter(n=>$('#ps'+n).checked),slug:$('#partnerSlug').value.trim()}:await uploadMedia(kind,files);
   if(blob){
    const name='stream-covers/'+crypto.randomUUID()+'.jpg';
    msg('Mengunggah poster…');
@@ -333,7 +354,7 @@ async function select(){
  $('#obsDesk').hidden=!ev.obs_live||ev.state==='ended';obsInfo.textContent='Memeriksa PC, OBS dan HLS…';$('#obsScene').replaceChildren();
  lastGood=0;$('#obsTools').hidden=true;$('[data-obs="open"]').hidden=true;
  if(ev.obs_live)monitorObs(true);
- $('#state').textContent=labels[ev.state]+(ev.obs_live?' · OBS':ev.media?' · '+(ev.media.kind==='photo'?'Foto':'MP4'):ev.youtube_id?' · YouTube':' · Link belum diisi');
+ $('#state').textContent=labels[ev.state]+(ev.obs_live?' · OBS':ev.media?' · '+(ev.media.kind==='partner'?'Partner · '+ev.media.servers.join(' / '):ev.media.kind==='photo'?'Foto':'MP4'):ev.youtube_id?' · YouTube':' · Link belum diisi');
  $('#viewEvent').href='/streaming/'+ev.id;
  showTokenForm(ev);
  for(const b of all('#controls [data-state]'))b.hidden=b.dataset.state===ev.state||(b.dataset.state==='live'&&!ev.obs_live&&!ev.media&&!ev.youtube_id);

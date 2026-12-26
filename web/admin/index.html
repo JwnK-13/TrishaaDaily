@@ -92,7 +92,20 @@
 <label>Jadwal · waktu perangkat<input name="starts" type="datetime-local" required></label>
 <div class="stack" style="background:#fff6fa;border:1px solid #f4dce8;padding:16px;border-radius:18px">
 <label>Isi layar penonton<select name="source" style="width:100%;font:inherit;padding:10px;border-radius:12px;border:1px solid #edc5d8">
-<option value="obs">OBS langsung · TrishaaDaily</option><option value="live">YouTube Live</option><option value="vod">Video YouTube</option><option value="photo">Foto</option><option value="video">Video MP4</option></select></label>
+<option value="partner">Everything JKT48 · Partner</option><option value="obs">OBS langsung · TrishaaDaily</option><option value="live">YouTube Live</option><option value="vod">Video YouTube</option><option value="photo">Foto</option><option value="video">Video MP4</option></select></label>
+<div id="partnerBox" hidden class="stack">
+<strong>Server untuk penonton</strong>
+<label><input type="checkbox" id="ps1" checked> Server 1 · IDN via API</label>
+<label><input type="checkbox" id="ps2"> Server 2 · HLS</label>
+<label><input type="checkbox" id="ps3"> Server 3 · HLS</label>
+<div id="partnerDetails" class="stack">
+<button type="button" class="cta" id="fetchShows">Muat daftar show</button>
+<small id="partnerNotice" role="status">Pilih show atau isi slug dari Playground.</small>
+<select aria-label="Show partner" id="partnerList" hidden></select>
+<label>Slug show · Server 1<input id="partnerSlug" placeholder="Slug dari Playground" maxlength="200" autocomplete="off"></label>
+</div>
+<small>Server 2 dan 3 mengikuti siaran aktif partner. Pastikan acaranya sama sebelum mengaktifkan keduanya.</small>
+</div>
 <div id="filesBox" hidden><label>File khusus penonton<input type="file" name="asset"></label>
 <small id="fileHint"></small><p id="existing"></p>
 <div id="assetPreview" style="background:#17121a;border-radius:14px;overflow:hidden" hidden></div></div>
@@ -187,4 +200,4 @@
 <div id="newsList" class="stack"></div><button id="newsMore" class="soft" hidden>Tampilkan lebih banyak</button></section>
 </section>
 <section class="panel card stack" hidden id="links"><h2>Tautan saluran WhatsApp</h2><form id="channel"><label>Link undangan untuk tombol Gabung Saluran<input type="url" name="url" required placeholder="https://whatsapp.com/channel/…"></label><div><button>Simpan tautan</button></div></form></section>
-</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=82"></script><script src="/admin/popups.js?v=82"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=1"></script><script src="/pengumuman.js?v=82" data-area="admin"></script></body></html>
+</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=83partner"></script><script src="/admin/popups.js?v=82"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=1"></script><script src="/pengumuman.js?v=82" data-area="admin"></script></body></html>

@@ -56,7 +56,45 @@ async function signed(path,upload=false){
  ensure(token,'Tautan media tidak tersedia.',503);
  return upload?token:base+'/storage/v1/object/sign/'+bucket+'/'+path+'?token='+enc(token)
 }
+function partnerConfig(m){
+ const servers=['1','2','3'].filter(n=>Array.isArray(m.servers)&&m.servers.includes(n));
+ ensure(servers.length,'Aktifkan minimal satu server partner.');
+ const slug=servers.includes('1')?String(m.slug||'').trim():'';
+ if(servers.includes('1'))ensure(/^[a-zA-Z0-9_-]{1,200}$/.test(slug),'Isi slug show untuk Server 1.');
+ return {kind:'partner',slug,servers}
+}
+async function partnerRequest(route,params){
+ const key=E.PARTNER_KEY_ID?.trim(),secret=E.PARTNER_KEY_SECRET?.trim();
+ ensure(key&&secret,'Kredensial partner belum tersedia di Vercel.',503);
+ const path='/api/public/partner/v1/'+route,method=params?'POST':'GET',body=params?JSON.stringify(params):'';
+ const now=new Date(),ts=String(Math.floor(now.getTime()/1000)),nonce=rand(16);
+ const subkey=createHmac('sha256',secret).update(now.toISOString().slice(0,10)+'|'+key).digest();
+ const sig=createHmac('sha256',subkey).update([ts,nonce,method,path,hash(body)].join(':')).digest('hex');
+ const r=await fetch('https://everythingjkt48.com'+path,{method,headers:{'Content-Type':'application/json','X-Partner-Key':key,'X-Nonce':nonce,'X-Timestamp':ts,'X-Signature':sig},
+ body:body||undefined,signal:AbortSignal.timeout(9500),redirect:'error',cache:'no-store'}).catch(()=>null);
+ ensure(r,'Partner belum merespons. Coba lagi.',502);
+ const d=await r.json().catch(()=>null);
+ const code=d?.code||d?.error?.code||d?.error;
+ ensure(r.ok&&d&&!d.error&&d.success!==false&&d.ok!==false,'Partner • '+(/^[A-Z_]{3,40}$/.test(code)?code:'HTTP '+r.status),502);
+ return d.data??d;
+}
+async function partnerShows(){
+ const data=await partnerRequest('shows');
+ const list=Array.isArray(data)?data:data.shows||data.items;
+ ensure(Array.isArray(list),'Format daftar belum dikenali. Masukkan slug dari Playground.',502);
+ return {shows:list.filter(Boolean).map(x=>({slug:x.show_slug||x.slug,title:String(x.title||x.name||x.show_name||'Show').slice(0,140),date:String(x.starts_at||x.start_at||x.date||'').slice(0,32)})).filter(x=>typeof x.slug==='string'&&/^[\w-]{1,200}$/.test(x.slug))}
+}
+async function partnerPlay(m,n){
+ ensure(m.servers.includes(n),'Server ini tidak aktif.',403);
+ if(n!=='1')return {direct:n==='2'?'https://hls.everythingjkt48.com/api/v2/stream/playback':'https://hls.everything48connect.my.id/api/v2/stream/playback'};
+ const data=await partnerRequest('session',{show_slug:m.slug,server:'1'});
+ const u=URL.parse?URL.parse(data.playback_url,'https://everythingjkt48.com'):new URL(data.playback_url,'https://everythingjkt48.com');
+ ensure(u?.origin==='https://everythingjkt48.com'&&u.pathname.startsWith('/api/partner/session/exchange/'),'URL sesi partner tidak dikenali.',502);
+ return {exchange:u.href}
+}
+
 function mediaFields(m){
+ if(m?.kind==='partner')return partnerConfig(m);
  if(m==null)return null;
  const image=m.kind==='photo';
  ensure(image||m.kind==='video','Jenis media tidak dikenal.');
@@ -389,6 +427,7 @@ async function run(req,res){
  const limit=async (k,n)=>ensure(await db('rpc/td_limit','POST',{k:hash(k),lim:n}),'Terlalu banyak percobaan. Coba lagi dalam 10 menit.',429);
  if(a.startsWith('admin.')){
   await admin(req);
+  if(a==='admin.partnerShows')return partnerShows();
   if(a==='admin.obsRelay')return relayAdminObs(b);
   if(a.startsWith('admin.popup.'))return popupAction(a,b,null);
   if(a==='admin.stats')return statReport(b);
@@ -611,7 +650,7 @@ async function run(req,res){
   await accessFor(ev,viewer);
   if(!viewer)await limit('tamu:'+(isIP(ip)?ip:'unknown'),600);
   const observed=async data=>{
-   const playable=data.mode==='media'||data.mode==='obs'||!!data.video;
+   const playable=data.mode==='partner'||data.mode==='media'||data.mode==='obs'||!!data.video;
    const phase=ev.state==='ended'?'replay':'live';
    if(playable&&(['open','play'].includes(b.usage)||b.seen!==phase)){
     const kind=b.usage==='play'&&data.media?.provider!=='drive'&&data.media?.kind!=='photo'?'play':'open';
@@ -627,6 +666,14 @@ async function run(req,res){
    }
    if(r)return observed({event:{...publicEvent(ev),state:'replay'},mode:'media',media:{kind:'video',replay:true,files:[await resolveReplay(r)]}});
    return observed({event:publicEvent(ev),mode:'ended',video:null})
+  }
+  if(ev.state==='live'&&ev.media?.kind==='partner'&&!ev.obs_live){
+   const config=partnerConfig(ev.media);
+   if(b.partnerPlay===true){
+    await limit('partner:'+eid+':'+(viewer||ip),30);
+    return partnerPlay(config,b.server)
+   }
+   return observed({event:publicEvent(ev),mode:'partner',servers:config.servers,revision:hash(JSON.stringify(config)).slice(0,16)})
   }
   if(ev.state==='live'&&ev.obs_live){
    const url=liveConfig();
