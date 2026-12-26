@@ -36,9 +36,14 @@ for(const section of readdirSync(join(root,'web'),{withFileTypes:true})){
 }
 publish('assets')
 for(const file of paths){
- if(!file.endsWith('.html')||file.startsWith('admin')||privateFiles.has(file))continue
+ if(!file.endsWith('.html')||/^admin[\\/]/.test(file)||privateFiles.has(file))continue
  const path=join(out,file)
- const html=readFileSync(path,'utf8')
+ let html=readFileSync(path,'utf8')
+ if(file!=='katalog.html'&&!html.includes('/pengumuman.js')&&/<title[ >]/i.test(html)){
+  const area=existsSync(join(root,'web','game',file))?'piko':file==='profil.html'?'profil':'extra'
+  const config=html.includes('/config.js')?'':'<script defer src="/config.js"></script>'
+  html=html.replace(/<title/i,config+'<script defer src="/pengumuman.js?v=uid1" data-area="'+area+'"></script><title')
+ }
  writeFileSync(path,html.replace(/<\/head>/i,'<script defer src="/presence.js?v=2"></script></head>'))
 }
 for (const name of ['index.html','streaming.html','admin/index.html','piko.html','sela.html','nonton.html','config.js']){

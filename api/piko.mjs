@@ -244,6 +244,8 @@ async function run(req){
   return {items,claims,balance:u.balance}
  }
  if(a==='buy'){
+  const [profile]=await db('td_viewers?id=eq.'+encodeURIComponent(v)+'&select=td_email')
+  check(profile?.td_email,'Lengkapi email di Profil sebelum menukar tiket.',428)
 
   check(typeof b.event==='string'&&/^[a-f0-9-]{36}$/.test(b.event)&&Number.isInteger(b.cost))
 

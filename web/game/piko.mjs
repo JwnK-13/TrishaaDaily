@@ -96,7 +96,7 @@ function portrait(){return `<div class="standin">${imageTag(ids.find(x=>x.includ
 function skyline(){return ''}
 function lobby(){
  const u=me.u
- main.innerHTML=`<div class="line userline"><div class="who"><i>${esc(me.name[0].toUpperCase())}</i><div><b>${esc(me.name)}</b><small>Lv. ${1+Math.floor(u.earned/50)} · ${money(u.balance)} ★ · Misi ${u.today}/20</small></div></div><a href="/roll#tasks" class="missionlink">Misi harian ${dayReady(s)?' · '+dayReady(s):'↗'}</a></div>
+ main.innerHTML=`<div class="line userline"><a href="/profil?dari=piko" class="who" title="Profil Piko"><i>${esc(me.name[0].toUpperCase())}</i><div><b>${esc(me.name)}</b><small>Lv. ${1+Math.floor(u.earned/50)} · ${money(u.balance)} ★ · Misi ${u.today}/20</small></div></a><a href="/roll#tasks" class="missionlink">Misi harian ${dayReady(s)?' · '+dayReady(s):'↗'}</a></div>
  <a class="feature" href="/roll"><div class="featuretext"><span class="overline">TRISHAADAILY &nbsp; / &nbsp; CARD STUDIO</span><h1>Oshi <em>Roll</em></h1><p>Kumpulkan kartu, susun plot, dan bangun koleksi favoritmu.</p><strong class="primary">${s.draws?'Lanjut main':'Mulai main'} &nbsp; →</strong></div>${fan()}<span class="legend">${sample}</span></a>
  <a href="/leaderboard" class="rankHero short"><b>✦ &nbsp; Leaderboard</b><span>4 game &nbsp; ↗</span></a>
  <a class="portal" href="/rimba"><canvas width="530" height="145" id="previewRPG"></canvas><div><small>ACTION RPG &nbsp; / &nbsp; 3D</small><b>Sumpah Bara</b></div><strong>Main ↗</strong></a>
@@ -510,13 +510,13 @@ function gate(){
  <button id="join">Gunakan akun streaming</button>
  ${ready?'':`<div class="row"><button class="soft grow" id="login">Masuk</button><button id="register" class="hot grow">Buat akun</button></div>
  <form id="account" hidden><label>Username<input name="username" autocomplete="username" required pattern="[a-zA-Z0-9_]{3,24}" maxlength="24" placeholder="huruf, angka, atau _"></label>
- <label>Password<input type="password" required name="password" minlength="8" maxlength="128" placeholder="Minimal 8 karakter"></label>
+ <label id="pikoMail" hidden>Email<input type="email" name="email" required disabled autocomplete="email" maxlength="254"></label><a href="/profil?dari=piko#lupa" id="forgotPiko">Lupa password?</a><label>Password<input type="password" required name="password" minlength="8" maxlength="128" placeholder="Minimal 8 karakter"></label>
  <button id="submit"></button><small>Akun baru otomatis terhubung ke Streaming.</small></form>`}</div></div>`
  const join=async()=>{await api('join');await init()}
  $('join').onclick=()=>ready?task(join): (notice('Kamu belum login. Masuk dengan akun streaming atau buat akun dulu ya.'),$('login').click())
  if(!ready)for(const a of ['register','login'])$(a).onclick=()=>{
   const f=$('account');f.hidden=false;$('submit').textContent=a==='login'?'Masuk & lanjutkan':'Buat akun & lanjutkan'
-  f.elements.password.autocomplete=a==='login'?'current-password':'new-password'
+  $('pikoMail').hidden=f.elements.email.disabled=a==='login';$('forgotPiko').hidden=a!=='login';f.elements.password.autocomplete=a==='login'?'current-password':'new-password'
   f.onsubmit=e=>{e.preventDefault();task(async()=>{me=await api(a,Object.fromEntries(new FormData(f)),'stream');await join()})}
  }
 }
@@ -1716,6 +1716,7 @@ async function init(){
  try{
   me=await api('me')
   $('out').hidden=!me.name
+  if(me.name&&!document.getElementById('pikoProfileLink')?.href&&$('out').insertAdjacentHTML)$('out').insertAdjacentHTML('beforebegin','<a id="pikoProfileLink" href="/profil?dari=piko">Profil</a>')
   if(!me.u)return gate()
   if(!localMode){cfg=await api('config');catalogue()}
   applyData(me.u.games.studio,me.now);if(!localMode)setTimeout(pulse,500)
@@ -1726,7 +1727,15 @@ async function init(){
   if(!me.u.games.studio||!s.indexes||time()-s.at>10000)await action({op:'resume'})
  }
   if(page==='roll'&&location.hash.includes('tasks'))tab='tasks'
-  if(page==='piko')lobby()
+  if(page==='piko'){
+   lobby()
+   if(!localMode&&document.querySelector){
+    const pic=document.querySelector('.userline .who i')
+    if(pic)api('profile.get',{},'stream').then(v=>{
+     if(v.username===me.name&&v.td_photo){pic.style.background='center / cover url("'+v.td_photo+'")';pic.textContent=''}
+    }).catch(()=>{})
+   }
+  }
   else if(page==='sela')await sela()
   else if(page==='bintang')await shop()
   else game()

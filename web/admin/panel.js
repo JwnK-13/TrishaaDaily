@@ -11,12 +11,30 @@ async function api(action,body={}){
  const data=await r.json().catch(()=>({error:'Cek API streaming di Vercel.'}));if(!r.ok||data.error)throw Error(data.error||'Coba lagi.');return data
 }
 window.tdAdminApi=api;
+let profileSeq=0;
+async function listProfiles(offset,q=$('#findProfile input').value.trim()){
+ const seq=++profileSeq,box=$('#profileRows');box.textContent='Mencari profil…';
+ const {items,more}=await api('profiles',{q,offset});if(seq!==profileSeq)return;
+ box.textContent=items.length?'':'Profil tidak ditemukan.';
+ for(const v of items){
+  const row=el('div','','row'),info=el('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:14px;padding:14px;border:1px solid #ddc6d655;border-radius:16px;align-items:center';
+  if(v.td_photo){const pic=el('img');pic.src=v.td_photo;pic.width=pic.height=56;pic.alt='';pic.style.borderRadius='50%';row.append(pic)}
+  info.style.cssText='flex:1;min-width:160px;overflow-wrap:anywhere';
+  info.append(el('strong','@'+v.username),el('div',v.td_email||'Belum mengisi email'),el('small','Oshi · '+(v.td_oshi||'—')));
+  const copy=btn('UID · '+v.td_uid,async()=>{await navigator.clipboard.writeText(v.td_uid);msg('UID disalin.')},'soft');
+  copy.style.cssText='white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:12px';
+  row.append(info,copy);box.append(row)
+ }
+ $('#prevProfiles').disabled=!offset;$('#nextProfiles').disabled=!more;
+ $('#prevProfiles').onclick=()=>task(()=>listProfiles(offset-12,q));$('#nextProfiles').onclick=()=>task(()=>listProfiles(offset+12,q))
+}
+$('#findProfile').onsubmit=e=>{e.preventDefault();task(()=>listProfiles(0))};
 async function tab(t){
  if(rpBusy){msg('Tunggu sampai unggahan replay selesai.');return}
  if(t!=='live')rpClear();
 
  for(const b of all('[data-tab]')){const on=b.dataset.tab===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));$('#'+b.dataset.tab).hidden=!on}
- if(t==='gallery')await photos();
+ if(t==='profiles')await listProfiles(0);else if(t==='gallery')await photos();
  else if(t==='popupAdmin')await window.tdPopupAdmin();
  else if(t==='feedbackAdmin')await window.tdFeedbackAdmin();
  else if(t==='replay')await replays();
@@ -588,7 +606,7 @@ $('#tdOff').onclick=()=>{$('#tdAnniv').elements.anniv.value='';$('#tdAnniv').req
 // Pengumuman • tab admin
 const newsForm=$('#newsForm'),nf=newsForm.elements;
 let newsAllowed=false,newsBusy=false,newsLimit=30,newsSeq=0;
-const newsAudience=v=>v==='stream'?'Streaming & panggung':'Semua kecuali katalog';
+const newsAudience=v=>v==='stream'?'Streaming & panggung':v==='no_piko'?'Semua halaman tanpa Piko':'Semua halaman (termasuk Piko)';
 function previewNews(){
  const later=nf.timing.value==='later';
  nf.start.disabled=!later;nf.start.required=later;$('#newsWhen').hidden=!later;
@@ -620,9 +638,9 @@ async function loadNews(){
    const state=newsStatus(row),item=el('article',''),actions=el('div','','actions');
    item.dataset.state=state;
    const end=new Date(Date.parse(row.starts_at)+row.minutes*60000).toISOString();
-   item.append(el('strong',state+' · '+newsAudience(row.audience)),el('p',row.body),el('small',tdFmt(row.starts_at)+' hingga '+tdFmt(end)));
+   item.append(el('strong',state+' · '+newsAudience(row.exclude_piko?'no_piko':row.audience)),el('p',row.body),el('small',tdFmt(row.starts_at)+' hingga '+tdFmt(end)));
    actions.append(btn('Pakai ulang',async()=>{
-    nf.body.value=row.body;nf.minutes.value=String(row.minutes);nf.audience.value=row.audience;
+    nf.body.value=row.body;nf.minutes.value=String(row.minutes);nf.audience.value=row.exclude_piko?'no_piko':row.audience;
     nf.timing.value='now';nf.start.value='';$('#newsResult').textContent='Salinan siap diedit. Pesan lama tetap seperti semula.';
     previewNews();nf.body.focus()
    },'soft'));
@@ -650,6 +668,8 @@ newsForm.onsubmit=async e=>{
  const output=$('#newsResult');
  if(newsBusy||!newsAllowed)return;
  const input={body:nf.body.value.trim(),audience:nf.audience.value,minutes:Number(nf.minutes.value)};
+ const target=input.audience;
+ if(target==='no_piko'){input.audience='all';input.exclude_piko=true}
  if(!input.body){output.textContent='Tulis pesan dulu.';return}
  if(nf.timing.value==='later'){
   if(!nf.start.value||Date.parse(nf.start.value+'+07:00')<=Date.now()){
@@ -660,7 +680,7 @@ newsForm.onsubmit=async e=>{
  newsBusy=true;previewNews();output.textContent='';
  try{
   const row=await unwrap(sb.from('td_site_bulletins').insert(input).select('starts_at').single());
-  output.textContent=input.starts_at?'Dijadwalkan untuk '+tdFmt(row.starts_at):'Pesan terkirim ke '+newsAudience(input.audience).toLowerCase()+'.';
+  output.textContent=input.starts_at?'Dijadwalkan untuk '+tdFmt(row.starts_at):'Pesan terkirim ke '+newsAudience(target).toLowerCase()+'.';
   newsForm.reset();newsChanged();await loadNews()
  }catch(err){output.textContent='Cek riwayat sebelum mencoba lagi. '+err.message}
  finally{newsBusy=false;previewNews()}

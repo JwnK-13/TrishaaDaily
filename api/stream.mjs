@@ -27,6 +27,52 @@ async function admin(req){
  const r=await fetch(base+'/auth/v1/user',{headers:{apikey:key,Authorization:auth}});
  ensure(r.ok&&(await r.json()).id===E.ADMIN_USER_ID,'Akses khusus pemilik.',403);
 }
+const profileFields='username,td_uid,td_email,td_oshi,td_photo';
+function mail(raw){
+ const v=String(raw||'').trim().toLowerCase();
+ ensure(v.length<=254&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v),'Masukkan alamat email yang valid.');
+ return v
+}
+async function profiles(b){
+ const term=String(b.q||'').trim().toLowerCase().replace(/^@/,'');
+ ensure(/^[a-z0-9_.@+-]{0,100}$/.test(term),'Cari dengan username, email, atau UID.');
+ const offset=Number(b.offset||0);
+ ensure(Number.isSafeInteger(offset)&&offset>=0);
+ const query=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(term)?'&td_uid=eq.'+term:
+ term?'&or=(username.ilike.*'+enc(term)+'*,td_email.ilike.*'+enc(term)+'*)':'';
+ const rows=await db('td_viewers?select='+profileFields+query+'&order=username.asc&offset='+offset+'&limit=13');
+ return {items:rows.slice(0,12),more:rows.length>12}
+}
+async function viewerProfile(a,b,s,limit){
+ ensure(s,'Masuk dulu untuk membuka profil.',401);
+ const path='td_viewers?id=eq.'+enc(s.viewer);
+ if(a==='profile.get'){
+  const [row]=await db(path+'&select='+profileFields+',td_recovery_until');return row
+ }
+ await limit('profile:'+s.viewer,25);
+ ensure(b.account===s.td_viewers.username,'Akun berubah. Muat ulang halaman.',409);
+ if(a==='profile.save'){
+  const td_email=mail(b.email),td_oshi=String(b.oshi||'').trim();
+  ensure(td_oshi.length<=50&&!/[\x00-\x1f]/.test(td_oshi),'Nama oshi maksimal 50 karakter.');
+  const patch={td_email,td_oshi};
+  if(b.photo!==undefined){
+   ensure(b.photo===null||(typeof b.photo==='string'&&b.photo.length<=96000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(b.photo)),'Foto tidak valid atau terlalu besar.');
+   patch.td_photo=b.photo
+  }
+  const [row]=await db(path+'&select='+profileFields+',td_recovery_until','PATCH',patch);
+  return row
+ }
+ ensure(a==='profile.code'&&typeof b.password==='string'&&b.password.length<=128,'Masukkan password akun.');
+ await limit('profileCode:'+s.viewer,6);
+ const [row]=await db(path+'&select=secret');
+ const [salt,saved]=row.secret.split(':');
+ ensure(timingSafeEqual(await derive(b.password,salt),Buffer.from(saved,'hex')),'Password salah.',400);
+ const code=rand(16),until=iso(180*86400);
+ const ok=await db('rpc/td_issue_recovery','POST',{p_name:s.td_viewers.username,p_current:row.secret,p_digest:hash('restore:'+code),p_until:until});
+ ensure(ok,'Akun berubah, silakan masuk ulang.',409);
+ return {code,until}
+}
+
 function youtubeId(raw){
  const s=String(raw??'').trim();
  if(!s)return null;
@@ -501,15 +547,30 @@ async function run(req,res){
  ensure(!req.headers.origin||req.headers.origin==='https://'+req.headers.host,'Origin tidak sesuai.',403);
  }
  const b=download?{action:'download',event:req.query.event,h:Number(req.query.h)}:req.body||{},a=b.action;
- ensure(typeof a==='string'&&JSON.stringify(b).length<(a==='admin.popup.save'?260000:10000));
+ ensure(typeof a==='string'&&JSON.stringify(b).length<(a==='admin.popup.save'?260000:a==='profile.save'?100000:10000));
  const ip=String(req.headers['x-vercel-forwarded-for']||req.headers['x-real-ip']||req.socket?.remoteAddress||'').split(',')[0].trim();
  const limit=async (k,n)=>ensure(await db('rpc/td_limit','POST',{k:hash(k),lim:n}),'Terlalu banyak percobaan. Coba lagi dalam 10 menit.',429);
  if(a.startsWith('admin.')){
   await admin(req);
+  if(a==='admin.profiles')return profiles(b);
   if(a==='admin.monitor'){
    ensure(['list','kick','block','unblock'].includes(b.op));
    if(b.op==='block')ensure([15,60,1440].includes(b.minutes));
-   return monitor({op:b.op,ref:b.op==='list'?null:id(b.ref),minutes:b.minutes})
+   const report=await monitor({op:b.op,ref:b.op==='list'?null:id(b.ref),minutes:b.minutes});
+   if(b.op==='list'&&Array.isArray(report.online)){
+    const names=[...new Set(report.online.filter(r=>r.account&&/^[a-z0-9_]{3,24}$/.test(r.name)).map(r=>r.name))];
+    const people=new Map();
+    for(let i=0;i<names.length;i+=60){
+     const rows=await db('td_viewers?select=username,td_uid,td_email&username=in.('+names.slice(i,i+60).join(',')+')');
+     for(const row of rows)people.set(row.username,row)
+    }
+    for(const r of report.online){
+     const user=r.account&&people.get(r.name);
+     r.uid=user?.td_uid||null;
+     r.email=user?.td_email||r.email||null
+    }
+   }
+   return report
   }
   if(a==='admin.partnerShows')return partnerShows();
   if(a==='admin.obsRelay')return relayAdminObs(b);
@@ -650,6 +711,16 @@ async function run(req,res){
  const raw=(req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith(sessName+'='))?.split('=')[1];
  const old=raw&&/^[a-f0-9]{64}$/.test(raw)?hash(raw):null;
  if(a==='logout'){if(old){await db('td_sessions?digest=eq.'+old,'DELETE');await db('td_presence_v1?sid=eq.'+old,'DELETE').catch(()=>{})}cookie(res,'',0);return {}}
+ if(a==='profile.reset'){
+  await limit('restore:'+ip,10);
+  const name=String(b.username||'').trim().toLowerCase(),code=String(b.code||'').toLowerCase().replace(/[\s-]/g,'');
+  ensure(typeof b.password==='string'&&b.password.length>=8&&b.password.length<=128,'Password baru 8–128 karakter.');
+  ensure(/^[a-z0-9_]{3,24}$/.test(name)&&/^[0-9a-f]{32}$/.test(code),'Periksa username dan kode pemulihan.');
+  await limit('restoreUser:'+name,8);
+  const salt=rand(16),secret=salt+':'+(await derive(b.password,salt)).toString('hex');
+  ensure(await db('rpc/td_reset_once','POST',{p_name:name,p_digest:hash('restore:'+code),p_secret:secret}),'Kode salah, kedaluwarsa, atau sudah dipakai.');
+  return {ok:true}
+ }
  if(['login','register'].includes(a)){
   const username=String(b.username||'').trim().toLowerCase(),pw=b.password;
   ensure(/^[a-z0-9_]{3,24}$/.test(username)&&typeof pw==='string'&&pw.length>=8&&pw.length<=128,'Username 3–24 huruf, angka atau _. Password 8–128 karakter.');
@@ -657,8 +728,9 @@ async function run(req,res){
   if(a==='login')await limit('user:'+username,12);
   let viewer;
   if(a==='register'){
+   const td_email=mail(b.email);
    const salt=rand(16),secret=salt+':'+(await derive(pw,salt)).toString('hex');
-   viewer=(await db('td_viewers?select=id','POST',{username,secret}))[0].id;
+   viewer=(await db('td_viewers?select=id','POST',{username,secret,td_email}))[0].id;
   }else{
    const [row]=await db('td_viewers?username=eq.'+username+'&select=id,secret');
    const [salt,saved]=(row?.secret||rand(16)+':'+rand(32)).split(':');
@@ -674,7 +746,7 @@ async function run(req,res){
   await monitor({...visitor(req,res,{viewer,td_viewers:{username}},hash(session),ip),op:'visit',page:'/streaming',title:'Masuk ke TrishaaDaily'}).catch(()=>{});
   cookie(res,session);return {username};
  }
- const [s]=old?await db('td_sessions?digest=eq.'+old+'&expires=gt.'+enc(iso())+'&select=viewer,td_viewers(username)'):[];
+ const [s]=old?await db('td_sessions?digest=eq.'+old+'&expires=gt.'+enc(iso())+'&select=viewer,td_viewers(username,td_email)'):[];
  if(a==='visit'){
   if(old&&!s&&String(b.page||'').startsWith('/streaming/'))ensure(false,'Sesi berakhir.',401);
   const page=String(b.page||'').split(/[?#]/)[0];
@@ -683,6 +755,8 @@ async function run(req,res){
   if(!s)await limit('visits:'+(isIP(ip)?ip:'guest'),2400);
   return monitor({...v,op:'visit',page,title:String(b.title||'').replace(/[\u0000-\u001f]/g,'').slice(0,100)})
  }
+ if(['profile.get','profile.save','profile.code'].includes(a))return viewerProfile(a,b,s,limit);
+ if(s&&(download||['watch','redeem','chat.list','chat.send'].includes(a)))ensure(s.td_viewers.td_email,'Lengkapi email di Profil dulu untuk mengakses acara.',428);
  if(a==='watch'&&old&&!s)ensure(false,'Sesi telah diputus. Silakan masuk kembali.',401);
  if(download||a==='redeem'||a==='chat.send'){
   const v=visitor(req,res,s,old,ip);
@@ -746,7 +820,7 @@ async function run(req,res){
  }
  if(a==='list'){
   const [events,access]=await Promise.all([visibleEvents(false),db('td_passes?viewer=eq.'+viewer+'&revoked=is.false&select=event_id')]);
-  return {username:s.td_viewers.username,events:await shape(events,access)};
+  return {needsEmail:!s.td_viewers.td_email,username:s.td_viewers.username,events:await shape(events,access)};
  }
  const eid=id(b.event);
  if(a==='redeem'){

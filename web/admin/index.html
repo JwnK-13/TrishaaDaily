@@ -51,7 +51,7 @@
 <button data-tab="gallery">Galeri</button><button data-tab="schedule">Jadwal</button>
 <button data-tab="replay">Replay publik</button><button data-tab="links">Saluran</button>
 <span>Siaran</span>
-<button data-tab="live">Streaming</button><button data-tab="feedbackAdmin">Feedback</button>
+<button data-tab="profiles">Profil</button><button data-tab="live">Streaming</button><button data-tab="feedbackAdmin">Feedback</button>
 <span>Pesan</span>
 <button data-tab="popupAdmin">Pop-up</button><button data-tab="tdNews">Pengumuman</button>
 </div>
@@ -92,6 +92,9 @@
  <div class="stack" id="fbItems"></div>
  <div class="spread"><button id="fbPrev" class="soft" hidden>← Sebelumnya</button><button id="fbNext" class="soft" hidden>Berikutnya →</button></div></div>
 </section>
+<section id="profiles" class="panel stack" hidden><h2>Profil pengguna</h2>
+<form id="findProfile" class="row"><input placeholder="Username, email, atau UID lengkap" aria-label="Cari profil" type="search" maxlength="100" style="flex:1;min-width:160px"><button>Cari</button></form>
+<div class="stack" id="profileRows"></div><div class="row"><button id="prevProfiles">Sebelumnya</button><button id="nextProfiles">Berikutnya</button></div></section>
 <section class="panel stack" id="live" hidden>
 <div class="card stack" id="editor"><div class="spread"><h2 id="formTitle">Buat acara</h2><a href="/streaming" target="_blank" rel="noopener" class="pill soft">Lihat jadwal ↗</a></div>
 <form id="create">
@@ -198,11 +201,11 @@
 <div><span class="eyebrow">TrishaaDaily · WIB</span><h2>Pengumuman</h2></div>
 <label>Pesan<textarea name="body" maxlength="320" required rows="4" placeholder="Siaran dimulai 10 menit lagi. Siapkan camilan dulu, ya!"></textarea></label>
 <small id="newsCount">0 / 320</small>
-<label>Kirim ke<select name="audience"><option value="all">Semua halaman kecuali katalog</option><option value="stream">Streaming dan panggung saja</option></select></label>
+<label>Kirim ke<select name="audience"><option value="all">Semua halaman (termasuk Piko)</option><option value="no_piko">Semua halaman tanpa Piko</option><option value="stream">Streaming dan panggung saja</option></select></label>
 <div class="newsTime"><label>Waktu kirim<select name="timing"><option value="now">Sekarang</option><option value="later">Jadwalkan</option></select></label>
 <label>Masa tayang<select name="minutes"><option value="1">1 menit</option><option value="5">5 menit</option><option value="10" selected>10 menit</option><option value="30">30 menit</option><option value="60">1 jam</option><option value="180">3 jam</option><option value="1440">24 jam</option></select></label></div>
 <label id="newsWhen" hidden>Mulai (WIB)<input type="datetime-local" name="start" disabled></label>
-<small>Pengunjung yang baru masuk selama masa tayang juga melihat pesan. Kartu muncul sekali per sesi tab, lalu menutup otomatis.</small>
+<small>Katalog tetap dikecualikan. Pengunjung yang baru masuk selama masa tayang juga melihat pesan. Kartu muncul sekali per sesi tab, lalu menutup otomatis.</small>
 <button id="newsSend" type="submit" disabled>Kirim sekarang</button><div id="newsResult" role="status"></div>
 </form>
 <div class="card stack newsDemo">
@@ -215,4 +218,4 @@
 <div id="newsList" class="stack"></div><button id="newsMore" class="soft" hidden>Tampilkan lebih banyak</button></section>
 </section>
 <section class="panel card stack" hidden id="links"><h2>Tautan saluran WhatsApp</h2><form id="channel"><label>Link undangan untuk tombol Gabung Saluran<input type="url" name="url" required placeholder="https://whatsapp.com/channel/…"></label><div><button>Simpan tautan</button></div></form></section>
-</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/replay-hls.js?v=1"></script><script src="/admin/panel.js?v=87hls"></script><script src="/admin/popups.js?v=82"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=1"></script><script src="/pengumuman.js?v=82" data-area="admin"></script></body></html>
+</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/replay-hls.js?v=1"></script><script src="/admin/panel.js?v=91uid"></script><script src="/admin/popups.js?v=82"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=1"></script><script src="/pengumuman.js?v=82" data-area="admin"></script></body></html>

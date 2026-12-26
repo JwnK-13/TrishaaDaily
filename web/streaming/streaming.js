@@ -7,6 +7,24 @@ function visible(e){
  if(archive)return e.state==='replay'&&(!search.value.trim()||(e.title+' '+fmt(e.starts)).toLowerCase().includes(search.value.trim().toLowerCase()));
  return e.state==='live'||(e.state==='scheduled'&&(e.soon||Date.parse(e.starts)>=Date.now()))
 }
+let needsEmail=false,avatarUser='';
+function loadAvatar(name){
+ const el=$('#initial');
+ if(avatarUser===name)return;
+ avatarUser=name;el.style.backgroundImage='';
+ if(!name)return;
+ api('profile.get').then(row=>{
+  if(avatarUser!==row.username||!row.td_photo)return;
+  el.style.backgroundImage='url("'+row.td_photo+'")';el.style.backgroundSize='cover';el.style.color='transparent'
+ }).catch(()=>{});
+ el.style.color=''
+}
+const emailField=document.createElement('label');
+emailField.hidden=true;emailField.innerHTML='Email<input type="email" name="email" autocomplete="email" maxlength="254" required disabled><small>Untuk data admin. Tanpa kode verifikasi.</small>';
+form.elements.password.closest('label').before(emailField);
+const recovery=document.createElement('a');recovery.href='/profil#lupa';recovery.textContent='Lupa password?';form.after(recovery);
+const prof=document.createElement('a');prof.href=archive?'/profil?dari=replay':'/profil';prof.className='cta';prof.textContent='Profil';prof.hidden=true;$('#logout').before(prof);
+function needMail(){note('Lengkapi email di Profil dulu untuk mengakses acara.');prof.focus()}
 let mode='login',filter='all',data=[],version=0,selected='',stamp='',guest=false;
 const query=new URLSearchParams(location.search),feedbackLogin=query.get('masuk')==='feedback';
 const returnFeedback=()=>location.replace('/feedback'+(query.get('ulasan')?'?acara='+encodeURIComponent(query.get('ulasan')):''));
@@ -22,7 +40,7 @@ async function api(action,extra={}){
 }
 async function task(fn,b){if(b)b.disabled=true;note();try{await fn()}catch(e){note(e.message)}finally{if(b)b.disabled=false}}
 for(const m of ['register','login'])$('#'+m).onclick=()=>{
- mode=m;note();$('#hint').hidden=m==='login';$('#heading').textContent=m==='login'?'Selamat datang!':'Yuk, gabung!';
+ mode=m;emailField.hidden=form.elements.email.disabled=m==='login';recovery.hidden=m!=='login';note();$('#hint').hidden=m==='login';$('#heading').textContent=m==='login'?'Selamat datang!':'Yuk, gabung!';
  form.querySelector('button').textContent=m==='login'?'Masuk ke ruang nonton →':'Buat akun →';
  form.elements.password.autocomplete=m==='login'?'current-password':'new-password';
  for(const x of ['login','register'])$('#'+x).classList.toggle('active',m===x)
@@ -30,6 +48,7 @@ for(const m of ['register','login'])$('#'+m).onclick=()=>{
 form.onsubmit=e=>{e.preventDefault();task(async()=>{await api(mode,Object.fromEntries(new FormData(form)));window.dispatchEvent(new Event('td:login'));form.reset();await list(true)},e.submitter)};
 $('#logout').onclick=()=>task(async()=>{if(!guest)await api('logout');version++;guest=false;signout();$('#login').click()},$('#logout'));
 function openToken(ev){
+ if(needsEmail)return needMail();
  if(guest){note('Masuk atau buat akun dulu untuk memakai token.');return}
  selected=ev.id;$('#warning').textContent='';$('#titleToken').textContent=ev.title;$('#activate').reset();dlg.showModal();$('#activate').elements.code.focus()
 }
@@ -81,7 +100,7 @@ function makeCard(ev){
  card.querySelector('p').textContent=ev.description;
  const go=document.createElement(ev.open?'a':'button');go.className='cta';
  go.textContent=ev.open?(replay?'▶  Tonton ulang':live?'▶  Tonton sekarang':'Masuk ruang tunggu →'):'Masukkan token →';
- if(ev.open)go.href='/streaming/'+ev.id;else go.onclick=()=>openToken(ev);
+ if(ev.open&&needsEmail){go.href=prof.href;go.onclick=e=>{e.preventDefault();needMail()}}else if(ev.open)go.href='/streaming/'+ev.id;else go.onclick=()=>openToken(ev);
  go.setAttribute('aria-label',go.textContent+' — '+ev.title);const actions=card.querySelector('.enter');
  actions.append(go);
  if(!ev.open&&!ev.free)actions.append(buyToken(ev,time.textContent));
@@ -105,7 +124,9 @@ function render(){
 for(const btn of document.querySelectorAll('[data-filter]'))btn.onclick=()=>{filter=btn.dataset.filter;render()};
 async function list(first=false){
  const revision=++version;const result=await api('list');if(revision!==version)return;
- guest=!result.username;
+ guest=!result.username;loadAvatar(result.username);if(guest)$('#initial').style.color='';
+ if(needsEmail!==!!result.needsEmail)stamp='';
+ needsEmail=!!result.needsEmail;prof.hidden=guest;prof.textContent=needsEmail?'Lengkapi email':'Profil';
  if(feedbackLogin){if(!guest){returnFeedback();return}signout();note('Masuk untuk membuka feedback.');return}
  if(guest&&!result.events.some(e=>archive?e.state==='replay':visible(e))){signout();return}
  gate.hidden=true;room.hidden=false;
@@ -115,7 +136,7 @@ async function list(first=false){
  if(stamp!==next){stamp=next;const order={live:0,scheduled:1,replay:2};data=result.events.sort((a,b)=>order[a.state]-order[b.state]||(archive?Date.parse(b.starts)-Date.parse(a.starts):Date.parse(a.starts)-Date.parse(b.starts)));render()}
  if(first&&target){
   const ev=data.find(e=>e.id===target);
-  if(ev?.open)location.replace('/streaming/'+ev.id);
+  if(ev&&needsEmail)needMail();else if(ev?.open)location.replace('/streaming/'+ev.id);
   else if(ev&&archive!==(ev.state==='replay'))location.replace((archive?'/streaming':'/replay')+'?acara='+encodeURIComponent(target))
   else if(ev)openToken(ev)
  }

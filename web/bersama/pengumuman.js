@@ -3,6 +3,7 @@
  'use strict';
  if(window.tdNoticesStarted)return;
  const scope=document.currentScript?.dataset.area;
+ const piko=scope==='piko'||(scope==='profil'&&new URLSearchParams(location.search).get('dari')==='piko');
  const stream=scope==='stream'||scope==='stage';
  const deck=scope==='stage'?document.getElementById('deck'):null;
  const base=window.SB_URL,key=window.SB_ANON;
@@ -169,8 +170,8 @@
    inFlight=true;
    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
    try{
-     const r=await fetch(base.replace(/\/+$/,'')+'/rest/v1/rpc/td_current_bulletins',{
-       method:'POST',headers,body:JSON.stringify({is_stream:stream}),cache:'no-store',signal:controller.signal
+     const r=await fetch(base.replace(/\/+$/,'')+'/rest/v1/rpc/'+(piko?'td_piko_bulletins':'td_current_bulletins'),{
+       method:'POST',headers,body:JSON.stringify(piko?{}:{is_stream:stream}),cache:'no-store',signal:controller.signal
      });
      if(!r.ok)throw Error('HTTP '+r.status);
      const result=await r.json();
@@ -198,6 +199,7 @@
 ;(function(){
  'use strict';
  const area=document.currentScript.dataset.area;
+ if(['piko','profil','extra'].includes(area))return;
  let closeActive=null;
  function present(cards,done=()=>{},allowed=()=>true){
   if(!cards.length||closeActive||!allowed())return;

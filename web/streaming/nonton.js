@@ -97,7 +97,7 @@ document.addEventListener('keydown',e=>{
 });
 function setExpanded(on){
  reveal();
- expanded=on;deck.classList.toggle('expanded',on);document.body.classList.toggle('cinema',on);
+ expanded=on;if(partnerRoom)dockSync();deck.classList.toggle('expanded',on);document.body.classList.toggle('cinema',on);
  label(expand,on?'Keluar dari layar penuh':'Layar penuh');
  $('#fullPath').setAttribute('d',on?'M4 9H9V4M15 4V9H20M20 15H15V20M9 20V15H4':'M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15')
 }
@@ -651,6 +651,48 @@ function partnerEstimate(){
 
 
 let partnerRoom=null;
+const dock=$('#partnerBar'),dPlay=$('#dockPlay'),dSound=$('#dockSound'),dFull=$('#dockFull');
+let hideDock;
+function dockShow(visible=true){
+ clearTimeout(hideDock);
+ const v=partnerRoom?.node;
+ const hide=expanded&&v&&!v.paused&&!visible;
+ deck.classList.toggle('dockHidden',!!hide);
+ if(!hide&&expanded&&v&&!v.paused)hideDock=setTimeout(()=>dockShow(false),3500)
+}
+function dockSync(){
+ const v=partnerRoom?.node;
+ dPlay.disabled=dSound.disabled=!v;
+ label(dPlay,v&&!v.paused?'Jeda':'Putar');dPlay.querySelector('path').setAttribute('d',v&&!v.paused?'M6 4h4v16H6zm8 0h4v16h-4z':'M6 3v18l15-9z');
+ label(dSound,v?.muted?'Aktifkan suara':'Bisukan');$('#dockWaves').setAttribute('d',v?.muted?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14');
+ label(dFull,expanded?'Keluar dari layar penuh':'Layar penuh');
+ dFull.querySelector('path').setAttribute('d',expanded?'M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6':'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6');
+ dockShow()
+}
+dPlay.onclick=()=>{const v=partnerRoom?.node;if(v)v.paused?v.play().catch(()=>{$('#partnerMessage').textContent='Coba pilih server lagi.'}):v.pause()};
+dSound.onclick=()=>{const v=partnerRoom?.node;if(v){v.muted=!v.muted;if(!v.muted&&!v.volume)v.volume=1;dockSync()}};
+dFull.onclick=()=>expand.click();
+dock.addEventListener('pointerdown',()=>clearTimeout(hideDock));
+dock.addEventListener('click',e=>{if(e.target.tagName!=='SELECT')dockShow()});
+dock.addEventListener('change',()=>dockShow());
+dock.addEventListener('focusin',()=>dockShow());
+$('#tdResolution').addEventListener('blur',()=>dockShow());
+deck.addEventListener('pointermove',e=>{if(partnerRoom&&expanded&&e.pointerType==='mouse'&&!dock.contains(e.target))dockShow()});
+deck.addEventListener('keydown',e=>{
+ if(!partnerRoom)return;
+ dockShow();
+ if(e.target.closest('button,select,input'))return;
+ if(e.key===' '){e.preventDefault();dPlay.click()}
+ if(e.key==='f')dFull.click();
+ if(e.key==='m')dSound.click()
+});
+function bindDock(v){
+ v.controls=false;v.setAttribute('aria-label','Siaran langsung');
+ for(const ev of ['play','pause','volumechange','playing'])v.addEventListener(ev,()=>{if(partnerRoom?.node===v)dockSync()});
+ v.onclick=()=>{if(expanded)dockShow(deck.classList.contains('dockHidden'));else dPlay.click()};
+ dockSync()
+}
+
 function releasePartner(p){
  clearTimeout(p.retryTimer);p.retryTimer=null;
  p.abort?.abort();p.engine?.destroy();p.engine=null;
@@ -663,7 +705,7 @@ function releasePartner(p){
 }
 function endPartner(){
  const p=partnerRoom;if(!p)return;
- partnerRoom=null;releasePartner(p);
+ partnerRoom=null;clearTimeout(hideDock);deck.classList.remove('tdPartner','dockHidden');releasePartner(p);
  $('#partnerBar').hidden=true;$('#partnerChoices').replaceChildren()
 }
 function partnerScreen(d){
@@ -673,14 +715,14 @@ function partnerScreen(d){
  const p=partnerRoom={rev:d.revision};
  $('#tdTrace').hidden=!d.trace;$('#tdTrace').textContent=d.trace?'TD · '+d.trace:'';
  let preferred;
- $('#partnerBar').hidden=false;
+ $('#partnerBar').hidden=false;deck.classList.add('tdPartner');dockSync();
  $('#status').textContent='Live';$('#status').classList.add('onair');
  $('#guide').textContent='Kalau siaran tersendat, coba server lain yang tersedia.';
  black.textContent='Pilih server untuk menonton';
  $('#partnerMessage').textContent='Tekan Putar saat kamu siap.';
  for(const n of d.servers){
   const btn=document.createElement('button');btn.type='button';
-  btn.textContent='▶ Putar · Server '+n;btn.className='cta';
+  btn.className='cta';btn.setAttribute('aria-label','Server '+n);btn.innerHTML='<span class="long">Server </span>';btn.append(String(n));
   btn.style.cssText='min-height:42px;padding:9px 15px;border-radius:20px;background:#ffe2ee;color:#772047;font-weight:700;cursor:pointer;border:0';
   btn.onclick=()=>startPartner(p,n,btn);
   $('#partnerChoices').append(btn);if(n===d.primary)preferred=btn
@@ -693,11 +735,11 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
  const abort=p.abort=new AbortController(),alive=()=>partnerRoom===p&&!abort.signal.aborted;
  const message=$('#partnerMessage'),box=$('#player'),label='Server '+n;
  for(const b of $('#partnerChoices').children){
-  b.disabled=b===btn;b.style.opacity=b===btn?'0.65':'1'
+  b.setAttribute('aria-pressed',String(b===btn));b.disabled=b===btn;b.style.opacity=b===btn?'0.65':'1'
  }
  const fail=msg=>{
   if(!alive())return;
-  releasePartner(p);btn.disabled=false;btn.style.opacity='1';
+  releasePartner(p);dockSync();btn.disabled=false;btn.style.opacity='1';
   box.hidden=true;black.hidden=false;black.textContent='Siaran belum bisa diputar';
   message.textContent=label+' · '+msg
  };
@@ -738,7 +780,7 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
   if(!alive())return;
   if(!info)throw Error('Belum ada siaran.');
   const node=p.node=document.createElement('video');
-  node.controls=true;node.playsInline=true;node.preload='auto';node.muted=automatic;
+  bindDock(node);node.playsInline=true;node.preload='auto';node.muted=automatic;
   node.setAttribute('controlslist','nodownload noremoteplayback');node.disablePictureInPicture=true;
   node.onplaying=()=>{if(alive()){message.textContent=label+(node.muted?' · Ketuk ikon suara untuk mendengar':' · Sedang diputar');metricStart()}};
   node.onerror=()=>fail('Video gagal dimuat. Coba lagi atau pilih server lain.');
@@ -796,7 +838,7 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
    useNative()
   }else throw Error('Pemutar HLS tidak tersedia. Coba Chrome atau Safari terbaru.');
   message.textContent=label+' · Memuat video…';
-  btn.disabled=false;btn.style.opacity='1';btn.textContent='↻ '+label
+  btn.disabled=false;btn.style.opacity='1';
  }catch(e){fail(e.name==='TypeError'?'Periksa izin domain dan koneksi partner.':e.message)}
 }
 
@@ -1063,6 +1105,7 @@ async function sync(force=false){
   const res=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action:'watch',event:id,usage,seen:metricOpened}),cache:'no-store',signal:AbortSignal.timeout(15000)});
   const d=await res.json();if(seq!==request)return;
   if(!res.ok&&res.status>=500&&(obsVideo||local)&&!force){$('#guide').textContent='Mencoba memperbarui sesi…';return}
+  if(res.status===428){accessDeadline=0;locked('Lengkapi profil',d.error);$('#back').hidden=false;$('#back').href='/profil';$('#back').textContent='Isi email di Profil';return}
   if(!res.ok){if(res.status===409||res.status===403)window.dispatchEvent(new Event('td:monitor-needed'));accessDeadline=0;denied=[401,409,423].includes(res.status);locked(res.status===409?'Akun sedang digunakan':res.status===423?'Akses dibatasi':res.status===401?'Masuk untuk menonton':res.status===403?'Akses belum aktif':'Acara belum tersedia',d.error||'Coba lagi nanti.');return}
   accessDeadline=Date.now()+44000;
   stageListen(!!d.stageRoom);
