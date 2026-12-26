@@ -706,7 +706,9 @@ function rpPreviewLink(type,raw){
  return {url:prefix+'/view'+extra,embed:prefix+'/preview'+extra,download:'https://drive.google.com/uc?export=download&id='+value+(key?'&resourcekey='+key:'')}
 }
 
+let rpStream=null;
 function rpClear(){
+ rpStream?.destroy();rpStream=null;
  rpHost.replaceChildren();
  const v=rp('Preview');v.onloadedmetadata=v.onerror=null;v.pause();v.removeAttribute('src');v.load();v.hidden=true;
  if(rpObject)URL.revokeObjectURL(rpObject);rpObject='';
@@ -714,12 +716,15 @@ function rpClear(){
 }
 function rpMethod(){
  rpClear();
- const m=rp('Method').value;
+ const kind=rp('Method').value,hls=kind==='hls',m=hls?'link':kind;
+ rp('Url').placeholder=hls?'https://contoh.com/master.m3u8':'https://media.example.com/rekaman.mp4';
+ rp('External').querySelector('small').textContent=hls?'Tempel URL playlist lengkap, termasuk parameter setelah tanda tanya. Kualitas mengikuti sumber. Unduhan perlu tautan file terpisah.':'Gunakan file HTTPS yang bisa diputar langsung. Tautan publik bisa dibagikan ulang.';
+ rp('Alt').placeholder=hls?'Kosongkan untuk menonaktifkan unduhan':'Kosongkan untuk memakai URL video';
  for(const [name,type,inputs] of [['External','link',['Url','Alt']],['Local','upload',['File']],['Stored','storage',['Path']]]){
   rp(name).hidden=m!==type;
   for(const k of inputs){rp(k).disabled=m!==type;rp(k).required=m===type&&k!=='Alt'}
  }
- const external=rpIsLink(m),skip=external||m==='upload';
+ const external=rpIsLink(m),skip=hls||external||m==='upload';
  rpLinks.hidden=!external;rp('Share').disabled=rp('Get').disabled=!external;rp('Share').required=external;
  rp('Service').textContent=m==='drive'?'Link file Google Drive':'Link video YouTube';
  rp('Share').placeholder=m==='drive'?'https://drive.google.com/file/d/.../view':'https://www.youtube.com/watch?v=...';
@@ -730,14 +735,14 @@ function rpMethod(){
 function rpView(){
  const ev=selected(),on=replayRow?.active;
  rp('Form').hidden=true;rp('Edit').hidden=false;rp('Hide').hidden=!on;
- const label=on?({drive:'Google Drive',youtube:'YouTube'}[replayRow.source.type]||replayRow.source.h+'p'):'';
+ const label=on&&TDReplay.matches(replayRow.source.url)?'HLS':on?({drive:'Google Drive',youtube:'YouTube'}[replayRow.source.type]||replayRow.source.h+'p'):'';
  rp('Heading').textContent=on?'Replay tersedia · '+label:'Replay acara';
  rp('Edit').textContent=on?'Edit replay':replayRow?'Terbitkan kembali':'Buat replay';
  rp('Status').textContent=(ev.free?'Acara gratis. Semua orang dapat menonton.':'Akses replay mengikuti tiket acara ini.')+(on?' Tautan acara tetap sama.':' Sumber siaran asli tetap tersimpan.');
  ev.replayActive=!!on;showTokenForm(ev);
  if(pick.selectedOptions?.[0])pick.selectedOptions[0].textContent='['+(on?'Replay':labels[ev.state])+'] '+ev.title+' · '+new Date(ev.starts).toLocaleString('id-ID');
  if(on)$('#state').textContent='Replay · '+label;
- if(on&&rpIsLink(replayRow.source.type))rp('Status').textContent=(ev.free?'Acara gratis.':'Akses di website mengikuti tiket acara ini.')+' Link sumber bisa dibagikan di luar situs. '+(replayRow.source.download?'Tombol unduh aktif.':'Tanpa tombol unduh.');
+ if(on&&(rpIsLink(replayRow.source.type)||TDReplay.matches(replayRow.source.url)))rp('Status').textContent=(ev.free?'Acara gratis.':'Akses di website mengikuti tiket acara ini.')+' Link sumber bisa dibagikan di luar situs. '+(replayRow.source.download?'Tombol unduh aktif.':'Tanpa tombol unduh.');
  if(!ev.free)rp('Status').textContent+=on?' Token lama tetap berlaku. Untuk penonton baru, pilih Buat token di atas Riwayat token.':' Terbitkan replay untuk membuat token baru.';
  for(const b of all('#controls [data-state]'))b.disabled=!!on;
  rpClear()
@@ -759,7 +764,7 @@ rp('Edit').onclick=()=>{
  const v=replayRow?.source;
  rp('Form').reset();rp('Form').hidden=false;rp('Edit').hidden=rp('Hide').hidden=true;
  const ext=rpIsLink(v?.type);
- rp('Method').value=v?.type||'link';rp('Url').value=ext?'':v?.url||'';rp('Alt').value=ext?'':v?.download||'';
+ rp('Method').value=TDReplay.matches(v?.url)?'hls':v?.type||'link';rp('Url').value=ext?'':v?.url||'';rp('Alt').value=ext?'':v?.download||'';
  rp('Share').value=ext?v.url:'';rp('Get').value=ext?v.download||'':'';
  if(!selected().free)rp('Status').textContent='Akses mengikuti token lama. Penonton yang sudah aktivasi cukup masuk dengan akun yang sama.';
  rp('Path').value=v?.path||'';rp('Height').value=v?.h||720;
@@ -769,6 +774,10 @@ rp('Edit').onclick=()=>{
 rp('Cancel').onclick=rpView;rp('Method').onchange=rpMethod;
 for(const k of ['File','Url'])rp(k).onchange=rpClear;
 rp('Share').oninput=rpClear;
+rp('Url').oninput=()=>{
+ rpClear();
+ if(rpSelect.value==='link'&&TDReplay.matches(rp('Url').value)){rpSelect.value='hls';rpMethod()}
+};
 rp('Check').onclick=()=>{
  rpClear();
  const v=rp('Preview'),m=rp('Method').value;
@@ -794,7 +803,15 @@ rp('Check').onclick=()=>{
   rp('Meta').textContent=v.videoHeight+'p · '+Math.ceil(v.duration/60)+' menit'
  };
  v.onerror=()=>{rp('Meta').textContent='Tidak dapat memutar file. Periksa URL dan format MP4.'};
- v.hidden=false;v.src=src
+ v.hidden=false;
+ if(m==='hls'||TDReplay.matches(src)){
+  v.onerror=null;
+  rpStream=TDReplay.attach(v,src,{fail:msg=>{rp('Meta').textContent=msg;v.hidden=true},ready:engine=>{
+   const levels=[...new Set((engine?.levels||[]).map(l=>l.height).filter(Boolean))];
+   rp('Meta').textContent='HLS · '+(levels.length?levels.map(h=>h+'p').join(', '):'Auto')+(Number.isFinite(v.duration)?' · '+Math.ceil(v.duration/60)+' menit':'')+' · Tekan putar untuk menguji.';
+  }});return
+ }
+ v.src=src
 };
 async function rpUpload(file){
  if(!file||!file.size||!/\.mp4$/i.test(file.name))throw Error('Pilih file MP4.');
@@ -849,14 +866,17 @@ function rpLock(locked){
 }
 rp('Form').onsubmit=async e=>{
  e.preventDefault();if(rpBusy)return;
- const event=pick.value,type=rp('Method').value,h=Number(rp('Height').value);
+ const hls=rpSelect.value==='hls'||(rpSelect.value==='link'&&TDReplay.matches(rp('Url').value));
+ if(hls&&!TDReplay.matches(rp('Url').value)){rp('Status').textContent='Masukkan URL HTTPS .m3u8 yang valid.';return}
+ if(hls&&TDReplay.matches(rp('Alt').value)){rp('Status').textContent='Pakai file unduhan terpisah atau kosongkan URL unduh.';return}
+ const event=pick.value,type=hls?'link':rpSelect.value,h=Number(rp('Height').value)||720;
  let source=type==='link'?{type,h,url:rp('Url').value.trim(),download:rp('Alt').value.trim()}:{type,h,path:rp('Path').value.trim()};
  const file=rp('File').files[0];
  if(rpIsLink(type)){
   source={type,url:rp('Share').value.trim(),download:rp('Get').value.trim()};
   try{rpPreviewLink(type,source.url)}catch(err){rp('Status').textContent=err.message;return}
  }
- const note=rpIsLink(type)?' Link sumber dapat dibagikan di luar situs.'+(source.download?' Tombol unduh aktif.':' Tanpa tombol unduh.'):' Video dapat diunduh.';
+ const note=(hls||rpIsLink(type))?' Link sumber dapat dibagikan di luar situs.'+(source.download?' Tombol unduh aktif.':' Tanpa tombol unduh.'):' Video dapat diunduh.';
  if(!confirm('Terbitkan replay “'+selected().title+'” '+(selected().free?'untuk umum':'untuk pemegang tiket acara ini')+'?'+note))return;
  rpLock(true);rp('Status').textContent='Menyiapkan replay…';
  try{

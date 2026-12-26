@@ -616,7 +616,6 @@ function partnerEstimate(){
 
 let partnerRoom=null;
 function releasePartner(p){
- clearTimeout(p.retryTimer);p.retryTimer=null;
  p.abort?.abort();p.engine?.destroy();p.engine=null;
  $('#tdLevels').hidden=true;$('#tdResolution').onchange=null;
  if(p.node)p.node.onresize=p.node.onloadedmetadata=null;
@@ -651,7 +650,7 @@ function partnerScreen(d){
  }
  if(switching&&preferred)void startPartner(p,d.primary,preferred,true)
 }
-async function startPartner(p,n,btn,automatic=false,attempt=0){
+async function startPartner(p,n,btn,automatic=false){
  if(p!==partnerRoom||btn.disabled)return;
  releasePartner(p);
  const abort=p.abort=new AbortController(),alive=()=>partnerRoom===p&&!abort.signal.aborted;
@@ -731,26 +730,6 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
    partnerQuality(p,h,H,alive);
    h.on(H.Events.ERROR,(_,e)=>{
     if(!alive()||p.engine!==h||!e.fatal)return;
-    if((n==='2'||n==='3')&&e.details==='levelParsingError'){
-     const status=Number(e.response?.code||e.networkDetails?.status||0);
-     const reason=String(e.reason||e.error?.message||'');
-     const kind=/target.?duration/i.test(reason)?'Durasi playlist tidak valid':
-      /no segments|empty playlist/i.test(reason)?'Playlist kosong':
-      /extm3u|delimiter/i.test(reason)?'Format playlist tidak valid':'Playlist gagal dibaca';
-     const tag=kind+(status>0?' (HTTP '+status+')':'');
-     if(attempt>=2||status===401||status===403){
-      fail(tag+'. Pilih Server 1 jika tersedia.');return
-     }
-     const muted=node.muted;
-     releasePartner(p);
-     box.hidden=true;black.hidden=false;black.textContent='Menyambungkan kembali…';
-     message.textContent=label+' · '+tag+' · Mencoba lagi '+(attempt+1)+'/2';
-     btn.disabled=false;btn.style.opacity='1';
-     p.retryTimer=setTimeout(()=>{
-      if(partnerRoom===p&&p.abort===abort)void startPartner(p,n,btn,muted,attempt+1)
-     },attempt?3000:1000);
-     return
-    }
     if(fallback&&!node.videoHeight){useNative();return}
     fail('HLS '+e.details+' · Coba server lain atau buka sesi baru.')
    });

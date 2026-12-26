@@ -133,7 +133,7 @@
  <button id="rpEdit" type="button">Buat replay</button><button id="rpHide" class="danger" type="button" hidden>Sembunyikan</button></div></div>
  <p id="rpStatus" role="status"></p>
  <form id="rpForm" hidden>
-  <label>Sumber rekaman MP4<select id="rpMethod"><option value="link">Tautan MP4 langsung</option><option value="upload">Unggah ke Supabase</option><option value="storage">File yang sudah ada di Supabase</option></select></label>
+  <label>Sumber rekaman MP4<select id="rpMethod"><option value="link">Tautan MP4 langsung</option><option value="hls">Replay HLS (.m3u8)</option><option value="upload">Unggah ke Supabase</option><option value="storage">File yang sudah ada di Supabase</option></select></label>
   <div id="rpExternal" class="stack">
    <label>URL video<input id="rpUrl" type="url" placeholder="https://media.example.com/rekaman.mp4" autocomplete="off" maxlength="3000"></label>
    <label>URL unduh khusus (opsional)<input id="rpAlt" type="url" placeholder="Kosongkan untuk memakai URL video" autocomplete="off" maxlength="3000"></label>
@@ -215,4 +215,4 @@
 <div id="newsList" class="stack"></div><button id="newsMore" class="soft" hidden>Tampilkan lebih banyak</button></section>
 </section>
 <section class="panel card stack" hidden id="links"><h2>Tautan saluran WhatsApp</h2><form id="channel"><label>Link undangan untuk tombol Gabung Saluran<input type="url" name="url" required placeholder="https://whatsapp.com/channel/…"></label><div><button>Simpan tautan</button></div></form></section>
-</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/admin/panel.js?v=86guard"></script><script src="/admin/popups.js?v=82"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=1"></script><script src="/pengumuman.js?v=82" data-area="admin"></script></body></html>
+</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/replay-hls.js?v=1"></script><script src="/admin/panel.js?v=87hls"></script><script src="/admin/popups.js?v=82"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=1"></script><script src="/pengumuman.js?v=82" data-area="admin"></script></body></html>

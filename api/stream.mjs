@@ -329,8 +329,10 @@ async function accessFor(ev,viewer){
 }
 async function resolveReplay(r,download=false){
  const f=replayInput(r.source);
+ const hls=f.type==='link'&&/\.m3u8$/i.test(new URL(f.url).pathname);
+ if(download&&hls)ensure(f.download&&!/\.m3u8$/i.test(new URL(f.download).pathname),'Replay ini tidak memiliki file unduhan.',404);
  const url=f.type==='storage'?await signed(f.path):(download&&f.download||f.url);
- return {url,h:f.h,path:'replay-'+r.updated_at,stored:f.type==='storage'}
+ return {url,...(hls?{hls:true,canDownload:!!f.download}:{}),h:f.h,path:'replay-'+r.updated_at,stored:f.type==='storage'}
 }
 async function recordMetric(req,res,ev,viewer,kind){
  try{
