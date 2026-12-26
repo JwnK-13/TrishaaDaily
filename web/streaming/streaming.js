@@ -7,15 +7,25 @@ function visible(e){
  if(archive)return e.state==='replay'&&(!search.value.trim()||(e.title+' '+fmt(e.starts)).toLowerCase().includes(search.value.trim().toLowerCase()));
  return e.state==='live'||(e.state==='scheduled'&&(e.soon||Date.parse(e.starts)>=Date.now()))
 }
-let needsEmail=false,avatarUser='';
+let needsEmail=false,avatarUser=Symbol();
 function loadAvatar(name){
- const el=$('#initial');
+ const el=$('#initial'),nav=$('#tdAvatar');
+ if(nav&&avatarUser!==name){
+  nav.href=name?(archive?'/profil?dari=replay':'/profil'):'#account';
+  nav.title=name?'Profil @'+name:'Masuk';
+  nav.setAttribute('aria-label',nav.title);
+  nav.toggleAttribute('data-user',!!name);
+  nav.removeAttribute('data-photo');nav.style.backgroundImage='';
+  nav.querySelector('span').textContent=name?name[0].toUpperCase():'';
+  nav.onclick=name?null:e=>{e.preventDefault();if(gate.hidden)$('#logout').click();else{$('#login').click();form.elements.username.focus()}};
+ }
  if(avatarUser===name)return;
  avatarUser=name;el.style.backgroundImage='';
  if(!name)return;
  api('profile.get').then(row=>{
   if(avatarUser!==row.username||!row.td_photo)return;
-  el.style.backgroundImage='url("'+row.td_photo+'")';el.style.backgroundSize='cover';el.style.color='transparent'
+  el.style.backgroundImage='url("'+row.td_photo+'")';if(nav){nav.style.backgroundImage=el.style.backgroundImage;nav.setAttribute('data-photo','')}
+  el.style.backgroundSize='cover';el.style.color='transparent'
  }).catch(()=>{});
  el.style.color=''
 }
@@ -31,7 +41,7 @@ const returnFeedback=()=>location.replace('/feedback'+(query.get('ulasan')?'?aca
 const target=new URLSearchParams(location.search).get('acara');
 const fmt=d=>new Date(d).toLocaleString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
 function note(t=''){$('#msg').textContent=t;if(t)$('#msg').scrollIntoView({block:'nearest'})}
-function signout(){room.hidden=true;gate.hidden=false;dlg.close();data=[];stamp='';filter='all';$('#events').replaceChildren()}
+function signout(){loadAvatar(null);room.hidden=true;gate.hidden=false;dlg.close();data=[];stamp='';filter='all';$('#events').replaceChildren()}
 async function api(action,extra={}){
  const r=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action,...extra}),cache:'no-store'});
  const d=await r.json().catch(()=>({error:'API streaming belum siap.'}));

@@ -1716,6 +1716,16 @@ async function init(){
  try{
   me=await api('me')
   $('out').hidden=!me.name
+  const avatar=page==='piko'&&$('tdAvatar')
+  if(avatar?.toggleAttribute){
+   avatar.href=me.name?'/profil?dari=piko':'#account'
+   avatar.title=me.name?'Profil @'+me.name:'Masuk'
+   avatar.setAttribute('aria-label',avatar.title)
+   avatar.toggleAttribute('data-user',!!me.name)
+   avatar.removeAttribute('data-photo');avatar.style.backgroundImage=''
+   avatar.querySelector('span').textContent=me.name?me.name[0].toUpperCase():''
+   avatar.onclick=me.name?null:e=>{e.preventDefault();$('login')?.click();$('account')?.elements.username.focus()}
+  }
   if(me.name&&!document.getElementById('pikoProfileLink')?.href&&$('out').insertAdjacentHTML)$('out').insertAdjacentHTML('beforebegin','<a id="pikoProfileLink" href="/profil?dari=piko">Profil</a>')
   if(!me.u)return gate()
   if(!localMode){cfg=await api('config');catalogue()}
@@ -1732,7 +1742,8 @@ async function init(){
    if(!localMode&&document.querySelector){
     const pic=document.querySelector('.userline .who i')
     if(pic)api('profile.get',{},'stream').then(v=>{
-     if(v.username===me.name&&v.td_photo){pic.style.background='center / cover url("'+v.td_photo+'")';pic.textContent=''}
+     if(v.username===me.name&&v.td_photo){pic.style.background='center / cover url("'+v.td_photo+'")';pic.textContent=''
+      if(avatar?.toggleAttribute){avatar.style.backgroundImage='url("'+v.td_photo+'")';avatar.setAttribute('data-photo','')}}
     }).catch(()=>{})
    }
   }
