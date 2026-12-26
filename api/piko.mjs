@@ -88,7 +88,7 @@ async function manage(b){
 
 import {createHash,randomBytes,randomInt} from 'node:crypto'
 
-import {act as studio,create} from '../web/game/roll-engine.mjs'
+import {act as studio,baseRate,create} from '../web/game/roll-engine.mjs'
 
 import {ids,roster} from '../web/game/collection.mjs'
 
@@ -148,6 +148,7 @@ async function run(req){
 
  check(JSON.stringify(b).length<(a==='say'?950000:a==='owner'?280000:a==='rimba'?20000:4096))
 
+ if(['say','history','clear'].includes(a))check(false,'OshiTalk sedang dikembangkan.',503)
  if(a==='owner'){
 
   const auth=req.headers.authorization||''
@@ -220,6 +221,7 @@ async function run(req){
 
 
 
+ if(a==='board')return leaderboard(name)
  if(a==='config')return rpc('config')
 
  if(a==='rimba'){
@@ -256,7 +258,7 @@ async function run(req){
 
   const data={rev:rev+1,state:r.state}
 
-  const c=r.state.offer
+  const c=r.state.offers.reduce((a,c)=>!a||c.rank>a.rank?c:a,null)
 
   const msg=move.op==='roll'&&c?.rank>=5?name+' baru saja mendapatkan '+(c.custom?.label||['Mythic','Secret','SS'][c.rank-5])+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name)+'!':null
 
@@ -340,3 +342,32 @@ export default async function handler(req,res){
 
 }
 
+
+
+let cache,loading
+async function boardRows(){
+ const rows=await allRows('piko_players?select=v,cash:games->studio->state->cash,spins:games->studio->state->spins,draws:games->studio->state->draws,stats:games->studio->state->stats,owned:games->studio->state->owned&order=v.asc')
+ const names=new Map()
+ const keys=rows.map(x=>x.v).filter(x=>/^[a-zA-Z0-9_-]+$/.test(x))
+ for(let i=0;i<keys.length;i+=80){
+  const users=await db('td_viewers?select=id,username&id=in.('+keys.slice(i,i+80).join(',')+')')
+  users.forEach(o=>names.set(String(o.id),o.username))
+ }
+ return rows.filter(o=>names.has(o.v)).map(o=>{
+  const best=(o.owned||[]).filter(c=>!c.custom&&ids.includes(c.member)).sort((a,b)=>b.rank-a.rank||b.lv-a.lv||baseRate(b)-baseRate(a))[0]
+  return {user:names.get(o.v),cash:o.cash||0,spins:o.spins??o.draws??0,tear:o.stats?.tear||0,puzzle:o.stats?.puzzle||0,guess:o.stats?.guess||0,
+   best:best?(best.rank+1)*10000000+best.lv*100000+baseRate(best):0,card:best?{rank:best.rank,member:best.member,lv:best.lv}:null}
+ })
+}
+async function leaderboard(name){
+ if(!cache||Date.now()-cache.at>20000){
+  loading??=boardRows().then(rows=>cache={rows,at:Date.now()}).finally(()=>loading=null)
+  await loading
+ }
+ const result={}
+ for(const key of ['cash','spins','best','guess','puzzle','tear']){
+  const list=cache.rows.filter(o=>o[key]>0).sort((a,b)=>b[key]-a[key]||a.user.localeCompare(b.user))
+  result[key]=list.map((r,i)=>({pos:i+1,user:r.user,value:key==='best'?r.card:r[key]})).filter(r=>r.pos<=50||r.user===name)
+ }
+ return {result,at:cache.at}
+}

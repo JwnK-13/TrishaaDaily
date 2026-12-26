@@ -1,13 +1,15 @@
 import {roster} from './collection.mjs'
 // No client-provided timestamps, balances, prizes or card IDs in random draws.
 export const ranks=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Secret','SS']
-export const prices=[60,250,900,4500,22000,115000,690000,4900000]
+export const prices=[60,250,900,4500,22000,115000,690000,4900000].map(v=>Math.ceil(v*1.25))
 export const output=[1,5,15,55,200,760,2850,12600]
 export const first=[4,18,74,390,1850,8600,51000,315000]
 export const skills=[
  ['Lucky Star','Naikkan bobot kartu Rare ke atas.',[400,2200,10500,75000,350000]],
  ['Royalties','Tambah 15% penghasilan semua plot per level.',[300,1900,9900,63000,310000]],
- ['Ekspansi','Buka 1 plot tambahan per level.',[3500,18000,98000,480000]]
+ ['Ekspansi','Buka 1 plot tambahan per level.',[3500,18000,98000,480000]],
+ ['Auto Roll','Sekali beli. Berhenti otomatis saat Epic atau lebih tinggi.',[100000]],
+ ['Multi Spin','Tambah satu kartu tiap spin, maksimal lima kartu.',[5000,15000,45000,135000]]
 ]
 export const quests=[
  ['placed',1,2,'Pasang kartu di plot'],
@@ -15,13 +17,13 @@ export const quests=[
  ['level',3,2,'Naikkan level kartu 3 kali'],
  ['guess',3,3,'Tebak 3 foto dengan benar'],
  ['puzzle',1,3,'Selesaikan satu puzzle'],
- ['tear',2,2,'Sobek dua penutup foto'],
+ ['tear',2,2,'Buka dua paket Brewek'],
  ['earned',6000,3,'Klaim total 6.000 koin'],
  ['level',12,3,'Naikkan level kartu 12 kali']
 ]
 export const dayAt=ms=>new Date(ms+28800000).toISOString().slice(0,10)
 export function create(now){
- return {at:now,cash:500,offer:null,lastRoll:0,serial:0,owned:[],slots:Array(8).fill(null),skill:[0,0,0],day:dayAt(now),progress:{},claimed:[],games:{},stats:{},draws:0}
+ return {at:now,cash:500,offer:null,lastRoll:0,serial:0,owned:[],slots:Array(8).fill(null),skill:[0,0,0,0,0],index:{},spins:0,day:dayAt(now),progress:{},claimed:[],games:{},stats:{},draws:0}
 }
 export function chances(luck){
  const w=[52000,28000,13000,5000,1500,400,90,10].map((n,i)=>n*(1+Math.max(0,i-1)*.16*luck))
@@ -36,7 +38,7 @@ export function baseRate(c){
  if(meta?.archive)return output[c.rank]
  return [2,5,12,30,100,750,2500,7500][c.rank]
 }
-export const cardPrice=c=>c.custom?.price??prices[c.rank]
+export const cardPrice=c=>c.custom?Math.ceil(c.custom.price*1.25):prices[c.rank]
 export function boostAt(cfg,now){
  return cfg?.events?.find(e=>e.startms<=now&&now<e.endms)||{luck:1,income:1}
 }
@@ -56,7 +58,7 @@ function elapsed(start,end,cfg){
 
 
 
-export const rate=(s,c)=>Math.round(baseRate(c)*(1+(c.lv-1)*.3)*(1+s.skill[1]*.15)*100)/100
+export const rate=(s,c)=>Math.round(baseRate(c)*.85*(1+(c.lv-1)*.3)*(1+s.skill[1]*.15)*100)/100
 export const inSlot=(s,i)=>s.owned.find(c=>c.id===s.slots[i])
 export const totalRate=s=>s.slots.reduce((n,id,i)=>n+(id?rate(s,inSlot(s,i)):0),0)
 export const skillOpen=(s,k)=>k!==2||s.skill[1]>0
@@ -64,10 +66,19 @@ function check(v,t='Aksi tidak tersedia.'){if(!v)throw Error(t)}
 export function update(original,now,cfg){
  const s=structuredClone(original)
  const t=Math.max(now,s.at)
+ s.stats??={};s.skill[3]??=0;s.skill[4]??=0;s.spins??=s.draws||0
+ s.offers??=s.offer?[s.offer]:[]
+ if(!s.index){
+  s.index={}
+  for(const card of s.owned)s.index[card.member]=(s.index[card.member]||0)+1
+  const past=s.games.tear
+  if(past?.done)s.index[past.member]=(s.index[past.member]||0)+1
+ }
+ const end=Math.min(t,s.at+7200000)
  // milli-seconds × hundredths of a coin, keep the fractional part until claim.
  for(const id of s.slots)if(id){
   const c=s.owned.find(x=>x.id===id)
-  c.bank=Math.min(8e15,c.bank+Math.round(rate(s,c)*100)*elapsed(Math.min(t,Math.max(s.at,c.since||0)),t,cfg))
+  c.bank=Math.min(8e15,c.bank+Math.round(rate(s,c)*100)*elapsed(Math.min(end,Math.max(s.at,c.since||0)),end,cfg))
  }
  s.at=t
  if(s.day!==dayAt(t)){s.day=dayAt(t);s.progress={};s.claimed=[]}
@@ -82,25 +93,30 @@ export function act(original,m,now,random,ids,cfg){
  const slot=()=>check(Number.isInteger(i)&&i>=0&&i<s.slots.length)
  const shuffle=a=>{for(let j=a.length-1;j>0;j--){const k=random(j+1);[a[j],a[k]]=[a[k],a[j]]}return a}
  let award=0,msg=''
+ function pick(pack=false){
+  const {probs,extra}=oddsFor(s.skill[0],pack?{events:cfg?.events}:cfg,s.at)
+  let x=random(10000000)/10000000,r=0
+  while(r<probs.length-1&&x>=probs[r])x-=probs[r++]
+  if(r>=8){const custom=extra[r-8];return {member:custom.id,custom,rank:custom.rank,lv:1}}
+  const list=roster.filter(o=>ids.includes(o.id)&&(o.rank===r||o.rank===undefined))
+  check(list.length,'Rarity ini belum tersedia.')
+  return {rank:r,member:list[random(list.length)].id,lv:1}
+ }
+ const index=id=>{s.index[id]=(s.index[id]||0)+1}
  switch(m.op){
+ case 'resume':break
  case 'roll':{
+  check(!m.auto||s.skill[3],'Beli Auto Roll dulu.')
   check(!s.lastRoll||s.at-s.lastRoll>=900,'Tunggu sebentar sebelum roll lagi.')
-  let x=random(10000000)/10000000,rank=0
-  const {probs:w,extra}=oddsFor(s.skill[0],cfg,s.at)
-  while(rank<w.length-1&&x>=w[rank])x-=w[rank++]
-  if(rank>=8){
-   const o=extra[rank-8];s.offer={member:o.id,custom:o,rank:o.rank,lv:1};s.lastRoll=s.at;s.draws++;break
-  }
-  const eligible=roster.filter(o=>ids.includes(o.id)&&(o.rank===rank||o.rank===undefined))
-  check(eligible.length>0,'Folder rarity ini masih kosong.')
-  s.offer={rank,member:eligible[random(eligible.length)].id,lv:1};s.lastRoll=s.at;s.draws++
-  break}
- case 'buy':
-  check(s.offer&&(s.offer.custom||ids.includes(s.offer.member)),'Roll kartu baru dulu.')
+  s.offers=Array.from({length:1+s.skill[4]},()=>pick())
+  s.offer=s.offers[0];s.lastRoll=s.at;s.spins++;s.draws+=s.offers.length;break}
+ case 'buy':{
+  const j=m.i??0,o=s.offers[j]
+  check(Number.isInteger(j)&&j>=0&&o&&(o.custom||ids.includes(o.member)),'Roll kartu baru dulu.')
   check(s.owned.length<120,'Koleksi penuh. Lepas satu kartu dulu.')
-  pay(cardPrice(s.offer))
-  s.owned.push({...s.offer,id:++s.serial,bank:0})
-  s.offer=null;break
+  pay(cardPrice(o));index(o.member)
+  s.owned.push({...o,id:++s.serial,bank:0})
+  s.offers.splice(j,1);s.offer=s.offers[0]||null;break}
  case 'place':{
   slot();check(c&&!s.slots.includes(c.id)&&!s.slots[i],'Pilih kartu cadangan dan plot kosong.')
   s.slots[i]=c.id;count('placed');msg='Kartu mulai menghasilkan koin.';break}
@@ -121,7 +137,7 @@ export function act(original,m,now,random,ids,cfg){
   pay(cost(c));c.lv++;count('level');msg='Level '+c.lv+' tercapai.';break
  case 'skill':
   check(Number.isInteger(i)&&skills[i]&&skillOpen(s,i))
-  pay(skills[i][2][s.skill[i]]);s.skill[i]++
+  check(skills[i][2][s.skill[i]],'Level maksimal.');pay(skills[i][2][s.skill[i]]);s.skill[i]++
   if(i===2)s.slots.push(null)
   msg=skills[i][0]+' naik ke level '+s.skill[i];break
  case 'quest':{
@@ -134,6 +150,10 @@ export function act(original,m,now,random,ids,cfg){
   check(!prev||prev.done||!ids.includes(prev.member),'Selesaikan ronde dulu.')
   const list=shuffle(ids.filter(id=>id!==prev?.member))
   const g=s.games[k]={member:list[0]||ids[0],started:s.at}
+  if(k==='tear'){
+   pay(10000)
+   g.pack=Array.from({length:5},()=>pick(true).member);g.member=g.pack[0]
+  }
   if(k==='guess'){
    const label=id=>roster.find(o=>o.id===id).name.toLowerCase()
    const choices=new Map(shuffle(ids.filter(id=>label(id)!==label(g.member))).map(id=>[label(id),id]))
@@ -162,7 +182,7 @@ export function act(original,m,now,random,ids,cfg){
  case 'rip':{
   const g=s.games.tear;check(g&&!g.done&&Array.isArray(m.cuts)&&m.cuts.length===7)
   g.cuts=m.cuts.map((v,j)=>{check(Number.isInteger(v)&&v>=0&&v<=100);return Math.max(v,g.cuts?.[j]||0)})
-  if(g.cuts.every(v=>v===100)){g.done=true;count('tear')}
+  if(g.cuts.every(v=>v===100)){g.done=true;g.pack??=[g.member,...Array.from({length:4},()=>pick(true).member)];g.pack.forEach(index);count('tear')}
   break}
  default:throw Error('Aksi tidak dikenal.')
  }

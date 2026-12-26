@@ -254,12 +254,12 @@ const $=s=>document.querySelector(s),PG=[["home","Home"],["profile","Profil"],["
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const navLinks=items=>items.map(([id,label])=>`<a href="${id==="streaming"?"/streaming":"#"+id}" data-p="${id}">${label}</a>`).join("");
 const mainIds=["home","profile","gallery","streaming"];
-$("#menu").innerHTML=navLinks(PG.filter(([id])=>mainIds.includes(id)))+
+$("#menu").innerHTML=navLinks(PG.filter(([id])=>mainIds.includes(id)))+'<a href="/piko">Game</a>'+
   `<div class="more"><button type="button" id="moreBtn" aria-expanded="false" aria-controls="extraMenu">Lainnya</button>
    <div id="extraMenu" hidden>${navLinks(PG.filter(([id])=>!mainIds.includes(id)&&id!=="saluran"))}</div></div>`+
   navLinks(PG.filter(([id])=>id==="saluran"));
 const moreBtn=$("#moreBtn"), extra=$("#extraMenu"), track=$("#track"), prevNav=$("#prevNav"), nextNav=$("#nextNav");
-track.innerHTML=navLinks(PG);
+track.innerHTML=navLinks(PG)+'<a href="/piko">Game</a>';
 const menuGallery=$('#menu [data-p="gallery"]'), menuProfile=$('#menu [data-p="profile"]'), menuStream=$('#menu [data-p="streaming"]');
 function adaptDesktop(){
  const compact=matchMedia("(max-width: 1200px)").matches;
