@@ -134,9 +134,11 @@ $('#fetchShows').onclick=async function(){
 };
 function renderSource(){
  const type=source.value,video=type==='video',local=video||type==='photo';
+ $('#archiveHint').hidden=type!=='archive';
+ $('#saveEvent').textContent=type==='archive'?'Buat arsip':editId?'Simpan perubahan':'Buat acara';
  $('#partnerBox').hidden=type!=='partner';partnerDetails();
- $('#obsHint').hidden=type!=='obs';$('#linksBox').hidden=local||type==='obs'||type==='partner';$('#filesBox').hidden=!local;
- field('youtube').disabled=local||type==='obs'||type==='partner';asset.disabled=!local;
+ $('#obsHint').hidden=type!=='obs';$('#linksBox').hidden=local||type==='obs'||type==='partner'||type==='archive';$('#filesBox').hidden=!local;
+ field('youtube').disabled=local||type==='obs'||type==='partner'||type==='archive';asset.disabled=!local;
  asset.multiple=video;asset.accept=video?'video/mp4':'image/jpeg,image/png,image/webp';
  $('#fileHint').textContent=video?'Pilih 1–5 MP4 sekaligus, maks. 50 MB per file. Gunakan video yang sama dengan resolusi berbeda. MP4 H.264 + AAC disarankan.':'Pilih satu JPG, PNG atau WebP, maks. 50 MB.';
  $('#existing').textContent=local&&savedMedia?.kind===type?'Tersimpan · '+savedMedia.files.map(f=>f.h?f.h+'p':'Foto').join(' / ')+'. Kosongkan untuk mempertahankan file. Pilihan baru mengganti semua versi.':'';
@@ -183,6 +185,7 @@ async function uploadMedia(kind,files){
  return media
 }
 function loadForm(ev){
+ $('#archiveOption').disabled=$('#archiveOption').hidden=!!ev;
  version++;editor.reset();savedMedia=ev?.media||null;
  for(const n of partnerNumbers)$('#ps'+n).checked=(savedMedia?.servers||['1']).includes(n);
  $('#partnerSlug').value=savedMedia?.slug||'';$('#partnerList').value='';
@@ -226,9 +229,11 @@ submit('#create',async d=>{
    await unwrap(sb.storage.from('photos').upload(name,blob,{contentType:'image/jpeg',cacheControl:'3600'}));
    cover=data.cover=name;imageBlob=null
   }
-  const result=await api(event?'edit':'create',data);
-  loadForm();await adminList(true,result.event.id);msg(event?'Perubahan disimpan. Token lama tetap berlaku.':'Acara dibuat. Pilih jumlah token di bawah.');
-  $('#pick').scrollIntoView({block:'center'})
+  const archive=!event&&kind==='archive';
+  if(archive&&events.some(e=>e.title.trim().toLowerCase()===data.title.trim().toLowerCase()&&Math.abs(Date.parse(e.starts)-Date.parse(data.starts))<60000))throw Error('Show ini sudah ada. Pilih acara lama di daftar untuk mempertahankan tiketnya.');
+  const result=await api(event?'edit':archive?'archive':'create',data);
+  loadForm();await adminList(true,result.event.id);msg(archive?'Arsip tersimpan. Pilih Buat replay, isi sumber rekaman, lalu Simpan replay.':event?'Perubahan disimpan. Token lama tetap berlaku.':'Acara dibuat. Pilih jumlah token di bawah.');
+  $(archive?'#rpBox':'#pick').scrollIntoView({block:'center'})
  }finally{lock.forEach(x=>x.disabled=false);asset.disabled=!["video","photo"].includes(source.value)}
 });
 function clearCodes(){$('#codes').value='';$('#newCodes').hidden=true}
@@ -853,7 +858,7 @@ rp('Form').onsubmit=async e=>{
   }
   const result=await api('replay.publish',{event,source});
   if(event!==pick.value)return;
-  replayRow=result.replay;rpView();msg('Replay terbit. Penonton bisa memakai halaman acara yang sama.')
+  replayRow=result.replay;rpView();msg('Replay terbit di /replay. Tiket lama tetap berlaku.')
  }catch(e){rp('Status').textContent=e.message}
  finally{rpLock(false)}
 };

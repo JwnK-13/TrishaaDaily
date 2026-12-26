@@ -1,5 +1,12 @@
 'use strict';
 const $=s=>document.querySelector(s),room=$('#room'),form=$('#account'),gate=$('#gate'),dlg=$('#redeem');
+const archive=document.body.dataset.archive==='yes';
+const search=$('#findReplay');
+if(search)search.oninput=()=>render();
+function visible(e){
+ if(archive)return e.state==='replay'&&(!search.value.trim()||(e.title+' '+fmt(e.starts)).toLowerCase().includes(search.value.trim().toLowerCase()));
+ return e.state==='live'||(e.state==='scheduled'&&(e.soon||Date.parse(e.starts)>=Date.now()))
+}
 let mode='login',filter='all',data=[],version=0,selected='',stamp='',guest=false;
 const query=new URLSearchParams(location.search),feedbackLogin=query.get('masuk')==='feedback';
 const returnFeedback=()=>location.replace('/feedback'+(query.get('ulasan')?'?acara='+encodeURIComponent(query.get('ulasan')):''));
@@ -41,7 +48,7 @@ function buyToken(ev,when){
  const url=new URL(admin.href);
  url.searchParams.set('text',[
   'Halo Mimin TrishaaDaily!',
-  'Aku mau beli token nobar untuk acara ini.',
+  archive?'Aku mau beli token replay untuk acara ini.':'Aku mau beli token nobar untuk acara ini.',
   '',
   '*'+ev.title+'*',
   when,
@@ -67,7 +74,7 @@ function makeCard(ev){
  poster.onerror=()=>{art.classList.add('missing');art.textContent='✦  TrishaaDaily'};
  if(!ev.cover)art.classList.add('defaultArt');
  poster.src=ambient.src=ev.cover||'/img/trisha2.jpg';
- const tag=card.querySelector('.tag');tag.classList.toggle('rp-badge',replay);tag.textContent=replay?'↻  REPLAY':live?'●  LIVE':'TERJADWAL';tag.classList.toggle('onair',live);
+ const tag=card.querySelector('.tag');tag.classList.toggle('rp-badge',replay);tag.textContent=replay?'↻  REPLAY':live?'●  LIVE':ev.soon?'STARTING SOON':'TERJADWAL';tag.classList.toggle('onair',live);
  card.querySelector('small').textContent=ev.free?'Terbuka untuk semua':ev.open?'✓ Akses aktif':'Perlu token';
  card.querySelector('h3').textContent=ev.title;
  const time=card.querySelector('time');time.dateTime=ev.starts;time.textContent=fmt(ev.starts);
@@ -81,11 +88,16 @@ function makeCard(ev){
  return card
 }
 function render(){
- const box=$('#events');const events=data.filter(e=>filter==='all'||(filter==='mine'?(e.open&&!e.free):e.state===filter));
+ const box=$('#events');const events=data.filter(visible).filter(e=>filter==='all'||(filter==='mine'?(e.open&&!e.free):e.state===filter));
  document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',filter===b.dataset.filter);b.setAttribute('aria-pressed',String(filter===b.dataset.filter))});
  $('#count').textContent=events.length;box.replaceChildren(...events.map(makeCard));
  if(!events.length){
   box.innerHTML='<div class="nothing"><span>✦</span><h3></h3><p></p></div>';
+  if(archive){
+   box.querySelector('h3').textContent=search.value.trim()?'Replay tidak ditemukan':filter==='mine'?'Belum ada tiket replay':'Belum ada replay';
+   box.querySelector('p').textContent=search.value.trim()?'Coba judul atau tanggal lain.':filter==='mine'?'Pilih Semua untuk melihat replay yang tersedia.':'Rekaman akan muncul di sini setelah diterbitkan.';
+   return
+  }
   box.querySelector('h3').textContent=filter==='mine'?'Belum ada tiket aktif':filter==='live'?'Belum ada yang live':filter==='replay'?'Belum ada replay':'Panggung lagi disiapkan';
   box.querySelector('p').textContent=filter==='mine'?'Pilih Semua, lalu masukkan token di acara yang kamu pilih.':'Jadwal baru akan muncul di sini. Sampai ketemu di siaran berikutnya!'
  }
@@ -95,20 +107,21 @@ async function list(first=false){
  const revision=++version;const result=await api('list');if(revision!==version)return;
  guest=!result.username;
  if(feedbackLogin){if(!guest){returnFeedback();return}signout();note('Masuk untuk membuka feedback.');return}
- if(guest&&!(result.events||[]).length){signout();return}
+ if(guest&&!result.events.some(e=>archive?e.state==='replay':visible(e))){signout();return}
  gate.hidden=true;room.hidden=false;
  $('#initial').textContent=guest?'T':result.username[0].toUpperCase();$('#greet').textContent=guest?'Halo, tamu!':'Halo, '+result.username+'!';
  $('#logout').textContent=guest?'Masuk / buat akun ↗':'Keluar ↗';
- const next=JSON.stringify(result.events);
- if(stamp!==next){stamp=next;const order={live:0,scheduled:1,replay:2};data=result.events.sort((a,b)=>order[a.state]-order[b.state]);render()}
+ const next=JSON.stringify(archive?result.events:[result.events,result.events.filter(visible).length]);
+ if(stamp!==next){stamp=next;const order={live:0,scheduled:1,replay:2};data=result.events.sort((a,b)=>order[a.state]-order[b.state]||(archive?Date.parse(b.starts)-Date.parse(a.starts):Date.parse(a.starts)-Date.parse(b.starts)));render()}
  if(first&&target){
   const ev=data.find(e=>e.id===target);
   if(ev?.open)location.replace('/streaming/'+ev.id);
+  else if(ev&&archive!==(ev.state==='replay'))location.replace((archive?'/streaming':'/replay')+'?acara='+encodeURIComponent(target))
   else if(ev)openToken(ev)
  }
 }
 $('#refresh').onclick=()=>task(()=>list(),$('#refresh'));
 const poll=()=>{if(!document.hidden&&!room.hidden&&!dlg.open)list().catch(e=>note(e.message))};
-setInterval(poll,45000);document.addEventListener('visibilitychange',poll);
+setInterval(poll,20000);document.addEventListener('visibilitychange',poll);
 window.addEventListener('pageshow',e=>{if(e.persisted)task(()=>list())});
 task(()=>list(true)).finally(()=>{$('#loading').hidden=true;if(room.hidden)gate.hidden=false});

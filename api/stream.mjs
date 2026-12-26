@@ -540,6 +540,11 @@ async function run(req,res){
    ensure(/^https:\/\/whatsapp\.com\/channel\/[a-zA-Z0-9_-]{8,100}$/.test(b.url),'Gunakan tautan undangan saluran WhatsApp.');
    await db('td_settings','POST',{id:1,channel:b.url},'resolution=merge-duplicates,return=representation');return {};
   }
+  if(a==='admin.archive'){
+   const row=fields({...b,media:null,youtube:'',obs:false,vod:false});
+   ensure(Date.parse(row.starts)<=Date.now(),'Gunakan tanggal dan jam show yang sudah lewat.');
+   return {event:(await db('td_events','POST',{...row,state:'ended'}))[0]}
+  }
   if(a==='admin.create')return {event:(await db('td_events','POST',fields(b)))[0]};
   if(a==='admin.revoke'){await db('td_passes?id=eq.'+id(b.pass),'PATCH',{revoked:true});return {}}
   const eid=id(b.event),[ev]=await db('td_events?id=eq.'+eid);
@@ -650,7 +655,7 @@ async function run(req,res){
  }
  const shape=(events,access)=>Promise.all(events.map(async e=>{
   const ready=e.state==='live'&&(e.obs_live||e.media||(e.youtube_id&&(e.youtube_vod||['manual','online'].includes(await signal(e.youtube_id)))));
-  return {...publicEvent(e),free:!!e.free,state:e.state==='ended'?'replay':ready?'live':'scheduled',open:!!e.free||access.some(t=>t.event_id===e.id)};
+  return {...publicEvent(e),soon:e.state==='scheduled'&&e.media?.soon===true,free:!!e.free,state:e.state==='ended'?'replay':ready?'live':'scheduled',open:!!e.free||access.some(t=>t.event_id===e.id)};
  }));
  if(!s&&a==='list')return {username:null,events:await shape(await visibleEvents(true),[])};
  ensure(s||a==='watch'||a==='popup.read'||download,'Silakan masuk lagi.',401);
