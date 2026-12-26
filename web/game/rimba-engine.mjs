@@ -23,7 +23,7 @@ export const lore=['Pelita desa padam sejak dua penjaga mengamuk. Bantu aku meny
 export function hash(x,y=0){let n=Math.imul(x+9281,374761393)+Math.imul(y+349,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
 export const gap=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))
 export const river=y=>19+Math.round(Math.sin(y*.2)*2)
-export const zone=(x,y)=>y<=13?'Puncak Bara':x<19?'Rawa Puspa':x>=47||y>45||y<24?'Hutan Kenari':'Desa Laras'
+export const zone=(x,y)=>x>=30&&x<=44&&y>=14&&y<=24?'Hutan Damar':y<=13?'Puncak Bara':x<19?'Rawa Puspa':x>=47||y>45||y<24?'Hutan Kenari':'Desa Laras'
 export const elevation=(x,y)=>y<16?Math.floor((17-y)/3):0
 export function ground(x,y){
  if(x<1||x>62||y<1||y>62)return 'edge'
@@ -38,10 +38,26 @@ export function entrance(i){
  const [x,y]=buildings[i]
  return [2,3,5].includes(i)?[x+2,y-1]:[x,y+1]
 }
-export const safeZone=(x,y)=>x>=22&&x<=46&&y>=25&&y<=46
+export const camps=[[34,19,'Damar'],[31,37,'Laras'],[14,34,'Puspa'],[26,12,'Bara']]
+export const altars=[[9,36,'Baya',5,3],[29,6,'Kala',6,4],[53,48,'Garuda Senja',7,5]]
+export const stones=[[31,21,'Embun'],[38,21,'Daun'],[35,24,'Surya']]
+const sites=[...camps,...altars,...stones]
+const radius=(x,y,u,v)=>Math.max(Math.abs(x-u),Math.abs(y-v))
+export const safeZone=(x,y)=>x>=22&&x<=46&&y>=25&&y<=46||x>=29&&x<=43&&y>=14&&y<=26||camps.some(([a,b])=>radius(x,y,a,b)<=2)
+export function objective(s){
+ if(s.trace<3)return ['Jejak pelita', 'Sentuh batu Embun → Daun → Surya',stones[s.trace]]
+ if(s.stage===1&&(s.bag.kayu<3||s.bag.daun<2))return ['Api pertama','Kayu '+Math.min(3,s.bag.kayu)+'/3 · Daun '+Math.min(2,s.bag.daun)+'/2',[26,34]]
+ if(s.stage===2&&(!s.blade||s.kills<3))return ['Bisik sungai',s.blade?'Buru monster '+s.kills+'/3':'Tempa golok di Tas',s.blade?[50,36]:[25,33]]
+ if(s.stage>=3&&s.stage<=5&&!s.bosses[s.stage+2]){
+  const a=altars[s.stage-3]
+  return ['Segel '+a[2],s.beasts.some(b=>b.k===a[3]&&b.hp>0)?'Kalahkan '+a[2]:'Aktifkan altar '+a[2],a]
+ }
+ return [story[s.stage][0],story[s.stage][1],entrance(4)]
+}
 export const tierName=s=>['E','D','C','B','A','S'][Math.min(5,Math.floor((s.lv-1)/3)+Number(!!s.bosses[5])+Number(!!s.bosses[6]))]
 export function objectAt(x,y){
  const g=ground(x,y)
+ if(sites.some(([u,v])=>radius(x,y,u,v)<=1)||x===35&&y>=19&&y<=29||x===53&&y===48||x===50&&y===36||x===48&&y===29||x===50&&y===41)return ''
  if((y===36&&x===9)||x===29&&y===6)return '';if(!['grass','rock'].includes(g)||people.some(([a,b])=>a===x&&b===y))return ''
  if(x===26&&y===34||x===27&&y===33)return 'kayu'
  if(x===27&&y===35||x===25&&y===34)return 'daun'
@@ -57,26 +73,28 @@ function enemy(x,y,k,id){
  const [name,hp,power]=species[k]
  return {id,x,y,k,name,hp,max:hp,power,homeX:x,homeY:y,cool:0,until:0}
 }
-export function eventOf(period){
- const a=Math.floor(hash(period,1)*3),spot=[[53,36],[10,12],[29,52]][Math.floor(hash(period,8)*3)]
- return {...enemy(...spot,a+7,80),area:zone(...spot)}
-}
+
 export function startWorld(hero,now){
- const beasts=[enemy(9,36,5,0),enemy(29,6,6,1),enemy(26,41,0,2),enemy(29,20,2,3),enemy(50,36,2,4)]
- for(let i=5;i<53;i++){
-  const x=3+Math.floor(hash(i,57)*56),y=3+Math.floor(hash(i,38)*56)
-  if(['house','water'].includes(ground(x,y))||objectAt(x,y)||safeZone(x,y)||beasts.some(m=>gap(m,{x,y})<(m.k>=5?10:5))||[[53,36],[10,12],[29,52]].some(([a,b])=>Math.max(Math.abs(x-a),Math.abs(y-b))<7))continue
-  const k=zone(x,y)==='Desa Laras'?i%2:i%6===0?1:y<14?4:2+i%2
-  beasts.push(enemy(x,y,k,i))
+ const beasts=[enemy(26,41,0,2),enemy(50,36,2,3),enemy(48,29,2,4),enemy(50,41,3,5)]
+ for(let i=6;i<72;i++){
+  const x=4+Math.floor(hash(i,57)*55),y=4+Math.floor(hash(i,38)*55)
+  if(['house','water'].includes(ground(x,y))||objectAt(x,y)||safeZone(x,y)||beasts.some(m=>gap(m,{x,y})<6)||altars.some(([u,v])=>radius(u,v,x,y)<9)||camps.some(([u,v])=>radius(u,v,x,y)<6))continue
+  beasts.push(enemy(x,y,i%4===0?1:y<14?4:2+i%2,i))
  }
  const period=Math.floor(now/1800000)
- beasts.push(eventOf(period))
- return {edition:2,face:4,stamina:100,focus:0,might:0,vigor:0,hero,period,beasts,x:29,y:36,room:-1,t:0,life:hero===0?135:100,hunger:100,bag:{kayu:0,besi:0,daun:0,daging:0,inti:0,taring:0,nasi:3,jamu:hero===2?4:2},cash:20,lv:1,xp:0,blade:0,armor:0,stage:0,side:null,done:{},down:{},kills:0,bosses:{},wait:0,stars:0,message:'Bekal siap. Temui Lurah di Balai desa.',msgAt:0}
+ return {edition:3,trace:0,rest:0,weaponBag:[0],face:4,stamina:100,focus:0,might:0,vigor:0,hero,period,beasts,x:35,y:20,room:-1,t:0,life:hero===0?135:100,hunger:100,bag:{kayu:0,besi:0,daun:0,daging:0,inti:0,taring:0,nasi:3,jamu:hero===2?4:2},cash:20,lv:1,xp:0,blade:0,armor:0,stage:0,side:null,done:{},down:{},kills:0,bosses:{},wait:0,stars:0,message:'Hutan Damar · Ikuti panah emas ke batu Embun.',msgAt:0}
 }
 export const maxlife=s=>(s.hero===0?135:100)+(s.lv-1)*9+(s.vigor||0)*12
 const close=(s,a,d=1)=>a.findIndex(([x,y])=>gap(s,{x,y})<=d)
 export function near(s){
  if(s.room>=0)return s.y>=8?['out','Keluar']:s.y<5?['shop',buildings[s.room][3]]:['walk','Dekati meja atau pintu']
+ if(s.lost&&gap(s,s.lost)<=1)return ['recover','Ambil keping']
+ const camp=close(s,camps)
+ if(camp>=0)return ['camp','Istirahat',camp]
+ const stone=close(s,stones)
+ if(stone>=0&&s.trace<3)return ['stone','Sentuh '+stones[stone][2],stone]
+ const altar=close(s,altars)
+ if(altar>=0)return ['altar','Altar '+altars[altar][2],altar]
  const j=buildings.findIndex(([x,y])=>Math.abs(s.x-x)<=2&&s.y>=y-3&&s.y<=y+1)
  if(j>=0)return ['door','Masuk '+buildings[j][2],j]
  const i=close(s,people)
@@ -94,20 +112,17 @@ function open(x,y,s){
  return !['kayu','besi'].includes(objectAt(x,y))||s.down[x*100+y]>s.t
 }
 export function migrate(s){
- if(s.edition===2)return s
+ if(s.edition===3)return s
  const fresh=startWorld(s.hero,s.period*1800000)
- for(const m of fresh.beasts){
-  const old=s.beasts.find(o=>o.id===m.id&&o.k===m.k)
-  if(old){m.hp=old.hp;m.until=old.until}
- }
- Object.assign(s,{beasts:fresh.beasts,edition:2,face:4,stamina:100,focus:0,might:0,vigor:0})
+ Object.assign(s,{edition:3,beasts:fresh.beasts,face:s.face??4,stamina:s.stamina??100,focus:s.focus??0,might:s.might||0,vigor:s.vigor||0,weaponBag:[...new Set([0,s.blade])],trace:s.stage?3:0,rest:s.stage?1:0})
+ if(!s.stage){s.x=35;s.y=20;s.room=-1;s.message=fresh.message;s.msgAt=s.t}
  if(s.side&&s.side.i>=people.length)s.side.i=0
  if(!open(s.x,s.y,s)){s.x=29;s.y=36;s.room=-1}
  return s
 }
 export function step(s,cmd,period,fx=()=>{}){
  migrate(s)
- if(s.period!==period){s.period=period;s.beasts=s.beasts.filter(b=>b.id!==80);s.beasts.push(eventOf(period));fx('event',eventOf(period))}
+ s.period=period
  const say=m=>{s.message=m;s.msgAt=s.t}
  const gain=n=>{s.xp+=n;while(s.xp>=s.lv*36){s.xp-=s.lv*36;s.lv++;s.life=maxlife(s);fx('level')}}
  function award(n){s.stars+=n;fx('quest');return '  +'+n+' ★'}
@@ -118,13 +133,29 @@ export function step(s,cmd,period,fx=()=>{}){
  }
  function chief(){
   const j=s.stage
+  if(s.trace<3)return say('Bangunkan tiga batu di Hutan Damar dulu.')
   if(j===5){say(story[5][1]);return}
   if(j===1&&!trade({kayu:3,daun:2})||j===2&&(!s.blade||s.kills<3)||j===3&&!s.bosses[5]||j===4&&!s.bosses[6]){say(story[j][1]);return}
   s.stage++;gain(18);s.cash+=12;s.bag.jamu++;say(lore[j]+award(j<3?1:2))
  }
  function interact(){
   const [op,text,i]=near(s)
-  if(op==='door'){s.room=i;s.x=5;s.y=7;fx('enter');say('Dekati meja di belakang. Keluar lewat sisi depan.')}
+  if(op==='recover'){s.cash+=s.lost.value;say('Kembali +'+s.lost.value+' keping');s.lost=null;fx('claim')}
+  else if(op==='camp'){
+   s.rest=i;s.life=maxlife(s);s.stamina=100;s.hunger=Math.max(35,s.hunger)
+   say('Api '+camps[i][2]+' · Titik kembali disimpan.');fx('heal')
+  }else if(op==='stone'){
+   s.trace=i===s.trace?s.trace+1:i===0?1:0
+   if(s.trace===3){s.bag.daun+=2;s.bag.jamu++;gain(15);say('Pelita bangkit! +2 daun dan 1 jamu. Temui Lurah.');fx('level')}
+   else{say('Urutan '+s.trace+'/3 · Cari '+stones[s.trace][2]);fx('claim')}
+  }else if(op==='altar'){
+   const [x,y,name,k,required]=altars[i]
+   if(s.bosses[k])return say('Penjaga telah dibebaskan.')
+   if(s.stage<required)return say('Segel masih terkunci. Ikuti misi dulu.')
+   if(s.beasts.some(b=>b.k>=5))return say('Pertarungan masih berlangsung.')
+   const b=enemy(x,y,k,90+i);b.cool=9
+   s.beasts.push(b);say(name+' terbangun. Jauhi tanda merah!');fx('roar',b)
+  }else if(op==='door'){s.room=i;s.x=5;s.y=7;fx('enter');say('Dekati meja di belakang. Keluar lewat sisi depan.')}
   else if(op==='out'){[s.x,s.y]=entrance(s.room);s.room=-1;fx('enter')}
   else if(op==='take'){
    s.down[i.id]=s.t+550;s.bag[i.k]++;gain(3);say('+1 '+i.k);fx('chop',i)
@@ -151,7 +182,10 @@ export function step(s,cmd,period,fx=()=>{}){
  if(s.t%50===0){if(s.hunger)s.hunger--;else s.life-=4;if(s.hunger>65)s.life=Math.min(maxlife(s),s.life+2)}
  if(s.wait)s.wait--
  s.stamina=Math.min(100,s.stamina+4)
- if(cmd==='power'||cmd==='vital'){
+ if(cmd==='guard'){
+  if(s.stamina>=22&&!(s.guardCD>s.t)){s.stamina-=22;s.guard=s.t+2;s.guardCD=s.t+6;fx('guard')}
+ }else if(cmd.startsWith('w')&&s.weaponBag.includes(+cmd[1])){s.blade=+cmd[1];say('Senjata dipasang.')}
+ else if(cmd==='power'||cmd==='vital'){
   if(s.might+s.vigor>=s.lv-1)return say('Naik level untuk membuka poin bakat.')
   if(cmd==='power')s.might++;else{s.vigor++;s.life+=12}
   say('Bakat meningkat!');fx('level')
@@ -169,26 +203,32 @@ export function step(s,cmd,period,fx=()=>{}){
   else if(a&&b&&open(x,s.y,s))s.x=x
   else if(a&&b&&open(s.x,y,s))s.y=y
  }else if(cmd==='use')interact()
- else if(cmd==='home'&&s.t>=(s.returnAt||0)){s.room=-1;s.x=29;s.y=36;s.returnAt=s.t+150;fx('enter')}
+ else if(cmd==='home'&&s.trace===3&&s.t>=(s.returnAt||0)){s.room=-1;s.x=29;s.y=36;s.returnAt=s.t+150;fx('enter')}
  else if(cmd==='food'||cmd==='pot'){
   const k=cmd==='food'?'nasi':'jamu'
   if(trade({[k]:1})){s.hunger=Math.min(100,s.hunger+(k==='nasi'?45:0));s.life=Math.min(maxlife(s),s.life+(k==='nasi'?14:s.hero===2?100:56));fx('heal');say('Memakai '+k)}
  }else if(cmd[0]==='c'){
   const [name,cost,k,n]=recipes[+cmd[1]]
-  if((k==='blade'||k==='armor')&&s[k]>=n)say('Sudah memakai peralatan setara atau lebih baik.')
-  else if(trade(cost)){if(k in s.bag)s.bag[k]+=n;else s[k]=n;fx('craft');say(name+' siap.')}
+  if(k==='blade'&&s.weaponBag.includes(n)||k==='armor'&&s[k]>=n)say('Sudah memakai peralatan setara atau lebih baik.')
+  else if(trade(cost)){if(k in s.bag)s.bag[k]+=n;else s[k]=n;if(k==='blade')s.weaponBag.push(n);fx('craft');say(name+' siap.')}
  }
  if(s.room===-1){
-  if((cmd==='hit'||cmd==='burst')&&!s.wait&&(cmd!=='burst'||s.focus>=100)){
+  s.beasts=s.beasts.filter(b=>b.k<5||b.hp>0&&radius(b.homeX,b.homeY,s.x,s.y)<=10)
+  function strike(b,n){
+   if(s.dodge>=s.t)return
+   if(s.guard>=s.t){b.stun=8;b.wind=0;s.counter=s.t+8;s.focus=Math.min(100,s.focus+25);fx('guard',b);say('Tangkisan! Balas sekarang.');return}
+   s.life-=n;fx('hurt',b)
+  }
+  if((cmd==='hit'||cmd==='burst')&&!s.wait&&(s.stamina>=10||cmd==='burst')&&(cmd!=='burst'||s.focus>=100)){
    const burst=cmd==='burst'
    if(burst){s.focus=0;fx('burst')}
-   s.wait=2
+   s.wait=2;if(!burst)s.stamina-=10
    const mob=s.beasts.filter(b=>b.hp>0&&gap(b,s)<=(burst?5:s.blade===3?3:2)).sort((a,b)=>gap(a,s)-gap(b,s)||b.k-a.k)[0]
-   const damage=(10+s.lv*2+3*s.might+[0,9,22,39][s.blade]+(s.hero===1?5:0))*(burst?4:1)
+   const damage=(10+s.lv*2+3*s.might+[0,9,22,39][s.blade]+(s.hero===1?5:0))*(burst?4:s.counter>=s.t?2:1)
    if(mob){
     const dx=mob.x-s.x,dy=mob.y-s.y
     s.face=(Math.round(Math.atan2(dy,dx)*4/Math.PI)+11)%8
-    if(!burst)s.focus=Math.min(100,s.focus+20)
+    s.counter=0;if(!burst)s.focus=Math.min(100,s.focus+20)
    }
    fx('slash',mob,mob?damage:0)
    if(mob){
@@ -207,26 +247,41 @@ export function step(s,cmd,period,fx=()=>{}){
    }
   }
   for(const b of s.beasts){
-   if(b.hp<=0){if(s.t>=b.until&&b.id!==80){Object.assign(b,enemy(b.homeX,b.homeY,b.k,b.id));b.wind=0}continue}
+   if(b.hp<=0){if(s.t>=b.until&&b.k<5&&radius(s.x,s.y,b.homeX,b.homeY)>7){Object.assign(b,enemy(b.homeX,b.homeY,b.k,b.id));b.wind=0}continue}
    const d=gap(b,s)
    if(d>11)continue
    if(b.power&&safeZone(s.x,s.y)){b.wind=0;continue}
+   if(b.stun){b.stun--;continue}
    if(b.cool)b.cool--
    if(b.wind){
     b.wind--
-    if(!b.wind){fx('boss',b);if(gap(s,b.target)<=2&&!(s.dodge>=s.t)){s.life-=Math.max(2,b.power*2-s.armor*6);fx('hurt')}}
+    if(!b.wind){
+     fx(b.k>=5?'boss':'slash',b.target)
+     if(gap(s,b.target)<=(b.k>=5?2:1))strike(b,Math.max(2,b.power*(b.k>=5?2:1)-s.armor*4))
+    }
     continue
    }
-   if(b.k>=5&&d<=5&&!b.cool){b.wind=6;b.target={x:s.x,y:s.y};b.cool=14;fx('roar',b);continue}
-   if(b.power&&d<=1&&!b.cool&&!(s.dodge>=s.t)){s.life-=Math.max(1,b.power-4*s.armor);b.cool=7;fx('hurt',b)}
+   if(b.power&&d<=(b.k>=5?5:1)&&!b.cool){
+    const rage=b.k>=5&&b.hp<b.max*.45
+    b.wind=b.k>=5?(rage?4:6):3;b.target={x:s.x,y:s.y};b.cool=b.k>=5?(rage?10:15):8
+    if(b.k>=5)fx('roar',b)
+    continue
+   }
    if(s.t%(b.power?4:12)!==b.id%(b.power?4:12))continue
    const chase=b.power&&d<=6
    const [dx,dy]=chase?[Math.sign(s.x-b.x),Math.sign(s.y-b.y)]:dirs[Math.floor(hash(s.t,b.id)*8)]
    const x=b.x+dx,y=b.y+dy
-   if(open(x,y,s)&&!(b.power&&safeZone(x,y))&&!s.beasts.some(o=>o.hp>0&&o.x===x&&o.y===y)&&gap({x,y},{x:b.homeX,y:b.homeY})<(b.k>=5?4:6)&&gap({x,y},s)>0){b.x=x;b.y=y}
+   if(open(x,y,s)&&!(b.k<5&&altars.some(([a,c])=>radius(a,c,x,y)<7))&&!(b.power&&safeZone(x,y))&&!s.beasts.some(o=>o.hp>0&&o.x===x&&o.y===y)&&gap({x,y},{x:b.homeX,y:b.homeY})<(b.k>=5?4:6)&&gap({x,y},s)>0){b.x=x;b.y=y}
   }
  }
- if(s.life<=0){s.room=-1;s.x=29;s.y=36;s.life=maxlife(s);s.hunger=65;s.cash=Math.floor(s.cash*.9);say('Kembali ke pondok. Kehilangan 10% keping.');fx('hurt')}
+ if(s.life<=0){
+  const value=Math.ceil(s.cash*.1)
+  if(value)s.lost={x:s.room<0?s.x:29,y:s.room<0?s.y:36,value}
+  s.cash-=value;s.room=-1;[s.x,s.y]=camps[s.rest];s.life=maxlife(s);s.hunger=65;s.stamina=100
+  s.beasts=s.beasts.filter(b=>b.k<5)
+  say('Kembali ke api. '+(value?'Ambil '+value+' keping di lokasi jatuh.':''));fx('hurt')
+ }
+
 }
 export const dirs=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]]
 export function journey(old,b,now){
@@ -236,7 +291,7 @@ export function journey(old,b,now){
   return {data:{state:startWorld(b.hero,now),rev:1,at:now,credit:0},award:0}
  }
  const moves=b.moves
- if(!Array.isArray(moves)||!moves.length||moves.length>50||moves.some(x=>typeof x!=='string'||!/^(m[0-7]|c[0-6]|hit|power|vital|dash|burst|use|pot|food|home|idle)$/.test(x)))throw Error('Langkah tidak dikenal.')
+ if(!Array.isArray(moves)||!moves.length||moves.length>50||moves.some(x=>typeof x!=='string'||!/^(m[0-7]|c[0-6]|guard|w[0-3]|hit|power|vital|dash|burst|use|pot|food|home|idle)$/.test(x)))throw Error('Langkah tidak dikenal.')
  const budget=Math.min(13000,Math.max(0,now-old.at)+(old.credit||0))-moves.length*200
  if(budget< -1800)throw Error('Sinkronisasi terlalu cepat. Coba lagi.')
  const s=structuredClone(old.state),before=s.stars

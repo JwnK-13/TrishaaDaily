@@ -8,8 +8,8 @@ export const skills=[
  ['Lucky Star','Naikkan bobot kartu Rare ke atas.',[400,2200,10500,75000,350000]],
  ['Royalties','Tambah 15% penghasilan semua plot per level.',[300,1900,9900,63000,310000]],
  ['Ekspansi','Buka 1 plot tambahan per level.',[3500,18000,98000,480000]],
- ['Auto Roll','Sekali beli. Berhenti otomatis saat Epic atau lebih tinggi.',[100000]],
- ['Multi Spin','Tambah satu kartu tiap spin, maksimal lima kartu.',[5000,15000,45000,135000]]
+ ['Auto Roll','Sekali beli. Atur sendiri rarity yang menghentikan putaran.',[100000]],
+ ['Multi Spin','Tambah satu kartu tiap spin, maksimal lima kartu.',[15000,45000,135000,405000]]
 ]
 export const quests=[
  ['placed',1,2,'Pasang kartu di plot'],
@@ -22,8 +22,42 @@ export const quests=[
  ['level',12,3,'Naikkan level kartu 12 kali']
 ]
 export const dayAt=ms=>new Date(ms+28800000).toISOString().slice(0,10)
+export const weekAt=t=>{
+ const d=new Date(dayAt(t)+'T00:00:00Z')
+ d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7)
+ return d.toISOString().slice(0,10)
+}
+export const cleared=s=>quests.every(([k,n])=>(s.progress[k]||0)>=n)
+const weekly=[
+ ['spin',150,3500,'Lakukan 150 spin'],['bought',20,2500,'Beli 20 kartu'],
+ ['guess',25,3000,'Tebak 25 gambar dengan benar'],['puzzle',10,4000,'Susun 10 puzzle'],
+ ['tear',5,5000,'Buka 5 paket Brewek'],['level',30,5000,'Naikkan 30 level kartu']
+]
+function hourlyList(day,h){
+ // Dua kelompok berselang-seling menjamin target jam berikutnya berbeda.
+ const targets=[
+ ['spin',12,'Lakukan {n} spin'],['guess',2,'Jawab {n} tebak gambar dengan benar'],
+ ['bought',2,'Beli {n} kartu'],['puzzle',1,'Selesaikan {n} puzzle'],
+ ['level',2,'Naikkan {n} level kartu'],['earned',1000,'Klaim {n} koin plot'],
+ ['tear',1,'Buka {n} paket Brewek'],['placed',2,'Pasang kartu di plot {n} kali']
+ ]
+ let seed=Number(day.replaceAll('-',''))
+ const rand=n=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return Math.floor(n*seed/4294967296)}
+ for(let i=targets.length-1;i>0;i--){const j=rand(i+1);[targets[i],targets[j]]=[targets[j],targets[i]]}
+ seed=(seed^Math.imul(h,2654435761))>>>0
+ const pick=targets.slice((h%2)*4,(h%2)*4+4)
+ pick.splice((Math.floor(h/2)+Number(day.slice(-2)))%4,1)
+ return pick.map(([k,base,t])=>{const n=base+rand(base+1);return [k,n,k==='tear'?1200:400+100*rand(4),t.replace('{n}',n.toLocaleString('id-ID'))]})
+}
+function periods(s,t){
+ const id=weekAt(t)
+ if(s.weekly?.id!==id)s.weekly={id,list:weekly,progress:{},claimed:[]}
+ const h=Math.floor(t/3600000)
+ if(cleared(s)&&s.hourly?.id!==h)s.hourly={id:h,list:hourlyList(s.day,h),progress:{},claimed:[]}
+}
+
 export function create(now){
- return {at:now,cash:500,offer:null,lastRoll:0,serial:0,owned:[],slots:Array(8).fill(null),skill:[0,0,0,0,0],index:{},spins:0,day:dayAt(now),progress:{},claimed:[],games:{},stats:{},draws:0}
+ return {at:now,cash:500,offer:null,lastRoll:0,serial:0,owned:[],slots:Array(8).fill(null),skill:[0,0,0,0,0],index:{},indexes:{roll:{},tear:{}},spins:0,day:dayAt(now),progress:{},claimed:[],games:{},stats:{},draws:0}
 }
 export function chances(luck){
  const w=[52000,28000,13000,5000,1500,400,90,10].map((n,i)=>n*(1+Math.max(0,i-1)*.16*luck))
@@ -74,6 +108,18 @@ export function update(original,now,cfg){
   const past=s.games.tear
   if(past?.done)s.index[past.member]=(s.index[past.member]||0)+1
  }
+ if(!s.indexes){
+  const legacy={...s.index},roll={},tear={}
+  const add=(bucket,id)=>{
+   if(!id||!(legacy[id]>0))return
+   bucket[id]=(bucket[id]||0)+1
+   if(!--legacy[id])delete legacy[id]
+  }
+  s.owned.forEach(c=>add(roll,c.member))
+  const prev=s.games.tear
+  if(prev?.done)(prev.pack||[prev.member]).forEach(id=>add(tear,id))
+  s.indexes={roll,tear,legacy}
+ }
  const end=Math.min(t,s.at+7200000)
  // milli-seconds × hundredths of a coin, keep the fractional part until claim.
  for(const id of s.slots)if(id){
@@ -81,18 +127,21 @@ export function update(original,now,cfg){
   c.bank=Math.min(8e15,c.bank+Math.round(rate(s,c)*100)*elapsed(Math.min(end,Math.max(s.at,c.since||0)),end,cfg))
  }
  s.at=t
- if(s.day!==dayAt(t)){s.day=dayAt(t);s.progress={};s.claimed=[]}
+ if(s.day!==dayAt(t)){s.day=dayAt(t);s.progress={};s.claimed=[];delete s.hourly}
+ periods(s,t)
  return s
 }
 export const claimable=c=>Math.floor(c.bank/100000)
 export function act(original,m,now,random,ids,cfg){
  const s=update(original,now,cfg)
  const c=s.owned.find(o=>o.id===m.id),i=m.i
- const count=(k,n=1)=>{s.progress[k]=(s.progress[k]||0)+n;s.stats[k]=(s.stats[k]||0)+n}
+ const count=(k,n=1)=>{s.progress[k]=(s.progress[k]||0)+n;s.stats[k]=(s.stats[k]||0)+n
+  for(const group of [s.weekly,s.hourly])if(group)group.progress[k]=(group.progress[k]||0)+n
+ }
  const pay=n=>{check(s.cash>=n,'Koin belum cukup.');s.cash-=n}
  const slot=()=>check(Number.isInteger(i)&&i>=0&&i<s.slots.length)
  const shuffle=a=>{for(let j=a.length-1;j>0;j--){const k=random(j+1);[a[j],a[k]]=[a[k],a[j]]}return a}
- let award=0,msg=''
+ let award=0,msg='',frames=[]
  function pick(pack=false){
   const {probs,extra}=oddsFor(s.skill[0],pack?{events:cfg?.events}:cfg,s.at)
   let x=random(10000000)/10000000,r=0
@@ -102,19 +151,27 @@ export function act(original,m,now,random,ids,cfg){
   check(list.length,'Rarity ini belum tersedia.')
   return {rank:r,member:list[random(list.length)].id,lv:1}
  }
- const index=id=>{s.index[id]=(s.index[id]||0)+1}
+ const index=(id,bucket)=>{const a=s.indexes[bucket];a[id]=(a[id]||0)+1}
  switch(m.op){
  case 'resume':break
  case 'roll':{
   check(!m.auto||s.skill[3],'Beli Auto Roll dulu.')
-  check(!s.lastRoll||s.at-s.lastRoll>=900,'Tunggu sebentar sebelum roll lagi.')
-  s.offers=Array.from({length:1+s.skill[4]},()=>pick())
-  s.offer=s.offers[0];s.lastRoll=s.at;s.spins++;s.draws+=s.offers.length;break}
+  check(!s.lastRoll||s.at-s.lastRoll>=160,'Tunggu sebentar sebelum roll lagi.')
+  const stop=m.auto?(m.stop??[3,4,5,6,7]):[]
+  check(Array.isArray(stop)&&stop.length<=8&&stop.every(i=>Number.isInteger(i)&&ranks[i]))
+  const rounds=m.auto?Math.min(4,Math.max(1,Math.floor((s.at-s.lastRoll)/200))):1
+  for(let turn=0;turn<rounds;turn++){
+   s.offers=Array.from({length:1+s.skill[4]},()=>pick())
+   frames.push(s.offers)
+   s.offer=s.offers[0];s.spins++;count('spin');s.draws+=s.offers.length
+   if(s.offers.some(o=>stop.includes(o.rank)))break
+  }
+  s.lastRoll=s.at;break}
  case 'buy':{
   const j=m.i??0,o=s.offers[j]
   check(Number.isInteger(j)&&j>=0&&o&&(o.custom||ids.includes(o.member)),'Roll kartu baru dulu.')
   check(s.owned.length<120,'Koleksi penuh. Lepas satu kartu dulu.')
-  pay(cardPrice(o));index(o.member)
+  pay(cardPrice(o));index(o.member,'roll');count('bought')
   s.owned.push({...o,id:++s.serial,bank:0})
   s.offers.splice(j,1);s.offer=s.offers[0]||null;break}
  case 'place':{
@@ -140,6 +197,13 @@ export function act(original,m,now,random,ids,cfg){
   check(skills[i][2][s.skill[i]],'Level maksimal.');pay(skills[i][2][s.skill[i]]);s.skill[i]++
   if(i===2)s.slots.push(null)
   msg=skills[i][0]+' naik ke level '+s.skill[i];break
+ case 'reward':{
+  check(m.group==='weekly'||m.group==='hourly')
+  const group=s[m.group]
+  check(group&&group.id===m.period&&Number.isInteger(i)&&group.list[i]&&!group.claimed.includes(i),'Misi berubah atau sudah diklaim.')
+  const [k,n,coins]=group.list[i]
+  check(group.progress[k]>=n,'Misi belum selesai.')
+  group.claimed.push(i);s.cash+=coins;msg='+'+coins.toLocaleString('id-ID')+' koin';break}
  case 'quest':{
   check(Number.isInteger(i)&&quests[i]&&m.day===s.day&&!s.claimed.includes(i),'Cek daftar misi hari ini.')
   const [k,n,a]=quests[i];check(s.progress[k]>=n,'Misi belum selesai.')
@@ -182,9 +246,9 @@ export function act(original,m,now,random,ids,cfg){
  case 'rip':{
   const g=s.games.tear;check(g&&!g.done&&Array.isArray(m.cuts)&&m.cuts.length===7)
   g.cuts=m.cuts.map((v,j)=>{check(Number.isInteger(v)&&v>=0&&v<=100);return Math.max(v,g.cuts?.[j]||0)})
-  if(g.cuts.every(v=>v===100)){g.done=true;g.pack??=[g.member,...Array.from({length:4},()=>pick(true).member)];g.pack.forEach(index);count('tear')}
+  if(g.cuts.every(v=>v===100)){g.done=true;g.pack??=[g.member,...Array.from({length:4},()=>pick(true).member)];g.pack.forEach(id=>index(id,'tear'));count('tear')}
   break}
  default:throw Error('Aksi tidak dikenal.')
  }
- return {state:s,msg,award}
+ periods(s,s.at);return {state:s,msg,award,frames}
 }

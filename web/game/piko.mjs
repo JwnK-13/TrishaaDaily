@@ -1,5 +1,5 @@
-import {entrance,tierName,migrate,heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,eventOf,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
-import {cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update,act} from './roll-engine.mjs'
+import {entrance,tierName,migrate,heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,objective,camps,stones,altars,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
+import {cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update,act} from './roll-engine.mjs'
 import {roster,pool,ids} from './collection.mjs'
 const embedded={}
 const coverURL='oshitalk-cover.jpg'
@@ -73,12 +73,21 @@ function exhibit(id,r,j){
 function fan(){
  return `<div class="fan" aria-hidden="true">${exhibit('secret-zee',6,5)}${exhibit('ss-melody',7,3)}${exhibit('mythic-trisha-ayo-senyumlah-ver',5,1)}</div>`
 }
-function shelf(){
- const got=new Set([...Object.keys(s.index||{}),...s.owned.map(c=>c.member)]),shown=pool.filter(o=>tier<0||tier===o.rank)
- return `<div class="line linehead"><div><h2>Indeks kartu</h2><p>${pool.filter(o=>got.has(o.id)).length} dari ${pool.length} kartu ditemukan · Tarif dasar level 1</p></div><button class="muted" data-do="mine">Koleksi saya</button></div>
- <div class="filters">${['Semua',...ranks].map((r,i)=>`<button class="sub ${tier===i-1?'picked':'muted'}" data-do="tier" data-num="${i-1}">${r}</button>`).join('')}</div>
- <div class="plots catalog">${shown.map(o=>`<button class="slot full" data-do="view" data-num="${pool.indexOf(o)}">${artCard({rank:o.rank,member:o.id})}<b>+${money(Math.round(o.income*85)/100)} koin/dtk</b><small>${got.has(o.id)?'✓ Ditemukan · ×'+(s.index?.[o.id]||1):ranks[o.rank]}</small></button>`).join('')}</div>`
+let book='roll'
+function inBook(id){
+ const idx=s.indexes?.[book]||{}
+ return idx[id]||0
 }
+function shelf(){
+ const list=pool.filter(o=>tier<0||tier===o.rank)
+ const books={roll:'OshiRoll',tear:'Brewek'}
+ if(Object.keys(s.indexes?.legacy||{}).length)books.legacy='Arsip lama'
+ return `<div class="line linehead"><div><h2>Indeks kartu</h2><p>${pool.filter(o=>inBook(o.id)).length} dari ${pool.length} kartu · ${book==='roll'?'Beli kartu melalui Roll':book==='tear'?'Buka paket di Brewek':'Temuan lama yang asalnya tidak tercatat'}</p></div><a class="muted" href="/brewek">Brewek ↗</a></div>
+ <div class="filters">${Object.entries(books).map(([key,name])=>`<button data-do="book" data-book="${key}" class="${key===book?'picked':'muted'}">${name}</button>`).join('')}<button class="muted" data-do="mine">Koleksi saya</button></div>
+ <div class="filters">${['Semua',...ranks].map((r,i)=>`<button class="sub ${tier===i-1?'picked':'muted'}" data-do="tier" data-num="${i-1}">${r}</button>`).join('')}</div>
+ <div class="plots catalog">${list.map(o=>inBook(o.id)?`<button class="slot full" data-do="view" data-num="${pool.indexOf(o)}">${artCard({rank:o.rank,member:o.id})}<small>${ranks[o.rank]} · ×${inBook(o.id)}</small></button>`:`<div class="slot full"><div class="unknown" aria-label="Belum ditemukan">?</div><small>${ranks[o.rank]} · #${String(pool.indexOf(o)+1).padStart(3,'0')}</small></div>`).join('')}</div>`
+}
+
 function inspect(o){
  return `<div class="detail inspect">${artCard({rank:o.rank,member:o.id})}<div class="detailcopy"><span class="tag">Katalog · ${ranks[o.rank]}</span><h2>${fullName(o.id)}</h2><b>${variant(o.id)}</b><span>Lv. 1 · +${money(Math.round(o.income*85)/100)} koin/dtk</span><span>Harga · ${coin} ${money(prices[o.rank])}</span><small>Pratinjau kartu. Kartu bisa dibeli saat muncul di Roll.</small></div></div>`
 }
@@ -95,26 +104,62 @@ function lobby(){
  <div class="minis">${Object.keys(names).map((key,j)=>`<a href="/${key}"><div class="mini m${j}">${imageTag(example([48,53,61][j]))}<i></i></div><div><small>0${j+1} &nbsp;/&nbsp; ${['Kenali wajah','Susun potongan','Buka booster'][j]}</small><h3>${names[key]} ↗</h3></div></a>`).join('')}</div>
  <a class="oshi" href="/sela"><div class="photoframe">${portrait()}</div><div class="grow"><span class="overline">Ruang obrolan</span><h2>Chat OshiTalk</h2><p>Sedang dalam tahap pengembangan.</p></div><strong>↗</strong></a>`
  const starter=startWorld(0,Date.now())
- scene($('previewRPG'))(starter,1200,28,34,[],false)
+ scene($('previewRPG'))(starter,1200,starter.x,starter.y,[],false)
 }
-let auto=false,spinTimer
+let auto=false,spinTimer,stops=[3,4,5,6,7],settings=false,lastStart=0
 const offers=()=>s.offers||[s.offer].filter(Boolean)
+const prefKey=()=> 'td-autostop:'+me.name
+function loadStops(){
+ try{const a=JSON.parse(localStorage.getItem(prefKey()));if(Array.isArray(a)&&a.every(n=>Number.isInteger(n)&&ranks[n]))stops=a}catch{}
+}
+const matchStop=()=>offers().some(c=>stops.includes(c.rank))
 function autoStop(){auto=false;clearTimeout(spinTimer)}
 function spinControls(){
- return `<div class="spinBar"><span><b>×${1+s.skill[4]} kartu</b> · ${money(s.spins)} spin</span>
- <a href="/roll#index">Indeks kartu ↗</a>
- ${s.skill[3]?`<button data-do="auto" class="${auto?'':'muted'}">${auto?'■ Stop Auto':'▶ Auto Roll'}</button>`:'<button data-do="tree" class="muted">Buka Auto Roll</button>'}</div>
- <p class="spinHint">Pendapatan offline maksimal 2 jam. Auto Roll hanya saat tab aktif, berhenti di Epic ke atas dan tidak membeli kartu.</p>`
+ return `<div class="spinBar"><span><b>×${1+s.skill[4]} kartu</b> · ${money(s.spins)} spin</span><a href="/roll#index">Indeks kartu ↗</a></div>`
+}
+function autoTools(){
+ if(!s.skill[3])return '<button class="muted" data-do="tree">Buka Auto Roll · 100.000</button>'
+ return `<div class="autoRow"><button data-do="auto" class="${auto?'hot':'muted'}">${auto?'◼ Stop Auto':'▶ Auto Roll'}</button><button class="muted" data-do="prefs" aria-expanded="${settings}">⚙ Auto Stop</button></div>
+ <small class="spinHint">Berhenti di ${stops.map(i=>ranks[i]).join(', ')||'tombol Stop saja'}.</small>
+ ${settings?`<fieldset class="stopList"><legend>Hentikan jika salah satu kartu ini muncul</legend>${ranks.map((r,i)=>`<label><input type="checkbox" data-stop="${i}" ${stops.includes(i)?'checked':''}>${r}</label>`).join('')}<small>Tiap centang berlaku sendiri. Tersimpan di perangkat ini.</small></fieldset>`:''}`
+}
+mainStopListener()
+function mainStopListener(){
+ document.addEventListener('change',e=>{
+  const n=e.target.dataset?.stop
+  if(n===undefined||page!=='roll'||!s.skill[3])return
+  stops=ranks.map((_,i)=>i).filter(i=>i===+n?e.target.checked:stops.includes(i))
+  try{localStorage.setItem(prefKey(),JSON.stringify(stops))}catch{}
+  game()
+  main.querySelector('[data-stop="'+n+'"]')?.focus()
+ })
 }
 function multi(){
- return spinControls()+`<h2>Pilih kartu</h2><div class="deals">${offers().map((o,i)=>`<div>${artCard(o)}<small>+${money(liveRate(s,o))}/dtk</small><button data-do="buy" data-num="${i}" ${cardPrice(o)>s.cash?'disabled':''}>Beli · ${money(cardPrice(o))}</button></div>`).join('')}</div><div class="spinBar"><button data-do="odds" class="muted">Peluang</button><button data-do="roll">Roll lagi · Gratis</button></div>`
+ return spinControls()+`<div class="deals">${offers().map((o,i)=>`<div>${artCard(o)}<small>+${money(liveRate(s,o))}/dtk</small><button data-do="buy" data-num="${i}" ${cardPrice(o)>s.cash?'disabled':''}>Beli · ${money(cardPrice(o))}</button></div>`).join('')}</div><div class="rollDock"><button data-do="roll">Roll lagi · Gratis</button>${autoTools()}<button class="text" data-do="odds">Peluang</button></div>`
 }
 function spinLoop(){
  clearTimeout(spinTimer)
  if(!auto)return
- if(tab!=='draw'||document.hidden||offers().some(c=>c.rank>=3)){autoStop();return}
- spinTimer=setTimeout(()=>{if(!auto||document.hidden||tab!=='draw')return autoStop();if(lock)return spinLoop();playMove({op:'roll',auto:true})},1900)
+ if(tab!=='draw'||document.hidden||matchStop())return autoStop()
+ spinTimer=setTimeout(()=>{
+  if(!auto||document.hidden||tab!=='draw')return autoStop()
+  if(lock||busy)return spinLoop()
+  playMove({op:'roll',auto:true,stop:[...stops]})
+ },Math.max(145,255-(performance.now()-lastStart)))
 }
+const waitRoll=ms=>new Promise(done=>window.setTimeout(done,ms))
+function paintRoll(cards){
+ const stage=main.querySelector('.deals,.expo')
+ if(!stage)return
+ stage.classList.add('speedReveal')
+ const prints=stage.querySelectorAll('.print')
+ if(prints.length===cards.length){
+  prints.forEach((node,i)=>{node.outerHTML=artCard(cards[i])})
+ }else if(stage.classList.contains('deals')){
+  stage.innerHTML=cards.map(o=>'<div>'+artCard(o)+'</div>').join('')
+ }else stage.innerHTML=artCard(cards[0])+'<small></small>'
+}
+
 document.addEventListener('visibilitychange',()=>{
  if(page!=='roll'||!s)return
  if(document.hidden){autoStop();return}
@@ -122,7 +167,7 @@ document.addEventListener('visibilitychange',()=>{
  checkpoint()
 })
 async function checkpoint(){
- if(lock||busy||!me?.u||!s||document.hidden||page!=='roll'||time()-s.at<45000)return
+ if(lock||auto||busy||!me?.u||!s||document.hidden||page!=='roll'||time()-s.at<45000)return
  lock=true
  try{await action({op:'resume'});tick()}catch(e){if(e.status===409)location.reload();else notice(e.message)}finally{lock=false}
 }
@@ -159,7 +204,7 @@ function offer(){
  <p>${cardPrice(c)>s.cash?'Kurang '+money(cardPrice(c)-s.cash)+' koin. Tawaran tetap ada sampai lu roll lagi.':'Beli lalu pilih plot. Roll lagi akan mengganti tawaran ini.'}</p>
  <button data-do="buy" ${cardPrice(c)>s.cash?'disabled':''}>Beli kartu &nbsp; · &nbsp; ${coin} ${money(cardPrice(c))}</button>`:`<h1>Oshi <em>Roll</em></h1><p>Roll gratis untuk melihat kartu. Beli yang kamu suka, lalu pasang di plot untuk menghasilkan koin.</p>`}
  <button class="${c?'muted':''}" data-do="roll">${c?'Roll lagi':'Roll pertama'} &nbsp; ✦ &nbsp; Gratis</button>
- <div class="line"><small>${s.owned.length} kartu · ${s.slots.filter(Boolean).length}/${s.slots.length} plot</small>${fixedSet?'<button class="text" data-do="shelf">Katalog ↗</button>':''}</div>
+ ${autoTools()}<div class="line"><small>${s.owned.length} kartu · ${s.slots.filter(Boolean).length}/${s.slots.length} plot</small>${fixedSet?'<button class="text" data-do="shelf">Indeks ↗</button>':''}</div>
  </div></section>`
 }
 function oddsTable(){
@@ -179,7 +224,7 @@ function plots(){
 function album(){
  if(catalog&&fixedSet)return shelf()
 
- return `<div class="line linehead"><div><h2>${focusSlot===null?'Koleksi':'Pilih kartu untuk plot '+(focusSlot+1)}</h2><p>${s.owned.length} / 120 kartu · ${new Set(s.owned.map(o=>o.member)).size} potret berbeda</p></div><div class="book">${fixedSet?'<button data-do="shelf">Katalog kartu</button>':''}<button class="muted" data-do="draw">Roll gratis</button></div></div>
+ return `<div class="line linehead"><div><h2>${focusSlot===null?'Koleksi':'Pilih kartu untuk plot '+(focusSlot+1)}</h2><p>${s.owned.length} / 120 kartu · ${new Set(s.owned.map(o=>o.member)).size} potret berbeda</p></div><div class="book">${fixedSet?'<button data-do="shelf">Indeks kartu</button>':''}<button class="muted" data-do="draw">Roll gratis</button></div></div>
  <div class="plots">${[...s.owned].reverse().map(c=>`<button class="slot full" data-do="open" data-num="${c.id}">${artCard(c)}<b>Lv.${c.lv} · +${money(liveRate(s,c))}/dtk</b><small>${s.slots.includes(c.id)?'Plot '+(s.slots.indexOf(c.id)+1):'Cadangan'}</small></button>`).join('')}</div>
  ${!s.owned.length?'<div class="void">Belum ada kartu. Roll gratis dulu, lalu beli kartu dengan koin.</div>':''}`
 }
@@ -201,11 +246,28 @@ function tree(){
  }).join('')}</div>`
 }
 function missions(){
- return `<div class="linehead"><h2>Misi harian</h2><p>Reset pukul 00.00 WITA · Maksimal 20 ★ per hari. Koin dan Bintang disimpan terpisah.</p></div><div class="quests">${quests.map(([k,n,a,t],i)=>{
- const got=s.claimed.includes(i),v=Math.min(n,s.progress[k]||0)
- return `<div class="quest"><div class="grow"><b>${t}</b><div class="meter"><i style="width:${v/n*100}%"></i></div><small>${money(v)} / ${money(n)}</small></div><button class="sub" data-do="quest" data-num="${i}" ${got||v<n?'disabled':''}>${got?'Diambil ✓':'Klaim '+a+' ★'}</button></div>`
- }).join('')}</div>`
+ function list(group,rows,progress,claimed){
+  return '<div class="quests">'+rows.map(([k,n,a,t],i)=>{
+   const got=claimed.includes(i),v=Math.min(n,progress[k]||0)
+   return `<div class="quest"><div class="grow"><b>${esc(t)}</b><div class="meter"><i style="width:${v/n*100}%"></i></div><small>${money(v)} / ${money(n)}</small></div><button class="sub" data-do="${group==='day'?'quest':'reward'}" data-group="${group}" data-num="${i}" ${got||v<n?'disabled':''}>${got?'Diambil ✓':'Klaim '+money(a)+(group==='day'?' ★':' koin')}</button></div>`
+  }).join('')+'</div>'
+ }
+ const h=s.hourly,w=s.weekly
+ return `<div class="linehead"><h2>Misi harian</h2><p>Reset 00.00 WITA · Maksimal 20 ★ per hari</p></div>
+ ${list('day',quests,s.progress,s.claimed)}
+ <div class="missionTitle"><h2>Bonus per jam</h2>${h?'Ganti pukul '+new Date((h.id+1)*3600000).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Makassar'})+' WITA':'Selesaikan semua misi harian untuk membuka 3 misi acak.'}</div>
+ ${h?list('hourly',h.list,h.progress,h.claimed):''}
+ <div class="missionTitle"><h2>Misi mingguan</h2>Reset setiap Senin pukul 00.00 WITA</div>
+ ${w?list('weekly',w.list,w.progress,w.claimed):''}`
 }
+setInterval(async()=>{
+ if(page!=='roll'||!s||tab!=='tasks'||document.hidden||busy||lock)return
+ const t=time()
+ if(dayAt(t)===s.day&&weekAt(t)===s.weekly?.id&&(!cleared(s)||s.hourly?.id===Math.floor(t/3600000)))return
+ lock=true
+ try{await action({op:'resume'});game()}catch(e){notice(e.message);if(e.status===409)location.reload()}finally{lock=false}
+},3000)
+
 function game(){
  if(page!=='roll')return mini()
  main.innerHTML=`<div class="line gamebar"><a href="/piko">← Playland</a>${banner()}</div>
@@ -226,7 +288,7 @@ function game(){
  reveal=false;tick()
 }
 function tick(){
- if(!s||page!=='roll')return
+ if(!s||page!=='roll'||tab!=='plot'&&!opened)return
  const state=update(s,time(),cfg)
  if($('sum'))$('sum').textContent=money(state.owned.reduce((n,o)=>n+claimable(o),0))
  document.querySelectorAll('[data-bank]').forEach(el=>{const c=state.owned.find(o=>o.id===+el.dataset.bank);if(c)el.textContent=money(claimable(c))})
@@ -234,27 +296,47 @@ function tick(){
 setInterval(tick,400)
 window.addEventListener('focus',()=>{if(page==='roll'&&s&&dayAt(time())!==s.day)location.reload()})
 async function action(move){
- const result=await api('studio',{move,rev})
+ const result=await api('studio',{move,rev,compact:move.op==='roll'})
+ if(result.delta){
+  Object.assign(s,result.delta)
+  s.owned.forEach((c,i)=>c.bank=result.banks[i])
+  result.data={state:s,rev:result.rev,added:0}
+ }
  applyData(result.data,result.now)
  me.u.games.studio=result.data
  me.u.balance+=result.data.added;me.u.today+=result.data.added
  if(result.msg)setTimeout(()=>notice(result.msg),50)
  if(result.data.added)notice('Misi selesai · +'+result.data.added+' ★')
+ return result.frames||[]
 }
 document.getElementById('main').addEventListener('click',async e=>{
  const b=e.target.closest('[data-do]')
- if(!b||busy||lock||b.disabled)return
+ if(!b||busy||b.disabled)return
  const op=b.dataset.do,i=Number(b.dataset.num)
- if(op==='auto'){
-  if(!auto&&offers().some(o=>o.rank>=3)){notice('Beli kartu Epic ke atas atau lanjutkan dengan roll manual.');return}
-  auto=!auto;game();spinLoop();return
+ if(op==='auto'&&auto){
+  autoStop()
+  if(lock)b.textContent='Menyelesaikan putaran…'
+  else game()
+  return
  }
- if(auto){autoStop();if(op==='odds')game()}
+ if(lock)return
+ if(op==='auto'){
+  if(!s.skill[3])return
+  if(matchStop())return notice('Kartu pilihan sudah muncul. Beli, ubah centang, atau roll manual dulu.')
+  settings=false;auto=true;game();spinLoop();return
+ }
+ if(auto)autoStop()
+ if(op==='prefs'){settings=!settings;game();return}
+ if(op==='book'){book=b.dataset.book;tier=-1;game();return}
+ if(op==='reward')return playMove({op,i,group:b.dataset.group,period:s[b.dataset.group]?.id})
+ if(op==='quest')return playMove({op,i,day:s.day})
+ if(op==='odds')game()
+
  if(op==='close'){opened=choosing=null;preview=null;odds=false;$('panel').close();return}
- if(op==='shelf'){tab='album';catalog=true;tier=-1;return game()}
+ if(op==='shelf'){book='roll';tab='album';catalog=true;tier=-1;return game()}
  if(op==='mine'){catalog=false;return game()}
  if(op==='tier'){tier=i;return game()}
- if(op==='view'){preview=pool[i];return game()}
+ if(op==='view'){if(inBook(pool[i]?.id))preview=pool[i];return game()}
  if(op in navs){catalog=false;tab=op;focusSlot=null;return game()}
  if(op==='odds'){odds=true;return game()}
  if(op==='vacant'){catalog=false;focusSlot=i;tab='album';return game()}
@@ -271,17 +353,37 @@ async function playMove(m){
  if(lock)return
  lock=true
  try{
-  if(m.op==="roll")sound.play("roll")
-  await action(m)
-  if(m.op==='roll'){reveal=true;sound.play('card',s.offer.rank)}else sound.play(m.op)
-  if(m.op==='roll'&&auto&&offers().some(c=>c.rank>=3)){autoStop();notice('Auto Roll berhenti · Kartu langka!')}
+  if(m.op==='roll'){
+   const start=performance.now(),delay=Math.max(0,lastStart+210-start)
+   main.classList.add('rolling')
+   if(delay)await waitRoll(delay)
+   if(m.auto&&(!auto||document.hidden)){main.classList.remove('rolling');game();return}
+   lastStart=performance.now()
+   sound.play('roll')
+   const frames=await action(m)
+   main.classList.remove('rolling')
+   if(!document.hidden){
+    for(const cards of frames){
+     if(!auto||document.hidden)break
+     paintRoll(cards)
+     await waitRoll(165)
+    }
+    const rest=(m.auto?170:200)-(performance.now()-start)
+    if(rest>0)await waitRoll(rest)
+   }
+   reveal=true
+   const best=Math.max(...offers().map(o=>o.rank))
+   if(!m.auto||matchStop())sound.play('card',best)
+   if(m.auto&&matchStop()){autoStop();notice('Auto Stop · '+ranks[offers().find(o=>stops.includes(o.rank)).rank])}
+  }else{await action(m);sound.play(m.op)}
+
   if(m.op==='buy'&&!offers().length){catalog=false;choosing=s.owned.at(-1);tab='album'}
   if(['place','remove','release'].includes(m.op)){
    opened=choosing=focusSlot=null;tab=m.op==='release'?'album':'plot'
   }
   game();spinLoop()
 
- }catch(e){autoStop();notice(e.message);game();if([401,409].includes(e.status))setTimeout(()=>location.reload(),1100)}
+ }catch(e){main.classList.remove('rolling');autoStop();notice(e.message);game();if([401,409].includes(e.status))setTimeout(()=>location.reload(),1100)}
  finally{lock=false}
 }
 
@@ -314,7 +416,7 @@ function mini(){
  if(k==='tear'&&(!g||g.done||!ids.includes(g.member)))content+=`<p>5 kartu untuk indeks bersama. Kartu paket tidak menghasilkan koin plot.</p><button data-new="3" ${s.cash<10000?'disabled':''}>Buka 5 kartu · 10.000 koin</button>`
  else if(!g||g.done||!ids.includes(g.member))content+=`<div class="row"><button class="grow" data-new="3">${k==='puzzle'?'Main 3 × 3':g?'Main lagi':'Mulai'}</button>${k==='puzzle'?'<button class="grow muted" data-new="4">Main 4 × 4</button>':''}</div>`
  main.innerHTML=`<div class="line gamebar"><a href="/piko">← Playland</a><a href="/roll#tasks">Misi · ${me.u.balance} ★</a></div>
- ${k==='tear'?`<div class="spinBar"><a href="/roll">← OshiRoll · ${money(s.cash)} koin</a><a href="/roll#index">Indeks kartu ↗</a></div>`:''}
+ ${k==='tear'?`<div class="spinBar"><a href="/roll">← OshiRoll · ${money(s.cash)} koin</a><a href="/roll#index-brewek">Indeks Brewek ↗</a></div>`:''}
  <div class="minigame ${k==='tear'&&g?.done?'booster':''}"><span class="overline">${sample} &nbsp; / &nbsp; ${success} sukses</span><h1>${names[page]}</h1>${content}</div>`
  async function submit(m){
   if(lock)return
@@ -404,11 +506,18 @@ function gate(){
   f.onsubmit=e=>{e.preventDefault();task(async()=>{me=await api(a,Object.fromEntries(new FormData(f)),'stream');await join()})}
  }
 }
+let lastShop=0
 async function shop(){
- const {items,claims}=await api('shop')
+ lastShop=Date.now()
+ const {items,claims,balance}=await api('shop');me.u.balance=balance
  main.innerHTML=`<section class="stack narrow"><div class="hero">${skyline()}<small class="tag">Kios Bintang</small><h1>★ ${me.u.balance}</h1></div>
  <button id="reloadKios" class="muted">Perbarui Kios</button><p>Tiket langsung membuka show untuk akun ini. Penukaran berlaku sekali per show dan tidak bisa dipindahkan.</p>
- ${items.map((x,i)=>`<div class="box line"><div><h3>${esc(x.title)}</h3><small>Sisa ${x.stock} tiket</small></div><button data-offer="${i}" ${x.owned||!x.stock||x.cost>me.u.balance?'disabled':''}>${x.owned?'Sudah dimiliki':x.stock?'Tukar '+x.cost+' ★':'Habis'}</button></div>`).join('')||'<div class="box">Belum ada show yang dibuka untuk penukaran.</div>'}
+ ${items.map((x,i)=>{
+ const when=x.starts?new Date(x.starts).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Makassar'})+' WITA':'Replay'
+ const button=x.mode==='free'||x.owned?`<a href="/streaming/${esc(x.id)}">${x.owned?'Tiket saya':'Gratis'} ↗</a>`:x.mode==='pending'?'<span class="tag">Menunggu harga</span>':`<button data-offer="${i}" ${!x.stock||x.cost>me.u.balance?'disabled':''}>${x.stock?'Tukar '+x.cost+' ★':'Habis'}</button>`
+ return `<div class="box line kiosk"><div><small>${x.state==='live'?'● LIVE · ':''}${when}</small><h3>${esc(x.title)}</h3>${x.mode==='sale'?'<small>Sisa '+x.stock+' tiket</small>':''}</div>${button}</div>`
+ }).join('')||'<div class="box">Belum ada jadwal streaming.</div>'}
+
  <h2>Riwayat penukaran</h2>${claims.map(x=>`<a class="box line" href="/streaming/${esc(x.event)}">${esc(x.title)} · −${x.cost} ★ <small>${new Date(x.at_time).toLocaleDateString('id-ID')} →</small></a>`).join('')||'<small>Belum ada tiket yang ditukar.</small>'}<a href="/piko">← Main lagi</a></section>`
  $('reloadKios').onclick=()=>task(init)
  main.querySelectorAll('[data-offer]').forEach(el=>el.onclick=()=>task(async()=>{
@@ -511,18 +620,18 @@ async function dashboard(sb){
   main.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('picked',b.dataset.view===view))
   if(view==='Kios'){
    const {events}=await call('storeList')
-   desk.innerHTML=`<h2>Kios Bintang</h2><p>Atur akses per acara. Stok adalah jumlah tiket yang masih tersedia. Menyembunyikan acara tidak mencabut akses yang sudah dimiliki.</p>
+   desk.innerHTML=`<h2>Kios Bintang</h2><p>Jadwal baru otomatis muncul di Kios. Isi harga dan stok, lalu simpan untuk membuka penukaran. Stok adalah jumlah tiket yang masih tersedia. Menyembunyikan acara tidak mencabut akses yang sudah dimiliki.</p>
    <input id="findShow" type="search" placeholder="Cari judul atau ID acara" aria-label="Cari acara">
    <small id="foundShows"></small><div id="offers" class="stack"></div>`
    function renderOffer(x,i){
     const o=x.offer,blocked=x.free?'Acara gratis':x.state==='ended'&&!x.replay?'Replay belum aktif':''
     const form=document.createElement('form')
     form.className='box stack'
-    form.innerHTML=`<div class="line" style="flex-wrap:wrap"><b style="flex:1">${esc(x.title)}</b><span class="tag">${blocked||(!o?.active?'Tersembunyi':o.stock?'Tampil':'Tampil · habis')}</span></div>
-    <small>${esc(x.state)}${x.replay?' · Replay aktif':''} · ${esc(x.id)}</small>
+    form.innerHTML=`<div class="line" style="flex-wrap:wrap"><b style="flex:1">${esc(x.title)}</b><span class="tag">${blocked||(!o?'Menunggu harga':!o.active?'Tersembunyi':o.stock?'Tampil':'Tampil · habis')}</span></div>
+    <small>${new Date(x.starts).toLocaleString('id-ID')} · ${esc(x.state)}${x.replay?' · Replay aktif':''} · ${esc(x.id)}</small>
     ${blocked&&!o?.active?'<p>Hanya acara bertoken yang tersedia dapat ditampilkan.</p>':`<div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))">
-    ${num('cost','Harga (★)',o?.cost??100,1,100000)}${num('stock','Sisa tiket',o?.stock??1,0,2147483647)}
-    </div><div class="line" style="flex-wrap:wrap"><label style="display:flex;align-items:center;margin:0"><input type="checkbox" name="active" style="width:20px;height:20px" ${o?.active&&!blocked?'checked':''} ${blocked?'disabled':''}> Tampilkan di Kios</label><button>Simpan</button></div>`}`
+    ${num('cost','Harga (★)',o?.cost??'',1,100000)}${num('stock','Sisa tiket',o?.stock??'',0,2147483647)}
+    </div><div class="line" style="flex-wrap:wrap"><label style="display:flex;align-items:center;margin:0"><input type="checkbox" name="active" style="width:20px;height:20px" ${(!o||o.active)&&!blocked?'checked':''} ${blocked?'disabled':''}> Aktifkan penukaran di Kios</label><button>Simpan</button></div>`}`
     form.onsubmit=e=>{e.preventDefault();task(async()=>{
      const f=form.elements
      const res=await call('storeSave',{event:x.id,active:f.active.checked,cost:f.cost.valueAsNumber,stock:f.stock.valueAsNumber,previous:o})
@@ -718,6 +827,7 @@ async function pulse(){
    if(page==='brewek'&&!$('envelope'))mini()
   }else if(!dirty&&!refresh)return
   if(page==='roll'){
+   if(auto)return
    if(!$('panel')?.open)game()
    else $('panel').addEventListener('close',()=>{if(!lock&&!busy)game()},{once:true})
   }
@@ -725,7 +835,7 @@ async function pulse(){
     const a=main.querySelector('.gamebar a:last-child');if(a)a.textContent='Misi · '+r.balance+' ★'
   }
   if(page==='piko'){lobby();if(localMode)photoTools()}
-  if(page==='bintang'&&dirty)await shop()
+  if(page==='bintang'&&(dirty||Date.now()-lastShop>30000))await shop()
  }catch{}finally{polling=false}
 }
 if(!localMode&&page!=='admingame'){setInterval(pulse,6000);window.addEventListener('focus',pulse)}
@@ -991,6 +1101,9 @@ function scene(canvas){
   const boss=b.k>=5,k=b.k,R=boss?19:k===0?5:9,col=b.red>=s.t?'#fff4dc':['#ffefcd','#774434','#6ea940','#904256','#70475b','#26796c','#9e3529','#bf692a','#306c87','#468048'][k]
   oval(x,y,R+3,4,'#1b304066');y-=R+Math.round(Math.sin(T/230+b.id)*1.5)
   if(k===0){box(x,y-8,3,4,'#c03d30');box(x+4,y,5,3,'#ffac26')}
+  if(k===2)for(let j=-1;j<=1;j++){diamond(x+j*5,y-10,4,6,j===0?'#ceee64':'#509c50');box(x+j*5,y-12,1,5,'#397544')}
+  if(k===3)for(let d of [-1,1]){line(x+d*4,y-6,x+d*11,y-14,'#f7ce81',3);box(x+d*11,y-16,2,4,'#fff4be')}
+  if(k===4)for(let j=0;j<7;j++)diamond(x+Math.round(Math.sin(j)*8),y-10-j%4,2,Math.round(4+Math.sin(T/100+j)*3),'#ff8c46')
   if(boss)return guardian(x,y,b,s,col)
   oval(x,y,R+1,R,'#322837');oval(x,y,R,R-1,col)
   oval(x-2,y-R*.6,Math.ceil(R*.61),Math.ceil(R*.23),'#fff2be55')
@@ -1028,9 +1141,103 @@ function scene(canvas){
   if(j===4)label(x,y-64,'LURAH')
   label(...pos(5,10),'Keluar')
  }
- function draw(s,T0,px,py,effects,walk){
+ function vista(){
+  const cx=Math.round(W*(W>H?.71:.63)),cy=Math.round(H*.35)
+  stamp('sky'+W+':'+H,W,H,0,0,()=>{
+   const sky=['#20253e','#323350','#454063','#694968','#905574','#b36371','#d47b66','#f29466','#ffb464','#ffcd7c','#ffce85']
+   for(let i=0;i<sky.length;i++)box(0,i*H*.052,W,H*.052+2,sky[i])
+   for(let i=0;i<90;i++)box(hash(i,9)*W,hash(i,12)*H*.29,i%5?1:2,1,'#ffe9b890')
+   for(let r=4;r>0;r--)oval(cx,cy,Math.round(H*(.12+r*.018)),Math.round(H*(.12+r*.018)),'#ffcd7318')
+   oval(cx,cy,Math.round(H*.117),Math.round(H*.117),'#ffdf92')
+   for(let i=0;i<47;i++){const y=H*(.24+hash(i,4)*.27),x=W*hash(i,7);box(x-28,y,9+hash(i,9)*68,1+i%3,'#ffd29656')}
+   for(let j=0;j<4;j++){
+    const color=['#aa6061','#744c5b','#483b50','#263543'][j]
+    for(let x=0;x<W;x++){
+     const y=H*(.5+j*.084+.032*Math.sin(x/29+j*5)+.046*Math.sin(x/47+j*3))-(j===0?Math.max(0,H*.22-Math.abs(x-cx+65)*.62):0)-hash(x,j)*4
+     box(x,y,1,H,color)
+     if(j>1&&x%5===0){const h=4+hash(x,j)*12;diamond(x,y,5,Math.floor(h),color)}
+    }
+   }
+   const y=H*.64,ink='#29263a',edge='#a66153'
+   for(let d=-1;d<=1;d++){
+    const x=cx+d*38,v=y+Math.abs(d)*13,h=d===0?5:3
+    box(x-17,v-28,35,43,ink);box(x-17,v-28,3,43,edge)
+    for(let i=0;i<h;i++){
+     const w=22-i*3,r=v-30-i*8
+     box(x-w,r,2*w+1,4,ink);box(x-w+3,r-5,2*w-5,6,ink)
+     for(const f of [-1,1]){box(x+f*(w-1),r-4,2,6,ink);box(x+f*(w-2),r-7,2,5,ink)}
+     box(x-w,r,1+w*.6,1,edge)
+    }
+    diamond(x,v-32-8*h,4,11,ink)
+    box(x-4,v-17,9,18,'#da7344');diamond(x,v-17,4,6,'#ffa84c');box(x-2,v-14,4,15,'#ffce72')
+    for(let k=0;k<7;k++)box(x-18-k,v+2*k,37+2*k,2,k%2?'#5c4050':ink)
+   }
+   for(let i=0;i<32;i++){const y=H*.68+i*H*.01;box(0,y,W,Math.ceil(H*.011),i<7?'#374151':'#213745');box(cx-32+hash(i)*50,y,hash(i,3)*35+3,1,'#e99c606e')}
+   for(let i=0;i<150;i++){
+    const x=W*hash(i,31),y=H*(.64+hash(i,9)*.38)
+    if(Math.abs(cx-x)<(y-H*.58)*.63)continue
+    oval(x,y,Math.floor(9+hash(i)*20),Math.floor(7+hash(i)*10),['#1d3642','#18303b','#102831'][i%3])
+   }
+   for(let d of [-1,1]){
+    const side=d===1?0:W
+    for(let j=0;j<5;j++){
+     const x=side+d*hash(j,55)*W*.13
+     line(x,H,x+d*22,-10,'#10242e',7+j*2)
+     for(let n=0;n<5;n++)line(x+10,H*(.2+n*.12),x+d*(25+hash(n,j)*51),H*(.11+n*.12),'#10242e',3)
+    }
+    for(let i=0;i<120;i++){const x=hash(i,8)*W*.39;oval(side+d*x,hash(i,54)*H*.27*(1-x/W*2.4),10+i%13,8+i%7,i%3?'#102730':'#1b323a')}
+   }
+  })
+  for(let j=0;j<6;j++){const x=cx+54-j*8+Math.sin(T/1200+j)*3,y=cy-21+Math.abs(j-3)*3;for(let f of [-1,1])line(x,y,x+f*3,y-1.5-Math.sin(T/170+j)*1.5,'#573048')}
+  for(let i=0;i<36;i++){let x=W*hash(i,11)+Math.sin(T/740+i*8)*7,y=H*(.67+hash(i,29)*.34)-((T/85+i*13)%43);oval(x,y,3,3,'#ffcd5324');box(x,y,1+i%2,1+i%2,'#ffd982')}
+ }
+ function landmarks(s,put){
+  const list=[...camps,...altars,...stones]
+  for(let i=0;i<list.length;i++){
+   const [x,y,name,k]=list[i],[a,b]=pos(x,y)
+   if(a< -52||b< -16||a>W+52||b>H+86)continue
+   put(x,y,()=>{
+    const camp=i<4,altar=i>=4&&i<7,lit=camp|| (altar?!s.bosses[k]:i-7<s.trace),col=camp?'#ff9842':altar?'#f5895d':'#6ff2d0'
+    oval(a,b,15,6,'#132c3877')
+    if(camp){
+     for(let r=4;r>0;r--)oval(a,b,9*r,5*r,'#ffb72b1c')
+     for(let j=0;j<12;j++)oval(a+10*Math.cos(j*.524),b+Math.sin(j*.524)*4,3,2,j%2?'#887877':'#514454')
+     for(let d of [-1,1])line(a-8,b+d*3,a+8,b-d*3,'#643326',3)
+     for(let j=-3;j<=3;j++){const h=Math.round(8+3*Math.sin(T/110+j)+hash(j,Math.floor(T/90))*5-Math.abs(j));diamond(a+j*1.6,b-h/2-2,3,Math.floor(h/2),'#fe6735');box(a+j,b-h*.54-1,2,h*.48,'#ffeb86')}
+     for(let j=0;j<7;j++)box(a+Math.sin(T/410+j*11)*7,b-(T/85+j*5)%28,1,2,'#ffe88a')
+    }else{
+     for(let d of altar?[-1,1]:[0]){
+      const u=a+13*d
+      for(let j=0;j<3;j++){box(u-10+j,b-4-j*3,21-j*2,4,'#2b3945');box(u-10+j,b-5-j*3,21-j*2,2,'#82957c')}
+      box(u-6,b-26,13,16,'#364855');box(u-5,b-25,3,16,'#666d66')
+      box(u-8,b-28,17,4,'#293448');box(u-7,b-29,15,2,'#97a57c')
+      diamond(u,b-31,5,6,'#4b5355')
+      diamond(u,b-18,3,5,lit?col:'#dbb968');box(u,b-20,1,5,'#fffacc')
+      for(let i=0;i<5;i++)box(u-8+hash(i,x)*12,b-4-i*2,3,3,'#488054')
+     }
+     if(altar&&lit)for(let j=0;j<12;j++)box(a+Math.cos(j+T/480)*6,b-((j*3+T/62)%34),1,2,col)
+    }
+    if(gap(s,{x,y})<=5)label(a,b-(camp?34:43),camp?'Api '+name:altar?'Segel '+name:name)
+   })
+  }
+  if(s.lost){const [x,y]=pos(s.lost.x,s.lost.y);diamond(x,y-11,6,10,'#ffc35d');label(x,y-27,'Keping')}
+ }
+ function forest(){
+  const light=Math.sin(T/4200)*13
+  for(let j=0;j<8;j++){
+   const x=W*hash(j,12)+light
+   for(let k=0;k<6;k++)line(x+k*3,0,x+k*3-H*.38,H,'#ffe6a007',3)
+  }
+  for(let i=0;i<32;i++){
+   const x=(W*hash(i,4)+T/48)%W,y=(H*hash(i,8)+T/83)%H
+   box(x,y,3,1,'#ffcf68');box(x+1,y-1,1,1,'#fdd793')
+  }
+ }
+
+ function draw(s,T0,px,py,effects,walk,title=false){
   W=canvas.width;H=canvas.height;T=T0;meX=px;meY=py;room=s.room;frame++
   c.imageSmoothingEnabled=false
+  if(title){vista();return}
   box(0,0,W,H,room>=0?'#32202b':'#30534c')
   const items=[],put=(x,y,fn)=>items.push([x+y,fn])
   if(room>=0)interior(room)
@@ -1048,6 +1255,7 @@ function scene(canvas){
     if(k==='besi')put(x,y,()=>{oval(a,b,10,5,'#564759');oval(a,b-3,9,6,'#81797f');oval(a-2,b-6,6,3,'#b5afb1');box(a-5,b-8,3,2,'#e8e6cb')})
     if(k==='daun')put(x,y,()=>{oval(a,b-2,6,4,'#356639');box(a-3,b-6,3,4,'#c8df57');box(a+1,b-7,4,3,'#ffae49')})
    }
+   landmarks(s,put)
    buildings.forEach(([x,y,name],j)=>{
     const [a,b]=pos(x,y)
     put(x,y,()=>{const hidden=px+py<x+y&&Math.abs(a-W/2)<64&&b>H*.52-15&&b<H*.52+92;if(hidden)c.globalAlpha=.1
@@ -1056,13 +1264,19 @@ function scene(canvas){
    people.forEach(([x,y,name],j)=>put(x,y,()=>{const [a,b]=pos(x,y);actor(a,b,j+3);label(a,b-35,name+(s.done[j]===s.period?'':' !'))}))
    for(const b of s.beasts)if(b.hp>0){
     const [x,y]=pos(b.x,b.y)
-    if(b.wind){diamond(...pos(b.target.x,b.target.y),79,39,frame%8<4?'#ff433787':'#ff60374f')}
+    if(b.wind){
+     const [u,v]=pos(b.target.x,b.target.y),r=b.k>=5?80:48
+     diamond(u,v,r,r/2,'#ff483589');diamond(u,v,r-4,r/2-2,'#7e173d75')
+     diamond(u,v,Math.floor(r/(1+b.wind*.35)),Math.floor(r/(2+b.wind*.7)),'#ffb84b86')
+    }
+    if(b.stun)label(x,y-(b.k>=5?80:35),'✦')
     if(x>=-45&&x<W+45&&y>=-30&&y<H+60)put(b.x,b.y,()=>{mob(x,y,b,s);if(b.k>=5)label(x,y-68,b.name)})
    }
   }
   put(px+.2,py,()=>{
    const [u,v]=pos(px,py)
    if(s.dodge>=s.t)oval(u,v-12,14,18,'#91fbe694')
+   if(s.guard>=s.t){oval(u,v-14,16,19,'#80fcf488');diamond(u,v-14,12,16,'#dcffed88')}
    actor(u,v,s.hero,walk,s.blade,s.face??4)
   })
   items.sort((a,b)=>a[0]-b[0]).forEach(it=>it[1]())
@@ -1079,9 +1293,10 @@ function scene(canvas){
    if(marker){const [u,v]=pos(...marker);diamond(u,v-29+Math.sin(T/180)*2,5,4,'#573523');diamond(u,v-30+Math.sin(T/180)*2,4,3,'#ffdf61')}
   }
   if(room<0){
+   if(zone(s.x,s.y)==='Hutan Damar')forest()
    const night=Math.max(0,-Math.cos(s.t/500))
-   if(near(s)[0]!=='door'&&s.stage<5){
-    const goal=s.stage===3&&!s.bosses[5]?[9,36]:s.stage===4&&!s.bosses[6]?[29,6]:entrance(4)
+   if(near(s)[0]!=='door'&&(s.stage<5||!s.bosses[7])){
+    const goal=objective(s)[2]
     const [u,v]=pos(...goal),r=Math.atan2(v-H*.52,u-W/2)
     if(Math.hypot(u-W/2,v-H*.52)>45){
      const ax=W/2+Math.cos(r)*39,ay=H*.52+Math.sin(r)*39
@@ -1098,7 +1313,7 @@ function scene(canvas){
    c.globalAlpha=1-t
    if(e.k==='slash'&&e.damage)label(a,b-26-18*t,'-'+e.damage)
    if(e.k==='slash')for(let j=0;j<40;j++){const q=j*.066+t*4;box(a+Math.cos(q)*23,b-10+Math.sin(q)*15,4,3,'#fff7c0')}
-   if(e.k==='burst'||e.k==='dash')for(let i=0;i<60;i++){
+   if(e.k==='guard'||e.k==='burst'||e.k==='dash')for(let i=0;i<60;i++){
     const r=(e.k==='burst'?78:15)*t
     box(a+Math.cos(i*.106)*r,b+Math.sin(i*.106)*r*.52-5,3,3,'#89fff4')
    }
@@ -1117,17 +1332,18 @@ function scene(canvas){
 function adventure(){
  document.body.classList.add("adventure");main.innerHTML=`<section id="world">
  <canvas id="view"></canvas><div id="hud"></div><div id="rmsg"></div>
- <div id="playkeys" hidden><div id="pad"><i></i></div><div class="moves"><button id="food">Nasi</button><button id="pot">Jamu</button><button id="dash">Elak</button><button id="burst">Jurus</button><button id="use">Aksi</button><button id="hit">⚔</button></div></div>
+ <div id="playkeys" hidden><section class="compass"><b id="loc"></b><canvas id="radar" width="120" height="120"></canvas><small id="saved"></small></section><div id="enemy" hidden></div><div id="pad"><i></i></div><div class="moves"><button id="food">Nasi</button><button id="pot">Jamu</button><button id="guard">Tangkis</button><button id="dash">Elak</button><button id="burst">Jurus</button><button id="use">Aksi</button><button id="hit">Serang
+</button></div></div>
  <div class="hudbar"><button id="snd">♫</button><button id="fs">⛶</button><button id="map">Peta</button><button id="bag">Tas</button><button id="pause">Ⅱ</button></div>
  <section id="overlay"></section></section>`
  window.addEventListener('beforeunload',e=>{if(!error&&(pending.length||saving)){e.preventDefault();e.returnValue=''}})
  const canvas=$('view'),draw=scene(canvas),overlay=$('overlay'),pad=$('pad'),keys=new Set()
  let saved=me.u.games.rimba,w=structuredClone(saved?.state||startWorld(0,time())),last=0,at=0,musicAt=0,x=w.x,y=w.y,room=w.room
  let playing=false,joystick=-1,hit=false,commands=[],pending=[],saving=null,screen='',error='',nextHero=w.hero
- migrate(w)
+ migrate(w);x=w.x;y=w.y;room=w.room
  const effects=[]
  function size(){
-  const z=Math.max(1.45,Math.min(3,Math.max(innerWidth/520,innerHeight/400)))
+  const z=Math.max(1.55,Math.min(5,Math.max(innerWidth/620,innerHeight/440)))
   canvas.width=Math.round(innerWidth/z);canvas.height=Math.round(innerHeight/z)
  }
  size();window.addEventListener('resize',size)
@@ -1155,34 +1371,77 @@ function adventure(){
   reset();screen='';playing=true;overlay.hidden=true;$('playkeys').hidden=false;last=performance.now();hud()
  }
  function enqueue(cmd){if(commands.length<4)commands.push(cmd)}
- const bagItems=()=>Object.entries(w.bag).map(([k,v])=>`<span>${k} ×${v}</span>`).join('')
+ const weaponNames=['Parang','Golok baja','Keris bara','Tombak naga']
+ const items={
+  kayu:['Kayu','Tebang pohon untuk bahan bakar dan gagang senjata.','#bc7341','M2 11L11 2H14V5L5 14H2ZM4 10H8V12H4Z'],
+  besi:['Besi','Tambang dari batu atau beli di pandai besi.','#99b6ca','M1 10L5 5H13L15 10L12 13H2Z'],
+  daun:['Daun','Petik tumbuhan untuk meracik jamu.','#86bf67','M2 13V8L7 3L14 2L13 9L9 12H5V14Z'],
+  daging:['Daging','Bahan untuk nasi bakar.','#cf6853','M1 12L5 8V5L8 2H13L15 5V9L11 12H7L4 15Z'],
+  inti:['Inti','Energi hutan dari monster yang dikalahkan.','#48cfc2','M8 1L14 7V10L8 15L2 10V7Z'],
+  taring:['Taring','Pusaka penjaga untuk membuat tombak.','#ffe4be','M3 2H13L12 8L8 13L3 15L6 9Z'],
+  nasi:['Nasi bakar','Memulihkan 45 kenyang dan 14 HP.','#a0c96c','M1 9L5 4L13 3L15 9L10 13H3Z'],
+  jamu:['Jamu','Memulihkan HP. Ayu mendapat pemulihan lebih besar.','#ec6450','M6 1H11V6L14 9V13L12 15H4L2 13V9L6 6Z']
+ }
+ let selectedItem='nasi'
+ function icon(k){
+  const [,,fill,d]=items[k]
+  return `<svg viewBox="0 0 16 16" width="30" height="30" shape-rendering="crispEdges" aria-hidden="true"><path fill="${fill}" stroke="#0f191c" stroke-width="1" d="${d}"/><path d="M5 9H7V7H8V5H11" fill="none" stroke="#ffedb2" stroke-width="1.2"/><path fill="#2b14244d" d="M4 11H12V13H4Z"/></svg>`
+ }
+ function inventory(btn){
+  const item=items[selectedItem],points=w.lv-1-w.might-w.vigor
+  return `<div class="packhead"><div><small>PERBEKALAN &nbsp; / &nbsp; ${heroes[w.hero][0]}</small><h2>Tas perantau</h2></div>${btn('resume','Tutup ×')}</div>
+   <div class="bagGrid"><div>
+   <div class="itemgrid">${Object.keys(items).map(k=>`<button data-r="item-${k}" class="${selectedItem===k?'now':''}">${icon(k)}<span>${items[k][0]}</span><b>${w.bag[k]}</b></button>`).join('')}</div>
+   <div class="itemNote"><b>${item[0]} × ${w.bag[selectedItem]}</b><p>${item[1]}</p>${w.bag[selectedItem]&&['nasi','jamu'].includes(selectedItem)?btn(selectedItem==='nasi'?'food':'pot','Gunakan'):''}</div>
+   <h3>Peralatan</h3><p>${['Tanpa zirah','Rompi rotan','Zirah lava'][w.armor]} · Pertahanan +${4*w.armor}</p>
+   <div class="equip">${w.weaponBag.map(n=>btn('w'+n,(w.blade===n?'◆ ':'')+weaponNames[n])).join('')}</div>
+   <h3>Bakat · ${points} poin</h3><p>Serangan +${3*w.might} · HP +${12*w.vigor} · ${w.cash} keping</p>
+   ${points>0?btn('power','+3 serangan')+btn('vital','+12 HP'):''}
+   </div><div class="forge"><h3>Racik & tempa</h3>
+   ${recipes.map(([name,need,k,n],i)=>{
+    const done=k==='armor'&&w.armor>=n||k==='blade'&&w.weaponBag.includes(n)
+    const enough=Object.keys(need).every(v=>w.bag[v]>=need[v])
+    return `<button data-r="c${i}" ${done||!enough?'disabled':''}><b>${name}</b><span>${done?'Sudah dimiliki':Object.entries(need).map(([v,c])=>items[v][0]+' '+w.bag[v]+'/'+c).join(' · ')}</span></button>`
+   }).join('')}
+   ${w.trace===3?btn('home','Pulang ke pondok · 30 dtk'):''}</div></div>`
+ }
+ function radar(){
+  const mini=$('radar'),g=mini.getContext('2d'),[cx,cy]=w.room<0?[w.x,w.y]:buildings[w.room]
+  function mark(x,y,col,r=2){g.fillStyle=col;g.fillRect(59+(x-y-cx+cy)*3-r,59+(x+y-cx-cy)*3-r,2*r+1,2*r+1)}
+  g.fillStyle='#122927';g.fillRect(0,0,120,120)
+  for(let x=cx-11;x<=cx+11;x++)for(let y=cy-11;y<=cy+11;y++){
+   const k=ground(x,y)
+   mark(x,y,({edge:'#0e1923',path:'#9e885d',water:'#36657a',house:'#f6bf69',bridge:'#b56937',rock:'#676063'})[k]||(objectAt(x,y)==='kayu'?'#244b42':'#3e6350'),3)
+  }
+  camps.forEach(([x,y])=>mark(x,y,'#ff9349',3))
+  w.beasts.filter(b=>b.hp>0&&b.power).forEach(b=>mark(b.x,b.y,'#f86f6b',2))
+  const [a,b]=objective(w)[2];mark(a,b,'#ffeb6f',3)
+  if(w.lost)mark(w.lost.x,w.lost.y,'#eba25d',3)
+  mark(cx,cy,'#112529',4);mark(cx,cy,'#fffbed',2)
+ }
+
  const side=()=>w.side?'Untuk '+people[w.side.i][2]+' · '+w.side.n+' '+w.side.k:'Sapa warga bertanda ! untuk tugas tambahan.'
- const current=()=>eventOf(Math.floor(time()/1800000))
+
  function menu(mode){
   playing=false;reset();hud();screen=mode;overlay.hidden=false;$('playkeys').hidden=true
-  const ev=current(),boss=w.beasts.find(b=>b.id===80&&b.hp>0),j=w.stage
+  const j=w.stage
   const btn=(cmd,l)=>`<button data-r="${cmd}">${l}</button>`
   let body=''
-  if(mode==='title')body=`<small>TRISHAADAILY &nbsp; / &nbsp; NUSANTARA</small><h1>Pusaka<br><em>Senja</em></h1><p>Di balik hutan, pelita terakhir menunggu.</p>
+  if(mode==='title')body=`<small>✦ &nbsp; TRISHAADAILY &nbsp; / &nbsp; RPG NUSANTARA</small><h1>Pusaka<br><em>Senja</em></h1><p>Tiga batu menyimpan jalan pulang. Dua penjaga menunggu di balik kabut.</p>
   ${saved?`<p>${heroes[w.hero][0]} · Lv. ${w.lv} · ${story[j][0]}</p>`:''}
   ${btn(saved?'resume':'heroes',saved?'Lanjutkan perjalanan':'Mulai perjalanan')}${btn('help','Cara main')}${btn('exit','← Playland')}`
   else if(mode==='heroes')body=`<h2>Pilih perantau</h2><p>Satu karakter per akun. Pilihan tersimpan setelah kamu mulai.</p>${heroes.map(([n,d],i)=>btn('hero'+i,n+' · '+d)).join('')}${btn('title','Kembali')}`
   else if(mode==='map')body=`<h2>Peta Desa Laras · ${w.room<0?w.x+', '+w.y:buildings[w.room][2]}</h2><canvas id="chart" width="256" height="256"></canvas>
-  <p>Putih kamu · kuning bangunan · biru warga · merah boss. Atas peta searah gerak ↗ di dunia.</p>
-  <b>${story[j][0]}</b><p>${story[j][1]} Balai desa (34,42). Baya (9,36), Kala (29,6).</p><p>${side()}</p>
-  <p>${ev.name} · ${boss?ev.area+' ('+ev.x+','+ev.y+')':'Tumbang'} · ganti dalam ${Math.ceil((1800000-time()%1800000)/60000)} menit</p>${btn('resume','Tutup')}`
-  else if(mode==='bag')body=`<h2>${heroes[w.hero][0]} · Lv. ${w.lv}</h2><p>${w.cash} keping · ${w.xp}/${w.lv*36} XP · ${w.kills} monster</p>
-  <p>${['Parang','Golok baja','Keris bara','Tombak naga'][w.blade]} · Pelindung +${w.armor*4}</p>
-  <h3>Peringkat ${tierName(w)} · ${w.lv-1-w.might-w.vigor} poin bakat</h3><p>Daya +${w.might*3} · Vitalitas +${w.vigor*12} HP</p>
-  ${w.lv-1>w.might+w.vigor?btn('power','+3 serangan')+btn('vital','+12 HP maksimum'):''}
-  <div class="stock">${bagItems()}</div><h3>Racik & tempa</h3>
-  ${recipes.map(([name,need,k,n],i)=>btn('c'+i,name+' · '+Object.entries(need).map(([k,n])=>n+' '+k).join(', '))).join('')}
-  ${btn('home','Pulang ke pondok (jeda 30 dtk)')}${btn('resume','Tutup')}`
-  else if(mode==='help')body=`<h2>Bekal perantau</h2><p>Pakai WASD, panah atau stik sentuh. Tahan Spasi atau ⚔ untuk menyerang sasaran terdekat. E untuk berinteraksi. Q makan, R minum jamu, B tas, M peta.</p>
-  <p>Ikuti panah emas. Dekati rumah dari sisi mana pun, lalu pilih Masuk. Shift untuk mengelak, F untuk jurus setelah 5 serangan kena. Atur bakat di Tas. Dekati meja untuk transaksi, jalan ke depan untuk keluar. Mulai dari Balai desa di bawah layar, sedikit ke kiri.</p><p>Tebang dan tambang dari samping. Berburu ayam atau babi menghasilkan daging. Masak di Tas. Hindari bidang merah sebelum serangan boss. Kalau tumbang, 10% keping hilang.</p>
-  <p>Event berganti setiap setengah jam. Gunakan Jeda lalu Simpan sebelum keluar.</p>${btn(saved?'pause':'title','Kembali')}`
+  <p>Putih = kamu · Emas = rumah · Toska = api · Merah = altar · Ungu = tujuan. Arah utara peta menuju kanan atas layar.</p>
+  <h3>${objective(w)[0]}</h3><p>${objective(w)[1]} (${objective(w)[2].slice(0,2).join(', ')}).</p><p>${side()}</p>
+  <p>Titik kembali · Api ${camps[w.rest][2]}${w.lost?' · Keping jatuh di '+w.lost.x+', '+w.lost.y:''}</p>${btn('resume','Tutup')}`
+  else if(mode==='bag')body=inventory(btn)
+  else if(mode==='help')body=`<h2>Bekal perantau</h2><p>WASD / panah atau stik sentuh untuk bergerak. E untuk interaksi. B untuk tas dan M untuk peta. Q makan, R minum jamu.</p>
+  <p>Ikuti panah emas. Di Hutan Damar sentuh batu Embun, Daun, lalu Surya. Istirahat di api untuk menyimpan titik kembali. Temui Lurah di Balai desa.</p>
+  <p>Spasi menyerang. Shift mengelak searah hadap. Tekan G menjelang serangan masuk untuk menangkis, lalu balas dengan serangan ganda. F melepas jurus saat fokus penuh.</p>
+  <p>Aktifkan altar saat siap. Jika kalah, kembali ke tempat tumbang untuk memulihkan keping sebelum jatuh lagi. Jeda dan simpan sebelum keluar.</p>${btn(saved?'pause':'title','Kembali')}`
   else if(mode==='error')body=`<h2>Sinkronisasi terhenti</h2><p>${esc(error)} Progres terakhir yang dikonfirmasi tetap tersimpan.</p>${btn('reload','Muat ulang')}`
-  else body=`<h2>Istirahat</h2><p>${story[j][1]}</p><p>${side()}</p>${btn('resume','Lanjut')}${btn('map','Peta & misi')}${btn('help','Cara main')}${btn('title','Simpan & menu utama')}${btn('exit','Simpan & kembali ke Playland')}`
+  else body=`<h2>Istirahat</h2><p>${objective(w)[1]}</p><p>${side()}</p>${btn('resume','Lanjut')}${btn('map','Peta & misi')}${btn('help','Cara main')}${btn('title','Simpan & menu utama')}${btn('exit','Simpan & kembali ke Playland')}`
   overlay.className=mode
   overlay.innerHTML=`<div class="wood">${body}</div>`
   if(mode==='map'){
@@ -1190,13 +1449,17 @@ function adventure(){
    function dot(x,y,col,r=2){c.fillStyle=col;c.fillRect(x*4-r+2,y*4-r+2,r*2,r*2)}
    for(let i=0;i<64;i++)for(let k=0;k<64;k++)dot(i,k,({water:'#288597',path:'#d6b772',rock:'#8d8479',bridge:'#a65d3a'})[ground(i,k)]||'#477458')
    buildings.forEach(([x,y])=>dot(x,y,'#ffd444',5));people.forEach(([x,y])=>dot(x,y,'#70eafe',3));w.beasts.filter(b=>b.hp>0&&b.k>=5).forEach(b=>dot(b.x,b.y,'#ff6851',5))
+   camps.forEach(([x,y])=>dot(x,y,'#89f5d1',3))
+   altars.forEach(([x,y])=>dot(x,y,'#ff6751',3))
+   dot(...objective(w)[2].slice(0,2),'#ce74ff',4)
    dot(...(w.room<0?[w.x,w.y]:buildings[w.room].slice(0,2)),'white',4)
   }
   if(mode!=='error')flush()
  }
  overlay.onclick=async e=>{
-  const op=e.target.dataset.r
+  const op=e.target.closest("button")?.dataset.r
   if(!op||overlay.inert)return
+  if(op.startsWith('item-')){selectedItem=op.slice(5);return menu('bag')}
   if(op==='reload')return location.reload()
   sound.play('click')
   if(op.startsWith('hero')&&op.length===5){
@@ -1207,13 +1470,13 @@ function adventure(){
   if(op==='title'||op==='exit'){overlay.inert=true;await sync();overlay.inert=false;if(error)return}
   if(op==='exit'){if(localMode){location.hash='/piko';return}location.href='/piko';return}
   if(op==='resume')return resume()
-  if(op==='home'||op==='power'||op==='vital'||/^c\d/.test(op)){resume();enqueue(op);return}
+  if(/^w[0-3]$/.test(op)||op==='food'||op==='pot'||op==='home'||op==='power'||op==='vital'||/^c\d/.test(op)){resume();enqueue(op);return}
   menu(op)
  }
  $('snd').onclick=()=>{if(playing)menu('pause');sound.settings()}
  $('fs').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{flash('Gunakan mode layar penuh browser.','admin')}}
  for(const k of ['pause','bag','map'])$(k).onclick=()=>{if(saved&&!error)menu(k)}
- for(const k of ['use','food','pot','dash','burst'])$(k).onclick=()=>enqueue(k)
+ for(const k of ['use','food','pot','dash','burst','guard'])$(k).onclick=()=>enqueue(k)
  $('hit').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);hit=true;enqueue('hit')}
  $('hit').onpointerup=$('hit').onlostpointercapture=()=>hit=false
  function stick(e){
@@ -1233,7 +1496,7 @@ function adventure(){
   if(k===' '||k.startsWith('arrow'))e.preventDefault()
   if(!e.repeat&&["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"].includes(k)){keys.add(k);if(!commands.length)enqueue(command())}else keys.add(k)
   if(!e.repeat){if(k==='m'||k==='b')menu(k==='m'?'map':'bag')
-   if(k==='shift')enqueue('dash');if(k==='f')enqueue('burst')
+   if(k==='g')enqueue('guard');if(k==='shift')enqueue('dash');if(k==='f')enqueue('burst')
    if(['e','q','r',' '].includes(k))enqueue(({e:'use',q:'food',r:'pot',' ':'hit'})[k])
   }
  })
@@ -1251,15 +1514,21 @@ function adventure(){
   const b=w.room<0&&w.beasts.find(b=>b.k>=5&&b.hp>0&&gap(w,b)<8)
   $('hud').hidden=!playing;$('rmsg').hidden=!playing
   if(!playing)return
-  $('hud').innerHTML=`<b>${tierName(w)} · ${heroes[w.hero][0]} · Lv.${w.lv} &nbsp; ★ ${me.u.balance}</b>
-  <div><i style="width:${w.life*100/maxlife(w)}%"></i></div><div><i style="width:${w.hunger}%"></i></div>
-  <small>HP ${w.life} · Kenyang ${w.hunger}%</small>
-  <small class="xp">XP ${w.xp}/${w.lv*36} · Energi ${w.stamina}</small>
-  <p>${w.room<0?zone(w.x,w.y)+' · '+w.x+','+w.y:buildings[w.room][2]}<br>${story[w.stage][0]} · ${saving?'Sinkron…':pending.length?'…':'✓'}</p>`
-  $('rmsg').textContent=w.t-w.msgAt<22?w.message:b?b.name+' · '+b.hp+'/'+b.max+' HP':story[w.stage][1]
-  $('dash').disabled=w.stamina<35;$('burst').disabled=w.focus<100;$('burst').textContent=w.focus===100?'✦ Jurus':'Jurus '+w.focus+'%'
-  $('use').textContent=near(w)[1];$('food').textContent='Nasi '+w.bag.nasi;$('pot').textContent='Jamu '+w.bag.jamu
+  const [goal,note]=objective(w),loc=w.room<0?zone(w.x,w.y):buildings[w.room][2]
+  const bar=(n,v,max)=>`<div class="gauge ${n}"><i style="width:${Math.max(0,Math.min(100,100*v/max))}%"></i></div>`
+  $('hud').innerHTML=`<section class="vitals"><strong>${tierName(w)}</strong><section><b>${heroes[w.hero][0]} <span>Lv. ${w.lv} · ${w.life}/${maxlife(w)}</span></b>${bar('hp',w.life,maxlife(w))}${bar('energy',w.stamina,100)}${bar('spirit',w.focus,100)}<small>Kenyang ${w.hunger}% · XP ${w.xp}/${w.lv*36}</small></section></section>
+  <section class="objective"><small>◆ &nbsp; MISI UTAMA</small><h3>${goal}</h3><p>${note}</p></section>`
+  $('loc').textContent=loc+'  ·  '+w.x+', '+w.y
+  $('saved').textContent=(saving?'Menyimpan…':pending.length?'Berjalan':'Tersimpan')+' · '+money(w.cash)+' keping'
+  $('enemy').hidden=!b
+  if(b)$('enemy').innerHTML=`<b>${b.name} ${b.stun?'· GOYAH':b.wind?'· MENGINCAR':b.hp<b.max*.45?'· MURKA':''}</b>${bar('hp',b.hp,b.max)}`
+  if(innerWidth>=940)radar()
+  $('rmsg').textContent=w.counter>=w.t?'Serang balik · 2× kerusakan':w.t-w.msgAt<21?w.message:near(w)[0]!=='walk'?near(w)[1]:note
+  $('guard').disabled=w.stamina<22||w.guardCD>w.t
+  $('dash').disabled=w.stamina<35;$('burst').disabled=w.focus<100;$('burst').textContent=w.focus===100?'Jurus siap':'Jurus '+w.focus+'%'
+  $('use').textContent=near(w)[0]==='walk'?'Aksi':near(w)[1];$('food').textContent='Nasi '+w.bag.nasi;$('pot').textContent='Jamu '+w.bag.jamu
  }
+
  function loop(now){
   requestAnimationFrame(loop)
   if(now-at<30||document.hidden)return
@@ -1277,7 +1546,7 @@ function adventure(){
   while(effects.length&&now-effects[0].at>1000)effects.shift()
   const walk=Math.abs(w.x-x)+Math.abs(w.y-y)>.13
   x+=(w.x-x)*.36;y+=(w.y-y)*.36
-  draw(w,now,x,y,effects,walk)
+  draw(w,now,x,y,effects,walk,screen==='title'||screen==='heroes')
  }
  menu('title');requestAnimationFrame(loop)
 }
@@ -1292,8 +1561,8 @@ async function init(){
   if(page==='rimba')return adventure()
  if(page==='leaderboard')return await board()
  if(page==='roll'){
-  if(location.hash==='#index'){tab='album';catalog=true}
-  if(!me.u.games.studio||!s.index||time()-s.at>10000)await action({op:'resume'})
+  loadStops();if(location.hash.startsWith('#index')){tab='album';catalog=true;book=location.hash==='#index-brewek'?'tear':'roll'}
+  if(!me.u.games.studio||!s.indexes||time()-s.at>10000)await action({op:'resume'})
  }
   if(page==='roll'&&location.hash.includes('tasks'))tab='tasks'
   if(page==='piko')lobby()

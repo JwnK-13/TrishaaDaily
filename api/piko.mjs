@@ -18,7 +18,7 @@ async function manage(b){
 
  if(!op)return {owner:true}
  if(op==='storeList'){
-  const [events,replays,offers]=await Promise.all(['td_events?select=id,title,state,free&order=id','td_event_replays?select=event_id&active=eq.true&order=event_id','piko_store?select=event,cost,stock,active&order=event'].map(allRows))
+  const [events,replays,offers]=await Promise.all(['td_events?select=id,title,state,free,starts&order=starts.asc,id','td_event_replays?select=event_id&active=eq.true&order=event_id','piko_store?select=event,cost,stock,active&order=event'].map(allRows))
   const active=new Set(replays.map(x=>x.event_id)),byId=new Map(offers.map(x=>[x.event,x]))
   return {events:events.map(e=>({...e,replay:active.has(e.id),offer:byId.get(e.id)||null})).sort((x,y)=>Number(!!y.offer?.active)-Number(!!x.offer?.active)||String(x.title).localeCompare(String(y.title),'id'))}
  }
@@ -193,8 +193,8 @@ async function run(req){
 
  if(a==='join')return act('join')
 
- const [u]=await db('piko_players?v=eq.'+encodeURIComponent(v)+'&select=games,balance,earned,day_key,today'+(a==='say'||a==='history'?',chat_ver,history':''))
-
+ const fields=a==='studio'?'studio:games->studio':a==='shop'?'balance':'games,balance,earned,day_key,today'
+ const [[u],studioCfg]=await Promise.all([db('piko_players?v=eq.'+encodeURIComponent(v)+'&select='+fields),a==='studio'?rpc('config'):null])
  const photos=(E.SELA_PHOTOS||'').split(',').map(x=>x.trim()).filter(x=>/^[\w-]+\.(jpg|webp|png)$/.test(x))
 
  if(a==='me'){
@@ -207,8 +207,24 @@ async function run(req){
 
  check(u,'Aktifkan profil dulu.')
 
- if(a==='shop')return {items:await db('rpc/piko_shop',{p_v:v}),claims:await db('piko_claims?v=eq.'+encodeURIComponent(v)+'&select=title,event,cost,at_time&order=at_time.desc&limit=50')}
-
+ if(a==='shop'){
+  const [events,sale,claims,configured]=await Promise.all([
+   allRows('td_events?select=id,title,state,starts,free&state=in.(scheduled,live)&order=starts.asc,id'),
+   db('rpc/piko_shop',{p_v:v}),
+   db('piko_claims?v=eq.'+encodeURIComponent(v)+'&select=title,event,cost,at_time&order=at_time.desc&limit=50'),
+   allRows('piko_store?select=event,active&order=event')
+  ])
+  const offers=new Map(sale.map(t=>[t.id,t])),known=new Set(configured.map(x=>x.event))
+  const items=[]
+  for(const e of events){
+   const t=offers.get(e.id);offers.delete(e.id)
+   if(e.free)items.push({...e,mode:'free'})
+   else if(t)items.push({...t,...e,mode:'sale'})
+   else if(!known.has(e.id))items.push({...e,mode:'pending'})
+  }
+  for(const t of offers.values())items.push({...t,state:'replay',mode:'sale'})
+  return {items,claims,balance:u.balance}
+ }
  if(a==='buy'){
 
   check(typeof b.event==='string'&&/^[a-f0-9-]{36}$/.test(b.event)&&Number.isInteger(b.cost))
@@ -242,7 +258,7 @@ async function run(req){
 
  if(a==='studio'){
 
-  const {move,rev}=b,old=u.games.studio
+  const {move,rev}=b,old=u.studio??u.games?.studio
 
   check((old?.rev||0)===rev,'Progres berubah. Muat ulang dulu.',409)
 
@@ -250,7 +266,7 @@ async function run(req){
 
   let r
 
-  const cfg=await rpc("config")
+  const cfg=studioCfg
 
   try{r=studio(old?.state||create(now),move,now,randomInt,ids,cfg)}
 
@@ -264,7 +280,11 @@ async function run(req){
 
   const {added}=await rpc('studio',{v,game:'studio',rev,data,award:r.award,msg})
 
-  return {data:{...data,added},msg:r.msg,now}
+  if(move.op==='roll'&&b.compact===true&&old?.state?.indexes&&old.state.day===r.state.day){
+   const {at,offers,lastRoll,draws,spins,stats,progress,weekly,hourly,owned}=r.state
+   return {delta:{at,offers,offer:offers[0],lastRoll,draws,spins,stats,progress,weekly,hourly:hourly||null},banks:owned.map(c=>c.bank),frames:r.frames.slice(0,-1),rev:data.rev,now}
+  }
+  return {data:{...data,added},frames:r.frames.slice(0,-1),msg:r.msg,now}
 
  }
 
