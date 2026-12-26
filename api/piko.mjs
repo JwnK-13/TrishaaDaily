@@ -308,7 +308,8 @@ async function run(req){
 
   const c=r.state.offers.reduce((a,c)=>!a||c.rank>a.rank?c:a,null)
 
-  const msg=move.op==='roll'&&c?.rank>=5?name+' baru saja mendapatkan '+(c.custom?.label||['Mythic','Secret','SS','Ultra'][c.rank-5])+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name)+'!':null
+  const ultraCount=r.state.offers.filter(o=>o.rank===8).length
+  const msg=move.op==='roll'&&c?.rank===8?'✦ ULTRA ✦ @'+name+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name||'Prismatic')+(ultraCount>1?' + '+(ultraCount-1)+' Ultra lainnya':''):move.op==='roll'&&c?.rank>=5?name+' baru saja mendapatkan '+(c.custom?.label||['Mythic','Secret','SS','Ultra'][c.rank-5])+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name)+'!':null
 
   const payload={v,game:'studio',rev,data,award:r.award,msg}
   let added

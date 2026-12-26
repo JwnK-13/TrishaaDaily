@@ -1,5 +1,5 @@
 import {inStrike,outer,tileID,region,entrance,tierName,migrate,heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,objective,camps,stones,altars,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
-import {modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update,act} from './roll-engine.mjs'
+import {modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update,act} from './roll-engine.mjs?v=cinema2'
 import {roster,pool,ids} from './collection.mjs'
 const embedded={}
 const coverURL='oshitalk-cover.jpg'
@@ -173,7 +173,7 @@ async function checkpoint(){
 }
 setInterval(checkpoint,60000)
 function chips(roles){
- return roles.map(t=>'<span class="tdTag" style="--shade:'+(/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#7452be')+'">'+esc(t.label)+'</span>').join('')
+ return roles.map(t=>'<span class="tdTag" data-kind="'+esc(t.label.toLowerCase())+'" style="--shade:'+(/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#7452be')+'">'+esc(t.label)+'</span>').join('')
 }
 function face(name,photo){
  return '<i class="tdFace">'+(photo&&photo.startsWith('data:image/jpeg;base64,')?'<img src="'+esc(photo)+'" alt="">':esc(name.charAt(0).toUpperCase()))+'</i>'
@@ -436,6 +436,127 @@ document.getElementById('main').addEventListener('click',async e=>{
  if(op==='roll'&&offers().some(c=>c.rank>=3)&&!confirm('Ganti semua tawaran termasuk kartu langka?'))return
  await playMove({op,i,id:op==='place'?choosing.id:i,day:s.day})
 })
+
+function starFlight(canvas,started){
+ const g=canvas.getContext('2d',{alpha:false})
+ if(!g)return ()=>{}
+ const tau=Math.PI*2,clamp=n=>Math.max(0,Math.min(1,n)),dots=Array.from({length:260},()=>[Math.random(),Math.random(),Math.random()])
+ const colors=['#ff99da','#84eaff','#fff1a6','#bfaaff','#91ffe3']
+ let frame
+ function glow(x,y,r,color,power=1){
+  const f=g.createRadialGradient(x,y,0,x,y,r)
+  f.addColorStop(0,color);f.addColorStop(1,color+'00')
+  g.globalAlpha=clamp(power);g.fillStyle=f;g.fillRect(x-r,y-r,r*2,r*2);g.globalAlpha=1
+ }
+ function comet(x,y,angle,len,r,color){
+  g.save();g.translate(x,y);g.rotate(angle)
+  const f=g.createLinearGradient(-len,0,0,0)
+  f.addColorStop(0,color+'00');f.addColorStop(.82,color);f.addColorStop(1,'#ffffff')
+  g.fillStyle=f;g.beginPath();g.moveTo(-len,0);g.lineTo(0,-r);g.lineTo(0,r);g.fill()
+  glow(0,0,6*r,color);glow(0,0,2*r,'#ffffff')
+  g.restore()
+ }
+ function paint(now){
+  const t=(now-started)/1000,scale=Math.min(1.6,1400/Math.max(innerWidth,innerHeight))
+  const w=Math.round(innerWidth*scale),h=Math.round(innerHeight*scale),d=Math.min(w,h),l=Math.hypot(w,h)
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  g.fillStyle='#070821';g.fillRect(0,0,w,h)
+  g.save();g.translate(w/2,h*.47)
+  g.globalCompositeOperation='lighter'
+  const charge=clamp((t-1.2)/1.65),burst=Math.max(0,t-2.85)
+  glow(0,0,l*.63,'#2944ad',.8-.4*clamp(burst))
+  glow(0,0,d*.8,'#932569',charge*.62)
+  for(const [a,b,c] of dots){
+   const theta=a*tau+t*.05,dist=(b+.04)*l*.58
+   g.fillStyle=colors[Math.floor(c*5)]
+   g.globalAlpha=.55+.4*Math.sin(t*3+a*300)
+   g.fillRect(Math.cos(theta)*dist,Math.sin(theta)*dist,2*c+.5,2*c+.5)
+  }
+  g.globalAlpha=1
+  if(t<1.65){
+   for(let i=0;i<105;i++){
+    const z=i/105,r=d*(.04+z*z*.86),a=t*2.5+z*6+i%3*tau/3
+    glow(Math.cos(a)*r,Math.sin(a)*r*.8,r*.54+6,i%2?'#45abff':'#715aff',.49*clamp((1.65-t)*3))
+   }
+  }
+  if(t<2.85){
+   const u=clamp((t-1.12)/1.35),x=-w*.6*(1-u),y=-h*.43*(1-u)
+   if(t>1.12)comet(x,y,Math.atan2(h*.43,w*.6),l*.5,d*.013,charge>.6?'#ff9842':'#65eaff')
+   const n=t<1.12?.5+t*.4:charge**3
+   glow(0,0,d*.32,charge>.6?'#ff9353':'#8eeaff',n)
+   for(let i=0;i<12;i++)comet(0,0,i*tau/12+t*.57,d*n*(i%3?.23:.58),d*.009*n,colors[i%5])
+  }else{
+   for(let i=0;i<55;i++){
+    const a=i*2.4+burst*.08,r=(1-Math.exp(-burst*3))*l*(.17+dots[i][1]*.46)
+    comet(Math.cos(a)*r,Math.sin(a)*r,a,Math.max(0.1,r*.81*Math.exp(-burst*1.9)),d*.008*Math.exp(-burst*1.6),colors[i%5])
+   }
+   glow(0,0,l,'#ffffff',1-burst*1.9)
+   for(let i=0;i<46;i++){
+    const [a,b,c]=dots[i],x=(a-.5)*w,y=((b+burst*(.08+c*.21))%1-.5)*h
+    g.save();g.translate(x,y);g.rotate(6*c+burst*3);g.fillStyle=colors[i%5];g.fillRect(-2,-4,4,9*c+2);g.restore()
+   }
+  }
+  g.restore()
+  if(t<6.7)frame=requestAnimationFrame(paint)
+ }
+ frame=requestAnimationFrame(paint)
+ return ()=>cancelAnimationFrame(frame)
+}
+function ultraScene(card,index,total){
+ return new Promise(resolve=>{
+  const box=document.createElement('dialog')
+  if(!box.showModal||document.hidden)return resolve()
+  const quiet=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  let timer,end,stop,shown=false
+  function close(){
+   clearTimeout(timer);clearTimeout(end);stop?.();box.remove();resolve()
+  }
+  try{
+   box.className='tdCinema'
+   box.setAttribute('aria-label','Kartu Ultra')
+   box.innerHTML='<canvas aria-hidden="true"></canvas><section><small>OSHIROLL　/　PRISMATIC'+(total>1?'　'+index+' / '+total:'')+'</small><strong>ULTRA</strong>'+artCard(card)+'<b>'+fullName(card.member)+'</b></section><button type="button">Lewati</button>'
+   document.body.append(box)
+   const button=box.querySelector('button')
+   function show(){
+    if(shown)return
+    shown=true;clearTimeout(timer);box.classList.add('tdShown')
+    button.textContent=index<total?'Kartu berikutnya':'Lihat hasil'
+    end=setTimeout(close,4100)
+    try{sound.play('card',8)}catch{}
+   }
+   button.onclick=()=>{if(shown)return close();stop?.();box.querySelector('canvas').hidden=true;box.querySelector('canvas').style.display='none';show()}
+   box.oncancel=e=>{e.preventDefault();close()}
+   box.showModal();watchPhotos()
+   if(quiet)show()
+   else{
+    const cancel=starFlight(box.querySelector('canvas'),performance.now())
+    stop=cancel
+    timer=setTimeout(show,3100)
+   }
+  }catch{close()}
+ })
+}
+const ultraQueue=[]
+let celebrating=false
+function ultraBanner(msg){
+ ultraQueue.push(msg)
+ if(celebrating)return
+ function next(){
+  if(!ultraQueue.length){celebrating=false;return}
+  celebrating=true
+  const [player,...parts]=ultraQueue.shift().split(' · ')
+  const banner=document.createElement('aside')
+  banner.className='tdJackpot';banner.setAttribute('role','status')
+  banner.innerHTML='<i aria-hidden="true">✦</i><div><small>GLOBAL　/　OSHIROLL</small><strong>ULTRA DROP</strong><div><b></b> mendapatkan <em></em>!</div></div>'
+  banner.querySelector('b').textContent=player
+  banner.querySelector('em').textContent=parts.join(' · ')
+  document.body.append(banner)
+  setTimeout(()=>{banner.remove();next()},6300)
+ }
+ next()
+}
+
+
 async function playMove(m){
  if(lock)return
  lock=true
@@ -460,7 +581,10 @@ async function playMove(m){
    }
    reveal=true
    const best=Math.max(...offers().map(o=>o.rank))
-   if(!m.auto||matchStop())sound.play('card',best)
+   const ultras=offers().filter(o=>o.rank===8)
+   if(ultras.length){
+    for(const [i,c] of ultras.entries())await ultraScene(c,i+1,ultras.length)
+   }else if(!m.auto||matchStop())sound.play('card',best)
    if(m.auto&&matchStop()){autoStop();notice('Auto Stop · '+ranks[offers().find(o=>stops.includes(o.rank)).rank])}
   }else{await action(m);sound.play(m.op)}
 
@@ -921,17 +1045,18 @@ new MutationObserver(watchPhotos).observe(main,{childList:true,subtree:true})
 const feed=document.createElement('div')
 feed.className='feed';feed.setAttribute('aria-live','polite');document.body.append(feed)
 function flash(msg,kind){
+ if(kind!=='admin'&&typeof msg==='string'&&msg.startsWith('✦ ULTRA ✦ @'))return ultraBanner(msg.slice('✦ ULTRA ✦ '.length))
  const el=document.createElement('p');el.textContent=msg;el.className=kind
  feed.append(el);if(feed.children.length>3)feed.firstChild.remove()
  setTimeout(()=>el.remove(),kind==='admin'?12000:5500)
 }
 async function pulse(){
- if(localMode||!me?.u||document.hidden||polling||busy||lock)return
+ if(localMode||!me?.u||document.hidden||polling||busy)return
  polling=true
  try{
   const r=await api('pulse',{after})
-  if(lock||busy)return
   for(const item of r.news){after=Math.max(after,item.id);flash(item.msg,item.kind)}
+  if(lock||busy)return
   const refresh=version!==r.version
   if(synced&&refresh&&!localMode)flash('Pengaturan kartu atau event telah diperbarui.','admin')
   synced=true

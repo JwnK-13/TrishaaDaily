@@ -175,7 +175,7 @@ export function act(original,m,now,random,ids,cfg){
    s.offers=Array.from({length:1+s.skill[4]},()=>pick())
    frames.push(s.offers)
    s.offer=s.offers[0];s.spins++;count('spin');s.draws+=s.offers.length
-   if(s.offers.some(o=>stop.includes(o.rank)))break
+   if(s.offers.some(o=>o.rank===8||stop.includes(o.rank)))break
   }
   s.lastRoll=s.at;break}
  case 'buy':{

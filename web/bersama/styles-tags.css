@@ -37,3 +37,40 @@ body[data-page] header #theme{margin-left:0}
 #rawP summary{font-weight:bold;cursor:pointer}
 #rawP pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto}
 @media(max-width:540px){.ranking>div{grid-template-columns:36px minmax(0,1fr);gap:4px 10px}.ranking>div strong{grid-column:2;text-align:left;max-width:none;padding-left:46px}}
+
+span.tdTag[data-kind]{display:inline-flex;align-items:center;vertical-align:middle;gap:5px;padding:4px 10px;line-height:1.22;font-size:11px;font-weight:800;letter-spacing:.045em;text-transform:uppercase;color:color-mix(in srgb,var(--shade) 67%,#130c28);border-color:color-mix(in srgb,var(--shade) 40%,white);background:linear-gradient(112deg,color-mix(in srgb,var(--shade) 23%,white),#ffffffed 48%,color-mix(in srgb,var(--shade) 29%,white));box-shadow:inset 0 1px #fff9,0 2px 7px color-mix(in srgb,var(--shade) 18%,transparent)}
+span.tdTag[data-kind]:before{display:inline-block;flex:0 0 14px;width:14px;height:14px;border-radius:0;background:currentColor;margin:0;mask:var(--badge) center/contain no-repeat}
+span.tdTag[data-kind=owner]{color:#653700;border-color:#edb541;background:linear-gradient(115deg,#ffd163,#fff5bd 30%,#ffda72 48%,#fff8ce 54%,#ffd369 68%,#ffe8a5);background-size:240% 100%;box-shadow:0 0 11px #ffbd3966,inset 0 1px #fff9;animation:tdFoil 5s ease-in-out infinite alternate}
+[data-person-board]:has([data-kind=owner]) .tdFace{outline:2px solid #ffd266;box-shadow:0 0 14px #ffc54b70}
+@keyframes tdFoil{to{background-position:100% 50%}}
+dialog.tdCinema{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;background:radial-gradient(ellipse,#59358a,#060626);color:white;padding:0;border:none;margin:0;overflow:hidden;border-radius:0;font-family:system-ui}
+dialog.tdCinema::backdrop{background:#070821}
+.tdCinema canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+.tdCinema section{position:absolute;inset:0 0 10%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1.4vh;opacity:0;pointer-events:none;background:none;padding:0;margin:0;border:none}
+.tdCinema.tdShown section{opacity:1;animation:tdLand .75s cubic-bezier(.16,.84,.25,1) both}
+.tdCinema section small,.tdJackpot small{font:700 10px/1.3 system-ui;letter-spacing:.25em;color:#e3e2ff}
+.tdCinema section strong,.tdJackpot strong{display:block;font:italic 900 min(9vh,15vw)/1 system-ui;letter-spacing:.09em;background:linear-gradient(105deg,#ffcffc,#fff8b2,#abfffb,#e4d0ff,#ffcffc);color:transparent;background-clip:text;filter:drop-shadow(0 0 14px #c080ff88)}
+.tdCinema section>.print{width:min(69vw,40vh,400px);flex:none;margin:0;filter:drop-shadow(0 0 20px #b88aff70)}
+.tdCinema section>b{font:700 min(3vh,5vw)/1.1 system-ui;text-align:center;max-width:90%;overflow-wrap:anywhere}
+dialog.tdCinema button{position:absolute;bottom:max(env(safe-area-inset-bottom),3%);left:50%;transform:translateX(-50%);padding:10px 24px;background:#131330bf;color:#fff;border:1px solid #fff7;font:600 14px system-ui;border-radius:30px;cursor:pointer;white-space:nowrap}
+dialog.tdShown button{background:#fff3d5;color:#271a44}
+@keyframes tdLand{from{transform:scale(1.55) perspective(900px) rotateY(-76deg);opacity:0}70%{transform:scale(.97)}to{transform:scale(1);opacity:1}}
+aside.tdJackpot{position:fixed;z-index:2147483600;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(92vw,490px);box-sizing:border-box;border:2px solid transparent;border-radius:20px;padding:14px 18px;display:flex;align-items:center;gap:16px;pointer-events:none;background:radial-gradient(ellipse at 5% 50%,#603980,#181738 62%,#291d49) padding-box,linear-gradient(110deg,#ffbff3,#fff1ad,#a5f7ff,#cfb1ff,#ffe2ad) border-box;box-shadow:0 6px 36px #17113b69,0 0 17px #92ccff88;animation:tdEnter 6.3s both;font:500 14px/1.4 system-ui;color:white;overflow-wrap:anywhere}
+.tdJackpot i{position:relative;font:normal 44px/1 Georgia;color:#fff5bd;text-shadow:0 0 13px #fff;flex:none;width:56px;text-align:center}
+.tdJackpot i:after,.tdJackpot i:before{content:"";position:absolute;inset:0 6px;transform:rotate(45deg);border:1px solid #ffeab6;box-shadow:0 0 10px #d9adff;animation:tdOrbit 7s linear infinite}
+.tdJackpot i:after{animation-direction:reverse;border-color:#96ebff}
+aside.tdJackpot strong{font-size:clamp(21px,5vw,31px);margin:3px 0}
+.tdJackpot em{color:#ffe5a2;font-weight:800;font-style:normal}
+.tdJackpot b{color:#aafaff}
+@keyframes tdOrbit{to{transform:rotate(225deg)}}
+@keyframes tdEnter{0%,100%{opacity:0;transform:translate(-50%,-110%)}7%,94%{opacity:1;transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){span.tdTag[data-kind],.tdCinema.tdShown section,.tdCinema *,.tdJackpot i:before,.tdJackpot i:after,aside.tdJackpot{animation:none!important}.tdCinema canvas{display:none}}
+
+
+
+span.tdTag[data-kind]{--badge:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M2%208L7%202H17L22%208L12%2022ZM6%208L12%2017L18%208Z%22/%3E%3C/svg%3E")}
+span.tdTag[data-kind=owner]{--badge:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M2%205L8%2010L12%203L16%2010L22%205L19%2017H5ZM5%2018H19V21H5Z%22/%3E%3C/svg%3E")}
+span.tdTag[data-kind=admin]{--badge:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M12%201L21%205V11Q21%2018%2012%2023Q3%2018%203%2011V5ZM12%206L10%2010L6%2010L9%2013L8%2017L12%2015L16%2017L15%2013L18%2010L14%2010Z%22/%3E%3C/svg%3E")}
+span.tdTag[data-kind=developer]{--badge:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M8%204L0%2012L8%2020L10%2018L4%2012L10%206ZM16%204L24%2012L16%2020L14%2018L20%2012L14%206Z%22/%3E%3C/svg%3E")}
+span.tdTag[data-kind=moderator]{--badge:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M12%201L22%205V11Q21%2019%2012%2023Q3%2019%202%2011V5ZM5%2012L10%2017L19%208L17%206L10%2013L7%2010Z%22/%3E%3C/svg%3E")}
+span.tdTag[data-kind=tester]{--badge:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M7%202H17V5H16V10L22%2020L21%2022H3L2%2020L8%2010V5H7ZM11%205V11L9%2014H15L13%2011V5Z%22/%3E%3C/svg%3E")}

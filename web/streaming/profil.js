@@ -32,7 +32,7 @@ async function init(){
    const strip=document.createElement('div')
    for(const t of roles){
     const tag=document.createElement('span')
-    tag.className='tdTag';tag.style.setProperty('--shade',t.color);tag.textContent=t.label;strip.append(tag)
+    tag.className='tdTag';tag.dataset.kind=t.label.toLowerCase();tag.style.setProperty('--shade',t.color);tag.textContent=t.label;strip.append(tag)
    }
    by('name').after(strip)
   }
