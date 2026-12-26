@@ -21,6 +21,10 @@
   ],
   "rewrites": [
     {
+      "source": "/monitor",
+      "destination": "/api/monitor"
+    },
+    {
       "source": "/streaming/:event",
       "destination": "/nonton"
     }

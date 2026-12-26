@@ -667,10 +667,14 @@ async function run(req,res){
   const session=rand(32);
   await db('td_sessions','POST',{viewer,digest:hash(session),expires:iso(31536000)});
   if(old){await db('td_sessions?digest=eq.'+old,'DELETE');await db('td_presence_v1?sid=eq.'+old,'DELETE').catch(()=>{})}
+  const guestId=(req.headers.cookie||'').match(/(?:^|;\s*)__Host-tdvisitor=([0-9a-f]{48})(?:;|$)/)?.[1];
+  if(guestId)await db('td_presence_v1?sid=eq.'+hash('guest:'+guestId),'DELETE').catch(()=>{});
+  await monitor({...visitor(req,res,{viewer,td_viewers:{username}},hash(session),ip),op:'visit',page:'/streaming',title:'Masuk ke TrishaaDaily'}).catch(()=>{});
   cookie(res,session);return {username};
  }
  const [s]=old?await db('td_sessions?digest=eq.'+old+'&expires=gt.'+enc(iso())+'&select=viewer,td_viewers(username)'):[];
  if(a==='visit'){
+  if(old&&!s&&String(b.page||'').startsWith('/streaming/'))ensure(false,'Sesi berakhir.',401);
   const page=String(b.page||'').split(/[?#]/)[0];
   ensure(/^\/[a-zA-Z0-9_./-]{0,90}$/.test(page));
   const v=visitor(req,res,s,old,ip);

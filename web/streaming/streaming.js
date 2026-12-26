@@ -27,7 +27,7 @@ for(const m of ['register','login'])$('#'+m).onclick=()=>{
  form.elements.password.autocomplete=m==='login'?'current-password':'new-password';
  for(const x of ['login','register'])$('#'+x).classList.toggle('active',m===x)
 };
-form.onsubmit=e=>{e.preventDefault();task(async()=>{await api(mode,Object.fromEntries(new FormData(form)));form.reset();await list(true)},e.submitter)};
+form.onsubmit=e=>{e.preventDefault();task(async()=>{await api(mode,Object.fromEntries(new FormData(form)));window.dispatchEvent(new Event('td:login'));form.reset();await list(true)},e.submitter)};
 $('#logout').onclick=()=>task(async()=>{if(!guest)await api('logout');version++;guest=false;signout();$('#login').click()},$('#logout'));
 function openToken(ev){
  if(guest){note('Masuk atau buat akun dulu untuk memakai token.');return}

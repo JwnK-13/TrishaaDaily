@@ -1,14 +1,22 @@
 (()=>{
- if(/^\/(?:admin|monitor|admingame)(?:[/.]|$)/.test(location.pathname)||/^\/streaming\/[\da-f-]{36}/i.test(location.pathname))return;
- let last=0;
- async function visit(){
-  if(document.hidden||Date.now()-last<9000)return;
-  last=Date.now();
+ const watching=/^\/streaming\/[a-f\d-]{36}\/?$/i.test(location.pathname);
+ if(/^\/(?:admin|admingame|monitor)(?:[/.]|$)/.test(location.pathname))return;
+ let last=0,pending=false,again=false,stopped=false;
+ async function ping(force=false){
+  if(stopped||document.hidden||(!force&&Date.now()-last<9000))return;
+  if(pending){again=true;return}
+  pending=true;last=Date.now();
+  const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),8000);
   try{
-   await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},cache:'no-store',body:JSON.stringify({action:'visit',page:location.pathname,title:document.title.slice(0,100)})})
-  }catch{}
+   const res=await fetch('/api/stream',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-TD':'1'},cache:'no-store',signal:ctrl.signal,body:JSON.stringify({action:'visit',page:location.pathname,title:document.title.slice(0,100)})});
+   if(res.status===401&&watching)stopped=true;
+  }catch{}finally{clearTimeout(timeout);pending=false;if(again){again=false;ping(true)}}
  }
- document.addEventListener('visibilitychange',visit);
- window.addEventListener('pageshow',visit);
- visit();setInterval(visit,15000)
+ const resume=()=>{if(!document.hidden)ping(true)};
+ for(const event of ['online','focus','td:login'])window.addEventListener(event,resume);
+ window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
+ document.addEventListener('visibilitychange',resume);
+ if(!watching)ping();
+ else window.addEventListener('td:monitor-needed',()=>ping(true));
+ setInterval(()=>ping(),12000)
 })();

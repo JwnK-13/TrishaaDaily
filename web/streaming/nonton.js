@@ -909,7 +909,7 @@ async function sync(force=false){
   const res=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action:'watch',event:id,usage,seen:metricOpened}),cache:'no-store',signal:AbortSignal.timeout(15000)});
   const d=await res.json();if(seq!==request)return;
   if(!res.ok&&res.status>=500&&(obsVideo||local)&&!force){$('#guide').textContent='Mencoba memperbarui sesi…';return}
-  if(!res.ok){accessDeadline=0;denied=[401,409,423].includes(res.status);locked(res.status===409?'Akun sedang digunakan':res.status===423?'Akses dibatasi':res.status===401?'Masuk untuk menonton':res.status===403?'Akses belum aktif':'Acara belum tersedia',d.error||'Coba lagi nanti.');return}
+  if(!res.ok){if(res.status===409||res.status===403)window.dispatchEvent(new Event('td:monitor-needed'));accessDeadline=0;denied=[401,409,423].includes(res.status);locked(res.status===409?'Akun sedang digunakan':res.status===423?'Akses dibatasi':res.status===401?'Masuk untuk menonton':res.status===403?'Akses belum aktif':'Acara belum tersedia',d.error||'Coba lagi nanti.');return}
   accessDeadline=Date.now()+44000;
   stageListen(!!d.stageRoom);
   const activeMode=d.mode==='partner'||d.mode==='obs'||d.mode==='media'||!!d.video;

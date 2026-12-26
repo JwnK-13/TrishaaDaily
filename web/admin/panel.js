@@ -27,6 +27,14 @@ async function tab(t){
 all('[data-tab]').forEach(b=>b.onclick=()=>task(()=>tab(b.dataset.tab)));
 async function start(){
  const {session}=await unwrap(sb.auth.getSession());if(!session)return;
+ if(new URLSearchParams(location.search).get('monitor')==='1'){
+  const previous=Number(sessionStorage.getItem('td-monitor-nav')||0);
+  if(Date.now()-previous<2500){history.replaceState(null,'','/admin');throw Error('Izinkan cookie untuk membuka monitor. Muat ulang halaman admin.')}
+  const response=await fetch('/api/monitor',{method:'POST',headers:{'X-TD':'1',Authorization:'Bearer '+session.access_token},cache:'no-store'});
+  if(!response.ok){history.replaceState(null,'','/admin');throw Error(response.status===403?'Monitor khusus pemilik. Masuk dengan akun admin.':'Gagal memeriksa akses monitor. Coba lagi.')}
+  sessionStorage.setItem('td-monitor-nav',String(Date.now()));
+  location.replace('/monitor');return
+ }
  $('#signin').hidden=true;$('#app').hidden=false;await tab('gallery')
 }
 submit('#signin',async(d,f)=>{await unwrap(sb.auth.signInWithPassword(d));f.reset();await start()});

@@ -1,16 +1,20 @@
 // Pertahankan URL yang sudah dipakai HTML, modul, PWA dan tautan lama.
-import { readFileSync, writeFileSync, cpSync, existsSync, mkdirSync, readdirSync, copyFileSync } from 'node:fs'
+import { rmSync, readFileSync, writeFileSync, cpSync, existsSync, mkdirSync, readdirSync, copyFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const out = join(root, 'dist')
 mkdirSync(out, {recursive:true})
+// Dashboard is served only by the protected /api/monitor route.
+const privateFiles=new Set(['monitor.html','monitor.js'])
+for (const f of privateFiles) rmSync(join(out,f),{force:true})
 const paths = new Set()
 function publish(folder, dest='') {
   const src = join(root, folder)
   for (const entry of readdirSync(src,{withFileTypes:true})) {
     if (entry.name.startsWith('.')) continue
     const name = join(dest,entry.name)
+    if(privateFiles.has(name.toLowerCase()))continue
     if (entry.isDirectory()) {
       publish(join(folder,entry.name),name)
       continue
@@ -27,10 +31,10 @@ for(const section of readdirSync(join(root,'web'),{withFileTypes:true})){
 }
 publish('assets')
 for(const file of paths){
- if(!file.endsWith('.html')||file.startsWith('admin')||['monitor.html','nonton.html'].includes(file))continue
+ if(!file.endsWith('.html')||file.startsWith('admin')||privateFiles.has(file))continue
  const path=join(out,file)
  const html=readFileSync(path,'utf8')
- writeFileSync(path,html.replace(/<\/head>/i,'<script defer src="/presence.js?v=1"></script></head>'))
+ writeFileSync(path,html.replace(/<\/head>/i,'<script defer src="/presence.js?v=2"></script></head>'))
 }
 for (const name of ['index.html','streaming.html','admin/index.html','piko.html','sela.html','nonton.html','config.js']){
  if (!existsSync(join(out,name))) throw Error('Tidak ditemukan: '+name)
