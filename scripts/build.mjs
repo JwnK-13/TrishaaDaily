@@ -13,6 +13,11 @@ function publish(folder, dest='') {
   const src = join(root, folder)
   for (const entry of readdirSync(src,{withFileTypes:true})) {
     if (entry.name.startsWith('.')) continue
+    // Arsip cadangan tidak boleh disalin ke dist.
+    if (entry.isFile() && /\.zip$/i.test(entry.name)) {
+      console.warn('Lewati arsip:', join(folder,entry.name))
+      continue
+    }
     const name = join(dest,entry.name)
     if(privateFiles.has(name.toLowerCase()))continue
     if (entry.isDirectory()) {
