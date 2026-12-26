@@ -172,7 +172,90 @@ async function checkpoint(){
  try{await action({op:'resume'});tick()}catch(e){if(e.status===409)location.reload();else notice(e.message)}finally{lock=false}
 }
 setInterval(checkpoint,60000)
+function chips(roles){
+ return roles.map(t=>'<span class="tdTag" style="--shade:'+(/^#[0-9a-f]{6}$/i.test(t.color)?t.color:'#7452be')+'">'+esc(t.label)+'</span>').join('')
+}
+function face(name,photo){
+ return '<i class="tdFace">'+(photo&&photo.startsWith('data:image/jpeg;base64,')?'<img src="'+esc(photo)+'" alt="">':esc(name.charAt(0).toUpperCase()))+'</i>'
+}
+function publicCard(x){
+ const d=document.createElement('dialog')
+ d.className='tdPublic'
+ d.innerHTML='<form method="dialog"><button class="muted">Tutup</button></form>'+face(x.username,x.photo)+'<h2>@'+esc(x.username)+'</h2><div>'+chips(x.roles)+'</div><p>Oshi · '+esc(x.oshi||'Belum diisi')+'</p>'
+ document.body.append(d);d.onclose=()=>d.remove();d.showModal()
+}
+function roleDirectory(desk,call){
+ let q='',start=0,selected='',tags=[],selectedDraft=null
+ const listing=async()=>{
+  const r=await call('directory',{q,start});tags=r.tags
+  desk.innerHTML='<h2>Profil pemain</h2><form id="lookupP" class="tdFlex"><input type="search" placeholder="Username, email atau UID" aria-label="Cari profil" maxlength="100"><button>Cari</button></form><section class="tdPeople">'+r.items.map(a=>'<button class="muted" data-person="'+esc(a.td_uid)+'"><b>@'+esc(a.username)+'</b><small>'+esc(a.td_email||'Tanpa email')+'</small><div>'+chips(tags.filter(t=>a.piko_tags.includes(t.id)))+'</div></button>').join('')+'</section><div class="tdFlex"><button id="prevP" class="muted">Sebelumnya</button><span>Halaman '+(start/12+1)+'</span><button id="nextP" class="muted">Berikutnya</button></div>'
+  if(!r.items.length)desk.querySelector('.tdPeople').textContent='Tidak ada akun yang cocok.'
+  const search=$('lookupP');search.elements[0].value=q
+  search.onsubmit=e=>{e.preventDefault();q=search.elements[0].value.trim();start=0;task(listing)}
+  $('prevP').disabled=!start;$('nextP').disabled=!r.more
+  $('prevP').onclick=()=>task(async()=>{start-=12;await listing()})
+  $('nextP').onclick=()=>task(async()=>{start+=12;await listing()})
+  desk.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>task(async()=>{selected=b.dataset.person;await detail()}))
+ }
+ async function detail(){
+  const {account:a,game:g,claims,tags:catalog}=await call('playerDetail',{person:selected})
+  tags=catalog;selectedDraft=new Set(a.piko_tags)
+  const s=g?.games?.studio?.state||{},stats=s.stats||{}
+  const metrics={'Bintang':g?.balance,'Total diperoleh':g?.earned,'Koin':s.cash,'Spin':s.spins??s.draws,'Kartu':s.owned?.length,'Brewek':stats.tear,'Tebakan benar':stats.guess,'Puzzle selesai':stats.puzzle}
+  desk.innerHTML='<div><button id="backP" class="muted">← Semua profil</button></div><div class="tdFlex">'+face(a.username,a.td_photo)+'<div class="tdBio"><h2>@'+esc(a.username)+'</h2><p>'+esc(a.td_email||'Tanpa email')+' · Oshi '+esc(a.td_oshi||'belum diisi')+'</p><code>'+esc(a.td_uid)+'</code></div></div>'+
+   '<section class="box stack"><h3>Role Piko</h3><small>Centang beberapa tag. Lepas centang untuk mencabut. Tag tampil di leaderboard dan tidak memberi akses admin.</small><div id="tagChoices" class="tdFlex"></div><div class="tdFlex"><button id="saveTags">Simpan role</button><button class="muted" id="clearTags">Kosongkan pilihan</button></div>'+
+   '<form id="makeTag" class="tdFlex"><input name="label" placeholder="Nama role baru" aria-label="Nama role" maxlength="28" required><input type="color" value="#7550cd" name="color" aria-label="Warna role"><button class="muted">Buat role</button></form></section>'+
+   (g?'<h3>Statistik game</h3><div class="tdPeople">'+Object.entries(metrics).map(([k,v])=>'<div class="box"><small>'+k+'</small><h3>'+money(v||0)+'</h3></div>').join('')+'</div>':'<p>Belum mengaktifkan Piko.</p>')+'<div id="rawP"></div>'
+  function choices(){
+   $('tagChoices').innerHTML=tags.map(t=>'<label><input type="checkbox" value="'+esc(t.id)+'" '+(selectedDraft.has(t.id)?'checked':'')+'>'+chips([t])+'</label>').join('')
+   $('tagChoices').onchange=e=>{const x=e.target;selectedDraft[x.checked?'add':'delete'](x.value)}
+  }
+  choices()
+  $('backP').onclick=()=>task(listing)
+  $('clearTags').onclick=()=>{selectedDraft.clear();choices()}
+  $('saveTags').onclick=()=>task(async()=>{
+   await call('setTags',{person:selected,version:a.piko_version,tags:[...selectedDraft]})
+   notice('Role @'+a.username+' disimpan.');await detail()
+  })
+  $('makeTag').onsubmit=e=>{
+   e.preventDefault();const form=e.target
+   task(async()=>{const {tag}=await call('newTag',Object.fromEntries(new FormData(form)));tags.push(tag);selectedDraft.add(tag.id);choices();form.reset();notice('Role dibuat. Klik Simpan role untuk memasangnya.')})
+  }
+  for(const [title,val] of Object.entries({'Bintang harian':{tanggal:g?.day_key,jumlah:g?.today},...g?.games,'Riwayat Kios':claims})){
+   const box=document.createElement('details'),head=document.createElement('summary'),pre=document.createElement('pre')
+   head.textContent=title==='studio'?'OshiRoll & Brewek · data lengkap':title
+   box.append(head,pre);box.ontoggle=()=>{if(box.open&&!pre.textContent)pre.textContent=JSON.stringify(val,null,2)}
+   $('rawP').append(box)
+  }
+ }
+ return listing()
+}
+
+
 async function board(){
+ const profiles=new Map()
+ let revision=0
+ async function hydrate(){
+  const run=++revision
+  const buttons=Array.from(main.querySelectorAll('[data-person-board]'))
+  for(let i=0;i<buttons.length;i+=8){
+   const pack=buttons.slice(i,i+8)
+   const users=pack.map(b=>b.dataset.personBoard).filter(n=>!profiles.has(n))
+   if(users.length)try{
+    const r=await api('playerCards',{users})
+    if(run!==revision)return
+    for(const item of r.items)profiles.set(item.username,item)
+   }catch{if(run===revision)notice('Profil pemain belum termuat. Klik Perbarui.');return}
+   for(const button of pack){
+    const user=button.dataset.personBoard,item=profiles.get(user)
+    if(!item)continue
+    button.disabled=false
+    button.innerHTML=face(user,item.photo)+'<span><b>'+esc(user)+(user===me.name?' · Kamu':'')+'</b>'+chips(item.roles)+'</span>'
+    button.onclick=()=>publicCard(item)
+   }
+  }
+ }
+
  const b=await api('board')
  const modes={roll:['OshiRoll','cash','best','spins'],guess:['Tebak Gambar','guess'],puzzle:['Puzzle','puzzle'],tear:['Brewek','tear']}
  const labels={cash:'Koin terbanyak',best:'Best Card',spins:'Spin terbanyak',guess:'Jawaban benar',puzzle:'Puzzle selesai',tear:'Paket dibuka'}
@@ -184,10 +267,10 @@ async function board(){
   <div class="filters">${Object.keys(modes).map(m=>`<button class="${k===m?'picked':'muted'}" data-mode="${m}">${modes[m][0]}</button>`).join('')}</div>
   <div class="filters">${modes[k].slice(1).map(m=>`<button class="sub ${col===m?'picked':'muted'}" data-col="${m}">${labels[m]}</button>`).join('')}</div>
   <p>${col==='best'?'Kartu koleksi aktif berdasarkan rarity, level, lalu pendapatan dasar. Kartu buatan admin tidak dihitung.':col==='spins'?'Satu spin dihitung sekali, termasuk Multi Spin.':col==='cash'?'Saldo koin OshiRoll yang sudah diklaim.':'Total sepanjang permainan.'}</p>
-  <div class="ranking">${rows.map(({pos,user,value:v})=>`<div class="${user===me.name?'mine':''}"><b>#${pos}</b><span>${esc(user)}${user===me.name?' · Kamu':''}</span><strong>${col==='best'?fullName(v.member)+' · '+ranks[v.rank]+' Lv.'+v.lv:money(v)}</strong></div>`).join('')||'<p>Belum ada skor. Jadilah yang pertama!</p>'}</div>`
+  <div class="ranking">${rows.map(({pos,user,value:v})=>`<div class="${user===me.name?'mine':''}"><b>#${pos}</b><button disabled class="tdPerson" data-person-board="${esc(user)}">${face(user)}<span>${esc(user)}${user===me.name?' · Kamu':''}</span></button><strong>${col==='best'?fullName(v.member)+' · '+ranks[v.rank]+' Lv.'+v.lv:money(v)}</strong></div>`).join('')||'<p>Belum ada skor. Jadilah yang pertama!</p>'}</div>`
   main.querySelectorAll('[data-mode]').forEach(x=>x.onclick=()=>{k=x.dataset.mode;col=modes[k][1];render()})
   main.querySelectorAll('[data-col]').forEach(x=>x.onclick=()=>{col=x.dataset.col;render()})
-  $('refreshBoard').onclick=async()=>{try{Object.assign(b,await api('board'));render()}catch(e){notice(e.message)}}
+  hydrate();$('refreshBoard').onclick=async()=>{try{Object.assign(b,await api('board'));profiles.clear();render()}catch(e){notice(e.message)}}
  }
  render()
 }
@@ -604,7 +687,7 @@ async function dashboard(sb){
   return out
  }
  let skip=0,chosen='',query='',view='Pemain'
- const pages=['Pemain','Kios','Oshi Roll','Event','Pengumuman','Log']
+ const pages=['Pemain','Profil','Kios','Oshi Roll','Event','Pengumuman','Log']
  main.innerHTML=`<div class="line" style="flex-wrap:wrap"><h1>Admin Game</h1><button class="muted" id="adminOut">Keluar</button></div><div class="filters">${pages.map(k=>`<button class="muted" data-view="${k}">${k}</button>`).join('')}</div><section id="desk" class="box stack"></section>`
  $('adminOut').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()}
  const desk=$('desk')
@@ -640,6 +723,7 @@ async function dashboard(sb){
  }
  async function draw(){
   main.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('picked',b.dataset.view===view))
+  if(view==='Profil')return roleDirectory(desk,call)
   if(view==='Kios'){
    const {events}=await call('storeList')
    desk.innerHTML=`<h2>Kios Bintang</h2><p>Jadwal baru otomatis muncul di Kios. Isi harga dan stok, lalu simpan untuk membuka penukaran. Stok adalah jumlah tiket yang masih tersedia. Menyembunyikan acara tidak mencabut akses yang sudah dimiliki.</p>
@@ -1715,6 +1799,7 @@ function adventure(){
 async function init(){
  try{
   me=await api('me')
+  if(page!=='piko'&&typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('td-account-updated'))
   $('out').hidden=!me.name
   const avatar=page==='piko'&&$('tdAvatar')
   if(avatar?.toggleAttribute){

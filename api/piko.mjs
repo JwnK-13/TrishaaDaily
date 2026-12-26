@@ -17,6 +17,7 @@ async function manage(b){
  const user=()=>{const n=word(b.target,80);check(n!=='*');return n}
 
  if(!op)return {owner:true}
+ if(['directory','newTag','setTags','playerDetail'].includes(op))return roleDesk(b)
  if(op==='storeList'){
   const [events,replays,offers]=await Promise.all(['td_events?select=id,title,state,free,starts&order=starts.asc,id','td_event_replays?select=event_id&active=eq.true&order=event_id','piko_store?select=event,cost,stock,active&order=event'].map(allRows))
   const active=new Set(replays.map(x=>x.event_id)),byId=new Map(offers.map(x=>[x.event,x]))
@@ -211,6 +212,16 @@ async function run(req){
 
  if(a==='join')return act('join')
 
+
+ if(a==='myTags'){
+  const [u]=await db('td_viewers?select=piko_tags&id=eq.'+encodeURIComponent(v))
+  return {roles:u?.piko_tags?.length?(await tagList()).filter(t=>u.piko_tags.includes(t.id)):[]}
+ }
+ if(a==='playerCards'){
+  const [member]=await db('piko_players?select=v&v=eq.'+encodeURIComponent(v))
+  check(member,'Aktifkan profil dulu.')
+  return playerCards(b.users,name)
+ }
  const fields=a==='studio'?'studio:games->studio':a==='shop'?'balance':'games,balance,earned,day_key,today'
  const [[u],studioCfg]=await Promise.all([db('piko_players?v=eq.'+encodeURIComponent(v)+'&select='+fields),a==='studio'?rpc('config'):null])
  const photos=(E.SELA_PHOTOS||'').split(',').map(x=>x.trim()).filter(x=>/^[\w-]+\.(jpg|webp|png)$/.test(x))
@@ -254,6 +265,7 @@ async function run(req){
   return act('buy',{event:b.event,cost:b.cost,digest,hint:digest.slice(-6)})
 
  }
+
 
 
 
@@ -393,6 +405,51 @@ export default async function handler(req,res){
 
 
 let cache,loading
+
+const tagList=()=>allRows('td_piko_tags?select=id,label,color&order=label.asc')
+const tagFields='username,td_uid,td_email,td_oshi,piko_tags,piko_version'
+const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
+async function roleDesk(b){
+ const {op}=b
+ if(op==='directory'){
+  const q=String(b.q||'').toLowerCase().trim().replace(/^@/,'')
+  check(/^[a-z0-9@._+-]{0,100}$/.test(q)&&Number.isSafeInteger(b.start)&&b.start>=0)
+  const part=encodeURIComponent(q),filter=uuid.test(q)?'&td_uid=eq.'+q:q?'&or=(username.ilike.*'+part+'*,td_email.ilike.*'+part+'*)':''
+  const rows=await db('td_viewers?select='+tagFields+filter+'&order=username.asc&limit=13&offset='+b.start)
+  return {items:rows.slice(0,12),more:rows.length>12,tags:await tagList()}
+ }
+ if(op==='newTag'){
+  const label=String(b.label||'').trim().replace(/\s+/g,' '),color=String(b.color)
+  check(/^[\p{L}\p{N} _.-]{1,28}$/u.test(label)&&/^#[\da-f]{6}$/i.test(color),'Gunakan 1–28 huruf, angka, titik, spasi, garis bawah atau tanda hubung.')
+  check(!(await tagList()).some(t=>t.label.toLowerCase()===label.toLowerCase()),'Nama role sudah ada.')
+  const [tag]=await db('td_piko_tags',{label,color},'POST')
+  return {tag}
+ }
+ check(uuid.test(String(b.person)))
+ const path='td_viewers?td_uid=eq.'+b.person
+ if(op==='setTags'){
+  const tags=await tagList()
+  check(Array.isArray(b.tags)&&b.tags.every(id=>tags.some(t=>t.id===id))&&Number.isSafeInteger(b.version)&&b.version>=0,'Pilihan role tidak valid.')
+  const rows=await db(path+'&piko_version=eq.'+b.version+'&select=td_uid',{piko_tags:[...new Set(b.tags)],piko_version:b.version+1},'PATCH')
+  check(rows.length===1,'Profil berubah. Buka ulang sebelum menyimpan.',409)
+  return {ok:true}
+ }
+ const [row]=await db(path+'&select=id,td_photo,'+tagFields)
+ check(row,'Akun tidak ditemukan.',404)
+ const {id,...account}=row,filter='&v=eq.'+encodeURIComponent(id)
+ const [[game],claims,tags]=await Promise.all([db('piko_players?select=games,balance,earned,day_key,today'+filter),allRows('piko_claims?select=title,event,cost,at_time'+filter+'&order=at_time.desc,event.asc'),tagList()])
+ return {account,game,claims,tags}
+}
+async function playerCards(users,name){
+ check(Array.isArray(users)&&users.length>0&&users.length<=8&&users.every(s=>typeof s==='string'&&/^[a-z0-9_]{3,24}$/.test(s)))
+ const eligible=new Set(Object.values((await leaderboard(name)).result).flat().map(r=>r.user))
+ const names=users.filter(n=>eligible.has(n))
+ if(!names.length)return {items:[]}
+ const [items,tags]=await Promise.all([db('td_viewers?select=username,td_photo,td_oshi,piko_tags&username=in.('+names.join(',')+')'),tagList()])
+ return {items:items.map(r=>({username:r.username,photo:r.td_photo,oshi:r.td_oshi,roles:tags.filter(t=>r.piko_tags?.includes(t.id))}))}
+}
+
+
 async function boardRows(){
  const rows=await allRows('piko_players?select=v,cash:games->studio->state->cash,spins:games->studio->state->spins,draws:games->studio->state->draws,stats:games->studio->state->stats,owned:games->studio->state->owned&order=v.asc')
  const names=new Map()

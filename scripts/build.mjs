@@ -35,6 +35,13 @@ for(const section of readdirSync(join(root,'web'),{withFileTypes:true})){
  if(section.isDirectory() && !section.name.startsWith('.')) publish(join('web',section.name),section.name==='admin'?'admin':'')
 }
 publish('assets')
+for(const f of paths){
+ if(!f.endsWith('.html')||f==='index.html')continue
+ const path=join(out,f)
+ const html=readFileSync(path,'utf8').replace(/\/piko\.mjs(?:\?v=avatar1)?"/g,'/piko.mjs?v=roles1"').replace('/profil.js','/profil.js?v=roles1')
+ if(!/<title/i.test(html))continue
+ writeFileSync(path,html.replace(/<title/i,'<link rel="stylesheet" href="/styles-tags.css?v=1"><script defer src="/avatar-nav.js?v=1"></script><title'))
+}
 for(const file of paths){
  if(!file.endsWith('.html')||/^admin[\\/]/.test(file)||privateFiles.has(file))continue
  const path=join(out,file)

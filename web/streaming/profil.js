@@ -26,6 +26,16 @@ async function init(){
  if(!user.td_recovery_until)by('safe').open=true;
  if(game){
   const {u,name}=await request('me',{},'piko').catch(()=>({}));if(!u||name!==user.username)return;
+
+  const {roles}=await request('myTags',{account:name},'piko').catch(()=>({roles:[]}))
+  if(roles.length){
+   const strip=document.createElement('div')
+   for(const t of roles){
+    const tag=document.createElement('span')
+    tag.className='tdTag';tag.style.setProperty('--shade',t.color);tag.textContent=t.label;strip.append(tag)
+   }
+   by('name').after(strip)
+  }
   for(const [label,val] of [['Level',1+Math.floor(u.earned/50)],['Bintang',u.balance],['Spin',u.games?.studio?.state?.spins||0]]){
    const cell=document.createElement('div'),b=document.createElement('b');b.textContent=Number(val||0).toLocaleString('id-ID');cell.append(b,label);by('stats').append(cell)
   }
@@ -46,7 +56,7 @@ function submit(id,fn){by(id).onsubmit=async e=>{
  e.preventDefault();const form=e.target,b=form.querySelector('button');if(b.disabled)return;b.disabled=true;
  try{await fn(form)}catch(err){say(err.message)}finally{b.disabled=false}
 }}
-submit('save',async()=>{user=await request('profile.save',{account:user.username,email:by('email').value,oshi:by('oshi').value,photo});photo=undefined;say('Profil tersimpan. Kamu bisa kembali lewat tombol di atas.')});
+submit('save',async()=>{user=await request('profile.save',{account:user.username,email:by('email').value,oshi:by('oshi').value,photo});photo=undefined;window.dispatchEvent(new CustomEvent('td-account-updated'));say('Profil tersimpan. Kamu bisa kembali lewat tombol di atas.')});
 submit('issue',async f=>{const d=await request('profile.code',{account:user.username,password:f.querySelector('input').value});f.reset();by('code').textContent=d.code.match(/.{4}/g).join('-');recovery(d.until);say('Simpan kode di bawah sekarang. Kode hanya ditampilkan sekali.')});
 submit('reset',async f=>{await request('profile.reset',Object.fromEntries(new FormData(f)));f.reset();f.hidden=true;say('Password diperbarui. Masuk kembali dan buat kode baru di Profil.')});
 init().catch(e=>say(e.message))
