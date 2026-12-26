@@ -1,4 +1,4 @@
-import {journey} from '../web/game/rimba-engine.mjs'
+import {journey} from '../web/game/basalt.mjs'
 
 const rpc=async(op,p={})=>{
 

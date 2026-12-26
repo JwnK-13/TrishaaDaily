@@ -99,12 +99,12 @@ function lobby(){
  main.innerHTML=`<div class="line userline"><div class="who"><i>${esc(me.name[0].toUpperCase())}</i><div><b>${esc(me.name)}</b><small>Lv. ${1+Math.floor(u.earned/50)} · ${money(u.balance)} ★ · Misi ${u.today}/20</small></div></div><a href="/roll#tasks" class="missionlink">Misi harian ${dayReady(s)?' · '+dayReady(s):'↗'}</a></div>
  <a class="feature" href="/roll"><div class="featuretext"><span class="overline">TRISHAADAILY &nbsp; / &nbsp; CARD STUDIO</span><h1>Oshi <em>Roll</em></h1><p>Kumpulkan kartu, susun plot, dan bangun koleksi favoritmu.</p><strong class="primary">${s.draws?'Lanjut main':'Mulai main'} &nbsp; →</strong></div>${fan()}<span class="legend">${sample}</span></a>
  <a href="/leaderboard" class="rankHero short"><b>✦ &nbsp; Leaderboard</b><span>4 game &nbsp; ↗</span></a>
- <a class="portal" href="/rimba"><canvas width="530" height="145" id="previewRPG"></canvas><div><small>SURVIVAL RPG &nbsp; / &nbsp; BETA</small><b>Pusaka Senja</b></div><strong>Main ↗</strong></a>
+ <a class="portal" href="/rimba"><canvas width="530" height="145" id="previewRPG"></canvas><div><small>ACTION RPG &nbsp; / &nbsp; 3D</small><b>Sumpah Bara</b></div><strong>Main ↗</strong></a>
  <div class="line sectionline"><h2>Studio foto</h2><span>${sample}</span></div>
  <div class="minis">${Object.keys(names).map((key,j)=>`<a href="/${key}"><div class="mini m${j}">${imageTag(example([48,53,61][j]))}<i></i></div><div><small>0${j+1} &nbsp;/&nbsp; ${['Kenali wajah','Susun potongan','Buka booster'][j]}</small><h3>${names[key]} ↗</h3></div></a>`).join('')}</div>
  <a class="oshi" href="/sela"><div class="photoframe">${portrait()}</div><div class="grow"><span class="overline">Ruang obrolan</span><h2>Chat OshiTalk</h2><p>Sedang dalam tahap pengembangan.</p></div><strong>↗</strong></a>`
- const starter=startWorld(0,Date.now())
- scene($('previewRPG'))(starter,1200,starter.x,starter.y,[],false)
+ const thumb=$('previewRPG')
+ if(thumb?.getContext)Promise.all([import('./basalt.mjs'),import('./basalt-view.mjs')]).then(([g,v])=>{thumb.width=530;thumb.height=230;v.renderer(thumb)(g.createGame(0),0,300,false)}).catch(()=>{})
 }
 let auto=false,spinTimer,stops=[3,4,5,6,7],settings=false,lastStart=0
 const offers=()=>s.offers||[s.offer].filter(Boolean)
