@@ -66,18 +66,49 @@ function partnerConfig(m){
 async function partnerRequest(route,params){
  const key=E.PARTNER_KEY_ID?.trim(),secret=E.PARTNER_KEY_SECRET?.trim();
  ensure(key&&secret,'Kredensial partner belum tersedia di Vercel.',503);
- const path='/api/public/partner/v1/'+route,method=params?'POST':'GET',body=params?JSON.stringify(params):'';
- const now=new Date(),ts=String(Math.floor(now.getTime()/1000)),nonce=rand(16);
- const subkey=createHmac('sha256',secret).update(now.toISOString().slice(0,10)+'|'+key).digest();
- const sig=createHmac('sha256',subkey).update([ts,nonce,method,path,hash(body)].join(':')).digest('hex');
- const r=await fetch('https://everythingjkt48.com'+path,{method,headers:{'Content-Type':'application/json','X-Partner-Key':key,'X-Nonce':nonce,'X-Timestamp':ts,'X-Signature':sig},
- body:body||undefined,signal:AbortSignal.timeout(9500),redirect:'error',cache:'no-store'}).catch(()=>null);
- ensure(r,'Partner belum merespons. Coba lagi.',502);
- const d=await r.json().catch(()=>null);
- const code=d?.code||d?.error?.code||d?.error;
- ensure(r.ok&&d&&!d.error&&d.success!==false&&d.ok!==false,'Partner • '+(/^[A-Z_]{3,40}$/.test(code)?code:'HTTP '+r.status),502);
- return d.data??d;
+ const origin='https://everythingjkt48.com',method=params?'POST':'GET',body=params?JSON.stringify(params):'';
+ let path='/api/public/partner/v1/'+route;
+ const start=Date.now();
+ function fail(code,detail){
+  console.warn('[TD Partner]',route,code,Date.now()-start,'ms');
+  ensure(false,'Partner ['+code+'] '+detail,502);
+ }
+ if(!/^[\x21-\x7e]+$/.test(key))fail('KEY_FORMAT','Periksa spasi atau baris baru pada Key ID di Vercel.');
+ for(let attempt=0;attempt<2;attempt++){
+  const now=new Date(),ts=String(Math.floor(now.getTime()/1000)),nonce=rand(16);
+  const subkey=createHmac('sha256',secret).update(now.toISOString().slice(0,10)+'|'+key).digest();
+  const sig=createHmac('sha256',subkey).update([ts,nonce,method,path,hash(body)].join(':')).digest('hex');
+  const headers={Accept:'application/json','X-Partner-Key':key,'X-Nonce':nonce,'X-Timestamp':ts,'X-Signature':sig};
+  if(params)headers['Content-Type']='application/json';
+  let r,raw;
+  try{
+   r=await fetch(origin+path,{method,headers,body:body||undefined,signal:AbortSignal.timeout(14000),redirect:'manual',cache:'no-store'});
+   raw=await r.text();
+  }catch(e){
+   const c=e.cause?.code||e.code;
+   const code=e.name==='TimeoutError'?'TIMEOUT':/^(?:E[A-Z0-9_]+|UND_ERR_[A-Z_]+|CERT_[A-Z_]+|UNABLE_TO_[A-Z_]+|DEPTH_ZERO_SELF_SIGNED_CERT)$/.test(c)?c:'NETWORK';
+   if(!attempt&&!params&&['ECONNRESET','EAI_AGAIN','UND_ERR_SOCKET'].includes(code))continue;
+   fail(code,code==='TIMEOUT'?'Batas 14 detik terlewati.':/ENOTFOUND|EAI_AGAIN/.test(code)?'DNS partner gagal.':/CERT|TLS|SSL/.test(code)?'Periksa sertifikat HTTPS partner.':'Koneksi Vercel ke partner gagal.');
+  }
+  if(r.status>=300&&r.status<400){
+   let target;
+   try{target=new URL(r.headers.get('location'),origin+path)}catch{}
+   if(!attempt&&target?.href===origin+path+'/'&&(!params||[307,308].includes(r.status))){
+    path+='/';continue;
+   }
+   fail('REDIRECT_'+r.status,'Endpoint dialihkan. Konfirmasi alamat API ke partner.');
+  }
+  let d;
+  try{d=JSON.parse(raw)}catch{}
+  const code=d?.code||d?.error?.code||d?.error;
+  if(!r.ok||!d||d.error||d.success===false||d.ok===false){
+   const known=typeof code==='string'&&/^[A-Z_]{3,40}$/.test(code)&&code!==key&&code!==secret;
+   fail(known?code:'HTTP_'+r.status+(d?'':'_NON_JSON'),d?'Permintaan ditolak partner.':'Respons partner bukan JSON yang diharapkan.');
+  }
+  return d.data??d;
+ }
 }
+
 async function partnerShows(){
  const data=await partnerRequest('shows');
  const list=Array.isArray(data)?data:data.shows||data.items;
