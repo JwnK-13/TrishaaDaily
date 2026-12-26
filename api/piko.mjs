@@ -46,6 +46,24 @@ async function manage(b){
 
  if(op==='users')return rpc(op,{query:String(b.query||'').slice(0,80),skip:num(b.skip||0,0,1000000)})
 
+ if(op==='removeCard'){
+  const name=user(),id=num(b.card,1,Number.MAX_SAFE_INTEGER)
+  const [viewer]=await db('td_viewers?select=id,username&username=eq.'+encodeURIComponent(name))
+  check(viewer?.username===name,'Akun tidak ditemukan.',404)
+  const v=viewer.id
+  const [player]=await db('piko_players?select=studio:games->studio&v=eq.'+encodeURIComponent(v))
+  const {state,rev}=player?.studio||{}
+  const c=state?.owned.find(x=>x.id===id)
+  check(c&&c.member===b.member&&c.lv===b.lv&&state.slots.indexOf(id)===b.slot,'Kartu atau plot berubah. Buka ulang profil.',409)
+  if(!state.indexes){
+   const migrated=refreshStudio(state,state.at,{})
+   state.index=migrated.index;state.indexes=migrated.indexes
+  }
+  state.owned=state.owned.filter(x=>x.id!==id)
+  state.slots=state.slots.map(x=>x===id?null:x)
+  await rpc('studio',{v,game:'studio',rev,data:{state,rev:rev+1},award:0,msg:null})
+  return {removed:id}
+ }
  if(op==='profile')return rpc(op,{target:user()})
 
  if(op==='config')return rpc(op)
@@ -88,7 +106,7 @@ async function manage(b){
 
 import {createHash,randomBytes,randomInt} from 'node:crypto'
 
-import {act as studio,baseRate,create} from '../web/game/roll-engine.mjs'
+import {act as studio,baseRate,create,update as refreshStudio} from '../web/game/roll-engine.mjs'
 
 import {ids,roster} from '../web/game/collection.mjs'
 
@@ -278,7 +296,15 @@ async function run(req){
 
   const msg=move.op==='roll'&&c?.rank>=5?name+' baru saja mendapatkan '+(c.custom?.label||['Mythic','Secret','SS'][c.rank-5])+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name)+'!':null
 
-  const {added}=await rpc('studio',{v,game:'studio',rev,data,award:r.award,msg})
+  const payload={v,game:'studio',rev,data,award:r.award,msg}
+  let added
+  try{({added}=await rpc('studio',payload))}
+  catch(e){
+   if(!r.award||!['answer','swap'].includes(move.op)||!e.message.includes('Batas Bintang'))throw e
+   const game=data.state.games[move.op==='answer'?'guess':'puzzle']
+   game.prize=0;game.capped=true
+   ;({added}=await rpc('studio',{...payload,award:0}))
+  }
 
   if(move.op==='roll'&&b.compact===true&&old?.state?.indexes&&old.state.day===r.state.day){
    const {at,offers,lastRoll,draws,spins,stats,progress,weekly,hourly,owned}=r.state

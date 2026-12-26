@@ -1,5 +1,5 @@
-import {entrance,tierName,migrate,heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,objective,camps,stones,altars,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
-import {cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update,act} from './roll-engine.mjs'
+import {inStrike,outer,tileID,region,entrance,tierName,migrate,heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,objective,camps,stones,altars,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
+import {modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update,act} from './roll-engine.mjs'
 import {roster,pool,ids} from './collection.mjs'
 const embedded={}
 const coverURL='oshitalk-cover.jpg'
@@ -306,7 +306,7 @@ async function action(move){
  me.u.games.studio=result.data
  me.u.balance+=result.data.added;me.u.today+=result.data.added
  if(result.msg)setTimeout(()=>notice(result.msg),50)
- if(result.data.added)notice('Misi selesai · +'+result.data.added+' ★')
+ if(result.data.added)notice('Bintang diperoleh · +'+result.data.added+' ★')
  return result.frames||[]
 }
 document.getElementById('main').addEventListener('click',async e=>{
@@ -396,13 +396,13 @@ function mini(){
  if(!g||!ids.includes(g.member)){
   content=`<div class="ministart">${imageTag(example(({guess:4,puzzle:2,tear:3})[k]))}<p>${({guess:'Tebak nama dari potongan foto. Gunakan petunjuk kalau perlu.',puzzle:'Ketuk dua potongan untuk menukar posisinya sampai gambar utuh.',tear:'Sobek segel foil lalu tarik kartu dari bungkusnya.'})[k]}</p></div>`
  }else if(g.done){
-  const won=k!=='guess'||g.answer===g.member
-  content=`<div class="solved">${k==='tear'?artCard({member:g.member,rank:personFor(g.member).rank??0}):imageTag(g.member)}<h2>${won?'✦ ':''}${fullName(g.member)}</h2><p>${!won?'Belum tepat. Coba foto lain, yuk.':k==='puzzle'?'Selesai dalam '+g.turns+' langkah.':k==='tear'?'Kartu terbuka! Main Oshi Roll untuk mengoleksinya.':'Tebakan kamu tepat!'}</p></div>`
+  const won=!g.failed&&(k!=='guess'||g.answer===g.member)
+  content=`<div class="solved">${k==='tear'?artCard({member:g.member,rank:personFor(g.member).rank??0}):imageTag(g.member)}<h2>${won?'✦ ':''}${fullName(g.member)}</h2><p>${!won?(k==='puzzle'?'Langkah habis.':'Belum tepat.')+' Rentetan direset.':k==='puzzle'?'Selesai dalam '+g.turns+' langkah.':k==='tear'?'Kartu terbuka! Main Oshi Roll untuk mengoleksinya.':'Tebakan kamu tepat!'}</p></div>`
  }else if(k==='guess'){
-  content=`<div class="guess" style="--scale:${[3.6,2,1][hint]}">${imageTag(g.member)}</div><div class="answers">${g.options.map(id=>`<button data-answer="${esc(id)}">${fullName(id)}</button>`).join('')}</div><button id="hint" class="text" ${hint===2?'disabled':''}>Lihat lebih luas · ${2-hint} petunjuk</button>`
+  content=`<div class="guess" style="--scale:${[[2.1,1.45,1],[3.6,2.6,1.9],[5.4,4.3,3.3]][g.level??0][hint]}">${imageTag(g.member)}</div><div class="answers">${g.options.map(id=>`<button data-answer="${esc(id)}">${fullName(id)}</button>`).join('')}</div><button id="hint" class="text" ${hint===2?'disabled':''}>Lihat lebih luas · ${2-hint} petunjuk</button>`
  }else if(k==='puzzle'){
   const n=g.n
-  content=`<div class="line"><b>${g.turns} langkah</b><button id="peek" class="muted sub">${peek?'Kembali':'Intip foto'}</button></div>
+  content=`<div class="line"><b>${g.turns} / ${g.limit||"∞"} langkah</b><button id="peek" class="muted sub">${peek?'Kembali':'Intip foto'}</button></div>
   <div class="pieces" style="--n:${n}">${g.tiles.map((t,i)=>{
    const v=peek?i:t
    return `<button data-piece="${i}" aria-label="Petak ${i+1}" class="${selected===i?'marked':''}" ${peek?'disabled':''}><img draggable="false" alt="" src="${src(g.member)}" style="--focal:${focal(g.member)}%;left:-${(v%n)*100}%;top:-${Math.floor(v/n)*100}%"></button>`
@@ -414,7 +414,13 @@ function mini(){
   content='<h2>Masuk indeks</h2><div class="deals">'+(g.pack||[g.member]).map((member,i)=>`<div style="animation-delay:${i*.12}s">${artCard({member,rank:personFor(member).rank})}</div>`).join('')+'</div>'
  }
  if(k==='tear'&&(!g||g.done||!ids.includes(g.member)))content+=`<p>5 kartu untuk indeks bersama. Kartu paket tidak menghasilkan koin plot.</p><button data-new="3" ${s.cash<10000?'disabled':''}>Buka 5 kartu · 10.000 koin</button>`
- else if(!g||g.done||!ids.includes(g.member))content+=`<div class="row"><button class="grow" data-new="3">${k==='puzzle'?'Main 3 × 3':g?'Main lagi':'Mulai'}</button>${k==='puzzle'?'<button class="grow muted" data-new="4">Main 4 × 4</button>':''}</div>`
+ if(k!=='tear'){
+  const series=s.series?.[k],level=g?.level??series?.level??0,run=series?.run||0
+  const [name,goal,stars]=modes[level]
+  content=`<section class="series"><b>${name} · ${run}/${goal} beruntun</b> <span>+${stars} ★</span><progress value="${run}" max="${goal}"></progress>
+   ${g?.capped?'Batas bintang harian tercapai.':g?.prize?'Berhasil! +'+g.prize+' ★':k==='puzzle'?'Selesaikan sebelum langkah habis.':'Jawaban salah mengulang rentetan.'}</section>`+content
+  if(!g||g.done||!ids.includes(g.member))content+=`<div class="levels">${modes.map(([label,target,reward,size,limit],i)=>`<button data-new="${i}" class="${level===i?'':'muted'}">${label}<small>${k==='puzzle'?size+'×'+size+' · '+limit+' langkah':(2.1+i*1.5+(i===2?.3:0)).toFixed(1)+'× zoom'}<br>${target} benar · +${reward} ★</small></button>`).join('')}</div><p>Ganti level mereset rentetan game ini. Batas bersama misi harian 20 ★ per hari.</p>`
+ }
  main.innerHTML=`<div class="line gamebar"><a href="/piko">← Playland</a><a href="/roll#tasks">Misi · ${me.u.balance} ★</a></div>
  ${k==='tear'?`<div class="spinBar"><a href="/roll">← OshiRoll · ${money(s.cash)} koin</a><a href="/roll#index-brewek">Indeks Brewek ↗</a></div>`:''}
  <div class="minigame ${k==='tear'&&g?.done?'booster':''}"><span class="overline">${sample} &nbsp; / &nbsp; ${success} sukses</span><h1>${names[page]}</h1>${content}</div>`
@@ -425,7 +431,11 @@ function mini(){
   catch(e){notice(e.message);if(e.status===409||e.status===401)setTimeout(()=>location.reload(),900);else mini()}
   finally{lock=false}
  }
- main.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>submit({op:'new',kind:k,n:+b.dataset.new}))
+ main.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>{
+  const level=+b.dataset.new
+  if(k!=='tear'&&s.series?.[k]?.run&&level!==s.series[k].level&&!confirm('Ganti level dan ulang rentetan dari nol?'))return
+  submit({op:'new',kind:k,level})
+ })
  main.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>submit({op:'answer',answer:b.dataset.answer}))
  if($('hint'))$('hint').onclick=()=>{hint++;mini()}
  if($('peek'))$('peek').onclick=()=>{peek=!peek;selected=-1;mini()}
@@ -611,9 +621,17 @@ async function dashboard(sb){
   })}
  }
  async function profile(){
-  const p=await call('profile',{target:chosen}),s=p.state
+  const account=chosen,p=await call('profile',{target:account}),s=p.state
+  if(account!==chosen||!$('info'))return
   $('info').innerHTML=`<h2>${esc(chosen)} · ${money(p.balance)} ★</h2><p>${money(s?.cash||0)} koin tersimpan · ${s?.owned.length||0} kartu · ${s?.draws||0} roll</p>
-  <form id="stars" class="row">${num('delta','Perubahan bintang (+/−)',1,-100000,100000)}<button>Ubah saldo</button></form><div class="plots catalog">${(s?.owned||[]).map(c=>`<div class="slot full">${artCard(c)}<small>Lv. ${c.lv} · ${s.slots.includes(c.id)?'Plot '+(1+s.slots.indexOf(c.id)):'Koleksi'}</small></div>`).join('')}</div>`
+  <form id="stars" class="row">${num('delta','Perubahan bintang (+/−)',1,-100000,100000)}<button>Ubah saldo</button></form><p>Hapus satu kartu dari plot atau koleksi. Riwayat indeks tetap ada.</p><div class="plots catalog">${[...(s?.owned||[])].sort((a,b)=>(s.slots.includes(a.id)?s.slots.indexOf(a.id):999)-(s.slots.includes(b.id)?s.slots.indexOf(b.id):999)).map(c=>`<div class="slot full">${artCard(c)}<small>Lv. ${c.lv} · ${s.slots.includes(c.id)?'Plot '+(1+s.slots.indexOf(c.id)):'Koleksi'}</small><button type="button" class="removeCard" data-remove="${c.id}">Hapus kartu</button></div>`).join('')}</div>`
+  $('info').querySelectorAll('[data-remove]').forEach(button=>button.onclick=()=>task(async()=>{
+   const c=s.owned.find(o=>o.id===Number(button.dataset.remove)),slot=s.slots.indexOf(c.id)
+   if(chosen!==account||!confirm('Hapus '+(c.custom?.name||personFor(c.member).name)+' #'+c.id+' dari '+account+' ('+(slot<0?'Koleksi':'Plot '+(slot+1))+')? Koin yang belum diklaim pada kartu ini hilang. Indeks tetap tersimpan.'))return
+   await call('removeCard',{target:account,card:c.id,member:c.member,slot,lv:c.lv})
+   notice('Kartu dihapus. Indeks tetap tersimpan.')
+   if(chosen===account)await profile()
+  }))
   bind('stars','stars',d=>`Ubah saldo ${chosen} sebesar ${d.delta} ★?`,async d=>({...d,target:chosen}))
  }
  async function draw(){
@@ -744,6 +762,20 @@ const sound=(()=>{
  }
  function play(name,r=0){
   if(!ctx||!fx)return
+  if(['guard','burst','dash','slash','chop','roar','boss','hurt'].includes(name)){
+   const low=['roar','boss','hurt'].includes(name),metal=name==='guard'
+   const len=low?.68:metal?.34:.16
+   const samples=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*len),ctx.sampleRate),pcm=samples.getChannelData(0)
+   let last=0
+   for(let i=0;i<pcm.length;i++){
+    last+=(Math.random()*2-1-last)*(low?.035:.44)
+    pcm[i]=last*Math.min(1,i/100)*Math.pow(1-i/pcm.length,3)*fx/100*(low?1.1:.37)
+   }
+   const puff=ctx.createBufferSource();puff.buffer=samples;puff.connect(mix);puff.start()
+   if(metal){tone(1220,.32,0,'sine',.24,1040);tone(2660,.21,.025,'sine',.09,2600)}
+   else tone(low?108:name==='dash'?380:260,len,0,'triangle',.3,low?32:72)
+   return
+  }
   const notes={roll:[240,320,480,640,860],buy:[523,784,1046],place:[440,660],claim:[960,1440,1920,1440,1920],level:[392,523,659,784,1047],skill:[330,494,659,988,1318],quest:[523,659,784,1047,1568],remove:[660,440],release:[820,520,310],new:[330,495],answer:[440,554,660],swap:[560,720],heal:[330,392,494,660],craft:[740,493,987],enter:[392,294],tear:[460,920,1380]}
   if(name==='card'){
    const song=[[440,660],[523,784],[554,830,1108],[440,554,659,880],[392,494,587,784,1175],[294,440,587,698,880,1175,1760],[277,415,554,659,831,1109,1319,1661],[392,494,587,784,988,1175,1568,1976,2349]][r]
@@ -914,12 +946,99 @@ function scene(canvas){
  }
  function pos(x,y){return [Math.round(W/2+16*(x-y-meX+meY)),Math.round(H*.52+8*(x+y-meX-meY)-(room<0?(elevation(x,y)-elevation(meX,meY))*5:0))]}
  const green=['#669852','#72a156','#7ba658','#6b9b50'],sun=['#a3bc61','#b3c966','#d0d973','#99ba51']
+ function palm(a,b,n){
+  stamp('lontar'+n,74,90,a-37,b-83,()=>{
+   oval(38,82,17,5,'#19353663')
+   const ht=47+n*6
+   for(let i=0;i<ht;i++){
+    const x=34+Math.round(Math.sin(i/22)*6)
+    box(x,82-i,6,1,'#472f27');box(x+1,82-i,3,1,i%6<2?'#d89550':'#9e6238')
+   }
+   const cx=37+Math.round(Math.sin(ht/22)*6),cy=82-ht
+   for(let k=0;k<12;k++){
+    const dir=k%2?1:-1,l=11+hash(k,n)*16
+    for(let i=0;i<l;i++){
+     const t=i/l,u=cx+dir*i,v=cy-15*Math.sin(t*2.55)+t*(k*2-7)
+     const len=1+Math.floor(7*(1-t))
+     box(u,v,1,len+1,'#193e35');box(u,v,1,len,k%3===0?'#95a939':k%3===1?'#387043':'#659137')
+     if(i%4!==0)box(u,v,1,1,'#dae469')
+    }
+   }
+   for(let i=0;i<3;i++)oval(cx+i*3-3,cy+2-i,2,3,'#774126')
+  })
+ }
+ function wilderness(s,put){
+  const {u,v}=region(s.x,s.y)
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+   const r=region(u+i*32,v+j*32),light=['#ffcd73','#a9e388','#ff8655','#86f5ff'][r.t]
+   for(const point of [r.fire,r.ruin]){
+    const [x,y]=point,[a,b]=pos(x,y)
+    if(!outer(x,y)||a< -75||b< -40||a>W+75||b>H+105)continue
+    const shrine=point===r.ruin
+    put(x,y,()=>{
+     if(Math.abs(a-W/2)<43&&b>H*.52+2&&b<H*.52+80)c.globalAlpha=.23
+     diamond(a,b,47,20,'#121e2e55')
+     if(shrine){
+      const asleep=s.down['seal'+r.id]>s.t
+      for(let n=0;n<4;n++){
+       diamond(a,b-n*4,43-n*5,19-n*2,'#262b35')
+       diamond(a,b-n*4-2,43-n*5,19-n*2,'#727271')
+      }
+      for(const d of [-1,1]){
+       for(let k=0;k<13;k++){
+        const w=14-Math.floor(k*.84)+(k%4===0?3:0),xx=a+d*(w/2+9),yy=b-17-k*4
+        box(xx-w/2,yy,w,4,'#242835');box(xx-w/2,yy,w,1,'#ad9366')
+        box(xx-w/2+1,yy+1,w*.6,2,d===1?'#41414a':'#726859')
+        if(k%3===0)box(xx,yy,2,2,asleep?'#413647':light)
+       }
+       diamond(a+13*d,b-70,3,8,'#d6a966')
+      }
+      const dy=b-31+Math.sin(T/310)*3
+      diamond(a,dy,7,12,'#202133');diamond(a,dy,5,9,asleep?'#615761':light);diamond(a,dy,3,6,'#423335')
+      if(!asleep)for(let z=0;z<15;z++)box(a+Math.sin(z*29+T/760)*26,b-6-(z*11+T/48)%56,1,2,light)
+     }else{
+      for(let k=-2;k<=2;k++){box(a+k*10,b-36,4,36,'#422e22');box(a+k*10,b-36,1,36,'#d19752')}
+      for(let k=0;k<7;k++)box(a-25,b-13+k*2,51,2,k%2?'#754229':'#b07240')
+      box(a-19,b-35,39,22,'#563328');box(a-6,b-31,12,18,'#221e28')
+      for(const d of [-1,1]){
+       box(a+d*14-3,b-30,6,9,'#ffd785');box(a+d*14,b-30,1,9,'#a05730')
+       for(let k=0;k<35;k++){
+        const h=Math.floor(k*.58-5*Math.pow(k/34,6))
+        box(a+k*d,b-55+h,1,8,'#281f2a')
+        box(a+k*d,b-55+h,1,5,k%4===0?'#db9052':'#a45133')
+        box(a+k*d,b-56+h,1,1,light)
+       }
+      }
+      diamond(a,b-56,3,7,'#dfaf59')
+      oval(a,b+6,8,3,'#552e27')
+      for(let k=0;k<13;k++)box(a+Math.sin(k)*4,b+6-(T/65+k*7)%12,2,3,k%2?'#ff8733':'#ffed89')
+     }
+     c.globalAlpha=1
+     if(gap(s,{x,y})<6)label(a,b-80,shrine?'Candi':'Pondok')
+    })
+   }
+  }
+ }
+ function climate(s){
+  const r=region(s.x,s.y),rain=r.t===1||r.t===3
+  box(0,0,W,H,['#ffc35a19','#04244139','#65203833','#07485e24'][r.t])
+  for(let i=0;i<(rain?76:31);i++){
+   const x=(hash(i,5)*W+T*(rain?.037:.016))%W,y=(hash(19,i)*H+T*(rain?.23:.022))%H
+   if(rain)line(x,y,x+2,y+7,'#ccfaff65')
+   else box(x,y+Math.sin(T/310+i)*7,2,1,r.t===2?'#ff9d49':'#ffefa7')
+  }
+ }
+
+
  function tile(x,y){
-  const [a,b]=pos(x,y),g=room<0?ground(x,y):'floor'
+  const [a,b]=pos(x,y)
   if(a< -18||a>W+18||b< -24||b>H+12)return
+  const g=room<0?ground(x,y):'floor'
   const seed=Math.floor(hash(y,x+101)*12),high=y<15,shade=hash(x+2,y+1)>.6
   stamp(g+seed+high,34,27,a-17,b-8,()=>{
    let col=g==='path'?['#deb379','#e4bd84','#edca92'][seed%3]:g==='water'?'#2d9290':g==='bridge'?'#ba7044':g==='rock'?'#918b88':g==='edge'?'#385b53':g==='floor'?'#c58a57':g==='rice'?'#86aa44':high?'#88906d':green[seed%4]
+   const palette={meadow:['#b49a59','#bda45b','#c7aa60'],grove:['#306056','#396459','#426e5a'],jade:['#47877a','#459586','#568e75']}
+   if(palette[g])col=palette[g][seed%3]
    if(high)for(let j=6;j>0;j--)diamond(17,8+j,16,8,'#685758')
    diamond(17,8,16,8,col)
    for(let i=0;i<8;i++){
@@ -927,7 +1046,7 @@ function scene(canvas){
     box(17+dx,8+dy,i%3+1,1,i%2?'#fff5ad42':'#2939412b')
    }
    if(g==='floor'||g==='bridge'){line(1,8,16,15,'#8f5336');line(17,0,32,7,'#e7ab6a');line(9,12,24,5,'#57394155')}
-   if(g==='grass'||g==='rice'){
+   if(g==='grass'||g==='rice'||palette[g]){
     for(let j=0;j<(g==='rice'?5:2);j++){
      const m=10+j*3,n=8+(j%2)*2
      box(m,n,4,1,'#548045');box(m+1,n-3,1,3,'#a9cc59');box(m+3,n-2,1,2,'#c6d876')
@@ -1050,6 +1169,13 @@ function scene(canvas){
   const k=b.k,hot=b.wind>0,ink='#201f32',gold=hot?'#fff9db':'#ffc362',light=['#5bffcc','#ff8d3b','#ffe2a8','#80ffff','#c3ef67'][k-5]
   const flap=Math.round(5*Math.sin(T/180)),lift=k===7?flap-5:0
   y+=lift
+  if(k===9){
+   for(let j=0;j<14;j++){
+    const ang=j*.31-.44,dx=Math.round(34*Math.cos(ang)),dy=Math.round(28*Math.sin(ang))
+    line(x,y-10,x+dx,y-dy-12,ink,5)
+    diamond(x+dx,y-dy-12,5,10,j%2?'#416d4f':'#769440');diamond(x+dx,y-dy-15,2,5,light)
+   }
+  }
   if(k===5||k===8){
    for(let j=17;j>0;j--){
     const u=x+Math.round(Math.sin(j*.21+T/730)*j*2),v=y-j*(k===8?2:1)
@@ -1082,7 +1208,13 @@ function scene(canvas){
    box(x+d*8,y-2,1,3,ink)
   }
   diamond(x,y-13,6,9,ink);diamond(x,y-14,4,7,gold);diamond(x,y-14,2,4,light)
-  if(k===5){
+  if(k===8){
+   for(const d of [-1,1])for(let h=0;h<22;h++){
+    const u=x+d*(12+h),v=y+Math.sin(h*.27+T/260)*5-h/2
+    box(u,v,2,2,'#83f7e2');box(u,v-18,2,5,'#dbcb9b')
+   }
+   diamond(x,y+6,12,9,ink);diamond(x,y+4,10,7,'#72bab5');box(x-7,y+6,14,2,ink)
+  }else if(k===5){
    oval(x,y+10,18,9,ink);oval(x,y+7,16,7,col)
    for(let j=-3;j<=3;j++)box(x+j*4,y+12,2,3+Math.abs(j%2)*2,'#fff4cf')
    for(const d of [-1,1])box(x+d*8,y+5,3,2,ink)
@@ -1239,6 +1371,7 @@ function scene(canvas){
   c.imageSmoothingEnabled=false
   if(title){vista();return}
   box(0,0,W,H,room>=0?'#32202b':'#30534c')
+  const guards=s.beasts.filter(m=>m.hp>0&&m.k>=5&&gap(s,m)<12).map(m=>pos(m.x,m.y))
   const items=[],put=(x,y,fn)=>items.push([x+y,fn])
   if(room>=0)interior(room)
   else{
@@ -1246,16 +1379,21 @@ function scene(canvas){
    for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++){
     const x=Math.floor(px)+i,y=Math.floor(py)+j
     tile(x,y)
-    if(x<1||y<1||x>62||y>62||s.down[x*100+y]>s.t)continue
     const [a,b]=pos(x,y)
     if(a< -50||b< -10||a>W+50||b>H+75)continue
+    if(s.down[tileID(x,y)]>s.t)continue
     const k=objectAt(x,y)
-    if(k==='kayu')put(x,y,()=>{if(b>H*.52-12&&Math.abs(a-W/2)<34&&b<H*.52+80)c.globalAlpha=.16
-     tree(a,b,Math.floor(hash(y,x)*9));c.globalAlpha=1})
+    if(k==='kayu')put(x,y,()=>{
+     if((b>H*.52-12&&Math.abs(a-W/2)<34&&b<H*.52+80)||guards.some(([u,v])=>b>=v-24&&b<v+80&&Math.abs(a-u)<48))c.globalAlpha=.15
+     const q=outer(x,y)?region(x,y).t:-1,seed=hash(y,x)
+     if((q===0||q===3)&&seed<.54)palm(a,b,Math.floor(hash(x+3,y)*4))
+     else tree(a,b,q<0?Math.floor(seed*9):[[2,0,6,3],[1,3,5,0],[2,3,6,7],[0,4,5,3]][q][Math.floor(seed*4)])
+     c.globalAlpha=1
+    })
     if(k==='besi')put(x,y,()=>{oval(a,b,10,5,'#564759');oval(a,b-3,9,6,'#81797f');oval(a-2,b-6,6,3,'#b5afb1');box(a-5,b-8,3,2,'#e8e6cb')})
     if(k==='daun')put(x,y,()=>{oval(a,b-2,6,4,'#356639');box(a-3,b-6,3,4,'#c8df57');box(a+1,b-7,4,3,'#ffae49')})
    }
-   landmarks(s,put)
+   landmarks(s,put);wilderness(s,put)
    buildings.forEach(([x,y,name],j)=>{
     const [a,b]=pos(x,y)
     put(x,y,()=>{const hidden=px+py<x+y&&Math.abs(a-W/2)<64&&b>H*.52-15&&b<H*.52+92;if(hidden)c.globalAlpha=.1
@@ -1265,9 +1403,14 @@ function scene(canvas){
    for(const b of s.beasts)if(b.hp>0){
     const [x,y]=pos(b.x,b.y)
     if(b.wind){
-     const [u,v]=pos(b.target.x,b.target.y),r=b.k>=5?80:48
-     diamond(u,v,r,r/2,'#ff483589');diamond(u,v,r-4,r/2-2,'#7e173d75')
-     diamond(u,v,Math.floor(r/(1+b.wind*.35)),Math.floor(r/(2+b.wind*.7)),'#ffb84b86')
+     const reach=b.pattern==='cross'?4:b.pattern==='ring'?3:b.k>=5?2:1
+     for(let i=-reach;i<=reach;i++)for(let j=-reach;j<=reach;j++){
+      const tx=b.target.x+i,ty=b.target.y+j
+      if(!inStrike({x:tx,y:ty},b))continue
+      const [u,v]=pos(tx,ty)
+      diamond(u,v,16,8,'#d7362899');diamond(u,v,14,7,b.wind<2?'#ffcf64c9':'#8122289c')
+      diamond(u,v,Math.max(1,13-b.wind*2),Math.max(1,6-b.wind),'#ff9d5bba')
+     }
     }
     if(b.stun)label(x,y-(b.k>=5?80:35),'✦')
     if(x>=-45&&x<W+45&&y>=-30&&y<H+60)put(b.x,b.y,()=>{mob(x,y,b,s);if(b.k>=5)label(x,y-68,b.name)})
@@ -1293,9 +1436,14 @@ function scene(canvas){
    if(marker){const [u,v]=pos(...marker);diamond(u,v-29+Math.sin(T/180)*2,5,4,'#573523');diamond(u,v-30+Math.sin(T/180)*2,4,3,'#ffdf61')}
   }
   if(room<0){
+   for(const b of s.beasts)if(b.wind&&b.hp>0&&gap(s,b)<10){
+    const [a,b0]=pos(px,py)
+    if(inStrike(s,b))label(a,b0-40,'ELAK')
+   }
    if(zone(s.x,s.y)==='Hutan Damar')forest()
+   if(outer(s.x,s.y))climate(s)
    const night=Math.max(0,-Math.cos(s.t/500))
-   if(near(s)[0]!=='door'&&(s.stage<5||!s.bosses[7])){
+   if(near(s)[0]!=='door'&&(outer(s.x,s.y)||s.stage<5||!s.bosses[7])){
     const goal=objective(s)[2]
     const [u,v]=pos(...goal),r=Math.atan2(v-H*.52,u-W/2)
     if(Math.hypot(u-W/2,v-H*.52)>45){
@@ -1393,17 +1541,17 @@ function adventure(){
    <div class="bagGrid"><div>
    <div class="itemgrid">${Object.keys(items).map(k=>`<button data-r="item-${k}" class="${selectedItem===k?'now':''}">${icon(k)}<span>${items[k][0]}</span><b>${w.bag[k]}</b></button>`).join('')}</div>
    <div class="itemNote"><b>${item[0]} × ${w.bag[selectedItem]}</b><p>${item[1]}</p>${w.bag[selectedItem]&&['nasi','jamu'].includes(selectedItem)?btn(selectedItem==='nasi'?'food':'pot','Gunakan'):''}</div>
-   <h3>Peralatan</h3><p>${['Tanpa zirah','Rompi rotan','Zirah lava'][w.armor]} · Pertahanan +${4*w.armor}</p>
+   <h3>Peralatan</h3><p>${['Tanpa zirah','Rompi rotan','Zirah lava','Jubah penjaga'][w.armor]} · Pertahanan +${4*w.armor}</p>
    <div class="equip">${w.weaponBag.map(n=>btn('w'+n,(w.blade===n?'◆ ':'')+weaponNames[n])).join('')}</div>
    <h3>Bakat · ${points} poin</h3><p>Serangan +${3*w.might} · HP +${12*w.vigor} · ${w.cash} keping</p>
    ${points>0?btn('power','+3 serangan')+btn('vital','+12 HP'):''}
-   </div><div class="forge"><h3>Racik & tempa</h3>
+   </div><div class="forge"><h3>Racik & tempa</h3><p>Kunci candi ${w.key||0} · Relik ${w.relics||0}</p>
    ${recipes.map(([name,need,k,n],i)=>{
     const done=k==='armor'&&w.armor>=n||k==='blade'&&w.weaponBag.includes(n)
     const enough=Object.keys(need).every(v=>w.bag[v]>=need[v])
     return `<button data-r="c${i}" ${done||!enough?'disabled':''}><b>${name}</b><span>${done?'Sudah dimiliki':Object.entries(need).map(([v,c])=>items[v][0]+' '+w.bag[v]+'/'+c).join(' · ')}</span></button>`
    }).join('')}
-   ${w.trace===3?btn('home','Pulang ke pondok · 30 dtk'):''}</div></div>`
+   ${w.trace===3||outer(w.x,w.y)?btn('home','Pulang ke pondok · 30 dtk'):''}</div></div>`
  }
  function radar(){
   const mini=$('radar'),g=mini.getContext('2d'),[cx,cy]=w.room<0?[w.x,w.y]:buildings[w.room]
@@ -1413,6 +1561,7 @@ function adventure(){
    const k=ground(x,y)
    mark(x,y,({edge:'#0e1923',path:'#9e885d',water:'#36657a',house:'#f6bf69',bridge:'#b56937',rock:'#676063'})[k]||(objectAt(x,y)==='kayu'?'#244b42':'#3e6350'),3)
   }
+  if(outer(cx,cy)){const r=region(cx,cy);mark(...r.fire,'#89f5d1',3);mark(...r.ruin,'#ff9354',3)}
   camps.forEach(([x,y])=>mark(x,y,'#ff9349',3))
   w.beasts.filter(b=>b.hp>0&&b.power).forEach(b=>mark(b.x,b.y,'#f86f6b',2))
   const [a,b]=objective(w)[2];mark(a,b,'#ffeb6f',3)
@@ -1427,18 +1576,19 @@ function adventure(){
   const j=w.stage
   const btn=(cmd,l)=>`<button data-r="${cmd}">${l}</button>`
   let body=''
-  if(mode==='title')body=`<small>✦ &nbsp; TRISHAADAILY &nbsp; / &nbsp; RPG NUSANTARA</small><h1>Pusaka<br><em>Senja</em></h1><p>Tiga batu menyimpan jalan pulang. Dua penjaga menunggu di balik kabut.</p>
+  if(mode==='title')body=`<small>✦ &nbsp; TRISHAADAILY &nbsp; / &nbsp; RPG NUSANTARA</small><h1>Pusaka<br><em>Senja</em></h1><p>Dari Damar hingga candi di seberang rawa. Tentukan jalurmu sendiri.</p>
   ${saved?`<p>${heroes[w.hero][0]} · Lv. ${w.lv} · ${story[j][0]}</p>`:''}
   ${btn(saved?'resume':'heroes',saved?'Lanjutkan perjalanan':'Mulai perjalanan')}${btn('help','Cara main')}${btn('exit','← Playland')}`
   else if(mode==='heroes')body=`<h2>Pilih perantau</h2><p>Satu karakter per akun. Pilihan tersimpan setelah kamu mulai.</p>${heroes.map(([n,d],i)=>btn('hero'+i,n+' · '+d)).join('')}${btn('title','Kembali')}`
-  else if(mode==='map')body=`<h2>Peta Desa Laras · ${w.room<0?w.x+', '+w.y:buildings[w.room][2]}</h2><canvas id="chart" width="256" height="256"></canvas>
+  else if(mode==='map')body=`<h2>Peta perantau · ${w.room<0?w.x+', '+w.y:buildings[w.room][2]}</h2><canvas id="chart" width="256" height="256"></canvas>
   <p>Putih = kamu · Emas = rumah · Toska = api · Merah = altar · Ungu = tujuan. Arah utara peta menuju kanan atas layar.</p>
   <h3>${objective(w)[0]}</h3><p>${objective(w)[1]} (${objective(w)[2].slice(0,2).join(', ')}).</p><p>${side()}</p>
-  <p>Titik kembali · Api ${camps[w.rest][2]}${w.lost?' · Keping jatuh di '+w.lost.x+', '+w.lost.y:''}</p>${btn('resume','Tutup')}`
+  <p>Titik kembali · ${w.post?'Pondok '+w.post.join(', '):'Api '+camps[w.rest][2]}${w.lost?' · Keping jatuh di '+w.lost.x+', '+w.lost.y:''}</p>${btn('resume','Tutup')}`
   else if(mode==='bag')body=inventory(btn)
   else if(mode==='help')body=`<h2>Bekal perantau</h2><p>WASD / panah atau stik sentuh untuk bergerak. E untuk interaksi. B untuk tas dan M untuk peta. Q makan, R minum jamu.</p>
   <p>Ikuti panah emas. Di Hutan Damar sentuh batu Embun, Daun, lalu Surya. Istirahat di api untuk menyimpan titik kembali. Temui Lurah di Balai desa.</p>
   <p>Spasi menyerang. Shift mengelak searah hadap. Tekan G menjelang serangan masuk untuk menangkis, lalu balas dengan serangan ganda. F melepas jurus saat fokus penuh.</p>
+  <p>Keluar dari Laras ke arah mana pun. Ikuti jalan menuju pondok untuk memulihkan tenaga. Cari inti dari monster, kumpulkan kayu dan besi, lalu buat Kunci candi lewat Tas. Setiap candi menyimpan satu relik. Tombol pulang ada di Tas.</p>
   <p>Aktifkan altar saat siap. Jika kalah, kembali ke tempat tumbang untuk memulihkan keping sebelum jatuh lagi. Jeda dan simpan sebelum keluar.</p>${btn(saved?'pause':'title','Kembali')}`
   else if(mode==='error')body=`<h2>Sinkronisasi terhenti</h2><p>${esc(error)} Progres terakhir yang dikonfirmasi tetap tersimpan.</p>${btn('reload','Muat ulang')}`
   else body=`<h2>Istirahat</h2><p>${objective(w)[1]}</p><p>${side()}</p>${btn('resume','Lanjut')}${btn('map','Peta & misi')}${btn('help','Cara main')}${btn('title','Simpan & menu utama')}${btn('exit','Simpan & kembali ke Playland')}`
@@ -1446,8 +1596,13 @@ function adventure(){
   overlay.innerHTML=`<div class="wood">${body}</div>`
   if(mode==='map'){
    const c=$('chart').getContext('2d')
-   function dot(x,y,col,r=2){c.fillStyle=col;c.fillRect(x*4-r+2,y*4-r+2,r*2,r*2)}
-   for(let i=0;i<64;i++)for(let k=0;k<64;k++)dot(i,k,({water:'#288597',path:'#d6b772',rock:'#8d8479',bridge:'#a65d3a'})[ground(i,k)]||'#477458')
+   const ox=w.room<0?w.x-32:0,oy=w.room<0?w.y-32:0
+   function dot(x,y,col,r=2){x-=ox;y-=oy;c.fillStyle=col;c.fillRect(x*4-r+2,y*4-r+2,r*2,r*2)}
+   for(let i=ox;i<ox+64;i++)for(let k=oy;k<oy+64;k++)dot(i,k,({water:'#288597',path:'#d6b772',rock:'#8d8479',bridge:'#a65d3a'})[ground(i,k)]||'#477458')
+   for(let a=ox-32;a<ox+64;a+=32)for(let b=oy-32;b<oy+64;b+=32){
+    const q=region(a,b)
+    if(outer(...q.fire)){dot(...q.fire,'#89f5d1',4);dot(...q.ruin,'#ff6751',4)}
+   }
    buildings.forEach(([x,y])=>dot(x,y,'#ffd444',5));people.forEach(([x,y])=>dot(x,y,'#70eafe',3));w.beasts.filter(b=>b.hp>0&&b.k>=5).forEach(b=>dot(b.x,b.y,'#ff6851',5))
    camps.forEach(([x,y])=>dot(x,y,'#89f5d1',3))
    altars.forEach(([x,y])=>dot(x,y,'#ff6751',3))
@@ -1516,12 +1671,14 @@ function adventure(){
   if(!playing)return
   const [goal,note]=objective(w),loc=w.room<0?zone(w.x,w.y):buildings[w.room][2]
   const bar=(n,v,max)=>`<div class="gauge ${n}"><i style="width:${Math.max(0,Math.min(100,100*v/max))}%"></i></div>`
+  $('food').textContent='Nasi '+w.bag.nasi;$('pot').textContent='Jamu '+w.bag.jamu
+  $('use').textContent=({take:'Ambil',door:'Masuk',out:'Keluar',npc:'Sapa',camp:'Rehat',shelter:'Rehat',ruin:'Candi',altar:'Altar',stone:'Sentuh',shop:'Pilih'})[near(w)[0]]||'Aksi'
   $('hud').innerHTML=`<section class="vitals"><strong>${tierName(w)}</strong><section><b>${heroes[w.hero][0]} <span>Lv. ${w.lv} · ${w.life}/${maxlife(w)}</span></b>${bar('hp',w.life,maxlife(w))}${bar('energy',w.stamina,100)}${bar('spirit',w.focus,100)}<small>Kenyang ${w.hunger}% · XP ${w.xp}/${w.lv*36}</small></section></section>
-  <section class="objective"><small>◆ &nbsp; MISI UTAMA</small><h3>${goal}</h3><p>${note}</p></section>`
+  <section class="objective"><small>◆ &nbsp; ${outer(w.x,w.y)&&w.room<0?'EKSPEDISI':'MISI UTAMA'}</small><h3>${goal}</h3><p>${note}</p></section>`
   $('loc').textContent=loc+'  ·  '+w.x+', '+w.y
   $('saved').textContent=(saving?'Menyimpan…':pending.length?'Berjalan':'Tersimpan')+' · '+money(w.cash)+' keping'
   $('enemy').hidden=!b
-  if(b)$('enemy').innerHTML=`<b>${b.name} ${b.stun?'· GOYAH':b.wind?'· MENGINCAR':b.hp<b.max*.45?'· MURKA':''}</b>${bar('hp',b.hp,b.max)}`
+  if(b)$('enemy').innerHTML=`<b>${b.name} ${b.stun?'· GOYAH':b.wind?(b.pattern==='ring'?'· CINCIN':b.pattern==='cross'?'· SILANG':'· MENGINCAR'):b.hp<b.max*.45?'· MURKA':''}</b>${bar('hp',b.hp,b.max)}`
   if(innerWidth>=940)radar()
   $('rmsg').textContent=w.counter>=w.t?'Serang balik · 2× kerusakan':w.t-w.msgAt<21?w.message:near(w)[0]!=='walk'?near(w)[1]:note
   $('guard').disabled=w.stamina<22||w.guardCD>w.t

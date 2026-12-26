@@ -132,6 +132,7 @@ export function update(original,now,cfg){
  return s
 }
 export const claimable=c=>Math.floor(c.bank/100000)
+export const modes=[['Easy',10,1,3,18],['Medium',8,2,4,24],['Hard',6,3,5,32]]
 export function act(original,m,now,random,ids,cfg){
  const s=update(original,now,cfg)
  const c=s.owned.find(o=>o.id===m.id),i=m.i
@@ -142,6 +143,16 @@ export function act(original,m,now,random,ids,cfg){
  const slot=()=>check(Number.isInteger(i)&&i>=0&&i<s.slots.length)
  const shuffle=a=>{for(let j=a.length-1;j>0;j--){const k=random(j+1);[a[j],a[k]]=[a[k],a[j]]}return a}
  let award=0,msg='',frames=[]
+ function finish(k,g,won){
+  const d=g.level??0,[,target,stars]=modes[d]
+  s.series??={}
+  const prev=s.series[k]
+  const run=won?(prev?.level===d?prev.run:0)+1:0
+  s.series[k]={level:d,run:run%target}
+  g.failed=!won;g.prize=run===target?stars:0
+  award=g.prize
+  if(won)count(k)
+ }
  function pick(pack=false){
   const {probs,extra}=oddsFor(s.skill[0],pack?{events:cfg?.events}:cfg,s.at)
   let x=random(10000000)/10000000,r=0
@@ -218,21 +229,27 @@ export function act(original,m,now,random,ids,cfg){
    pay(10000)
    g.pack=Array.from({length:5},()=>pick(true).member);g.member=g.pack[0]
   }
+  if(k!=='tear'){
+   g.level=m.level??(m.n===4?1:0)
+   check(Number.isInteger(g.level)&&modes[g.level])
+   s.series??={}
+   if(s.series[k]?.level!==g.level)s.series[k]={level:g.level,run:0}
+  }
   if(k==='guess'){
    const label=id=>roster.find(o=>o.id===id).name.toLowerCase()
    const choices=new Map(shuffle(ids.filter(id=>label(id)!==label(g.member))).map(id=>[label(id),id]))
    check(choices.size>0,'Minimal dua member.')
-   g.options=shuffle([g.member,...[...choices.values()].slice(0,3)])
+   g.options=shuffle([g.member,...[...choices.values()].slice(0,[3,5,7][g.level])])
   }
   if(k==='puzzle'){
-   g.n=m.n===4?4:3;g.turns=0;g.tiles=shuffle(Array.from({length:g.n*g.n},(_,j)=>j))
+   g.n=modes[g.level][3];g.limit=modes[g.level][4];g.turns=0;g.tiles=shuffle(Array.from({length:g.n*g.n},(_,j)=>j))
    if(g.tiles.every((x,j)=>x===j))g.tiles.reverse()
   }
   break}
  case 'answer':{
   const g=s.games.guess
   check(g&&!g.done&&g.options.includes(m.answer));g.done=true;g.answer=m.answer
-  if(m.answer===g.member)count('guess')
+  finish('guess',g,m.answer===g.member)
   break}
  case 'swap':{
   const g=s.games.puzzle
@@ -240,7 +257,8 @@ export function act(original,m,now,random,ids,cfg){
   for(const [a,b] of m.moves){
    check(!g.done&&a!==b&&[a,b].every(v=>Number.isInteger(v)&&v>=0&&v<g.tiles.length))
    ;[g.tiles[a],g.tiles[b]]=[g.tiles[b],g.tiles[a]];g.turns++
-   if(g.tiles.every((x,j)=>x===j)){g.done=true;count('puzzle')}
+   if(g.tiles.every((x,j)=>x===j)){g.done=true;finish('puzzle',g,true);break}
+   if(g.turns>=g.limit){g.done=true;finish('puzzle',g,false);break}
   }
   break}
  case 'rip':{
