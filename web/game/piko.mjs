@@ -12,7 +12,7 @@ const personFor=id=>roster.find(o=>o.id===id)||{name:'Arsip',photo:'',archive:tr
 const fullName=id=>esc(personFor(id).name)
 const src=id=>embedded[id]||'cards/'+encodeURIComponent(personFor(id).photo)
 const fic=pool.some(o=>o.demo)
-const sample=fic?'Potret demo fiktif':(pool[0].rank!==undefined?ids.length+' kartu · 8 rarity':'Foto lokal')
+const sample=fic?'Potret demo fiktif':(pool[0].rank!==undefined?ids.length+' kartu · 9 rarity':'Foto lokal')
 const example=j=>ids[j%ids.length]
 const imageTag=(id,cls='')=>id.startsWith('c-')?`<img class="${cls}" draggable="false" alt="" data-photo="${id}">`:`<img class="${cls}" draggable="false" alt="" src="${src(id)}">`
 
@@ -50,8 +50,8 @@ function frame(k){
  'M0 42V24Q7 19 4 13Q2 6 10 6Q6 1 20 3L25 0H39M2 29L10 12Q13 9 19 10Q21 6 28 6M2 14Q15 18 15 4M5 30Q17 19 7 18M20 4Q20 17 32 4']
  const diamond=k>=3?'<path fill="currentColor" stroke="none" d="M3 0L6 3 3 6 0 3Z M0 23L1.5 26 0 29 -1.5 26Z"/>':''
  const extra=k>4?'<path fill="currentColor" stroke="none" d="M13 10Q13 16 18 16Q13 16 13 22Q13 16 8 16Q13 16 13 10Z"/>':''
- const corner=`<path d="${edge[k]}"/>${diamond}${extra}`
- const jewel=k===7?'<path fill="currentColor" d="M39 134L37 127L44 131L50 124L56 131L63 127L61 134Z"/>':k>=4?'<path fill="currentColor" d="M44 132L50 128L56 132L50 136Z"/>':''
+ const corner=`<path d="${k===8?'M0 44V21L5 16V7L7 5H16L21 0H44M1 30L10 21V10H21L30 1M2 17L17 2M5 5L10 10':edge[k]}"/>${diamond}${extra}`
+ const jewel=k>=7?'<path fill="currentColor" d="M39 134L37 127L44 131L50 124L56 131L63 127L61 134Z"/>':k>=4?'<path fill="currentColor" d="M44 132L50 128L56 132L50 136Z"/>':''
  return `<svg aria-hidden="true" class="inlay" viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width=".6" stroke-linejoin="round">
  <rect x="2.3" y="2.3" width="95.4" height="135.4" rx="4" opacity=".65"/>
  ${['translate(2 2)','translate(98 2) scale(-1 1)','translate(2 138) scale(1 -1)','translate(98 138) scale(-1 -1)'].map(t=>`<g transform="${t}">${corner}</g>`).join('')}${jewel}</svg>`
@@ -59,12 +59,12 @@ function frame(k){
 function artCard(c,style=''){
  if(c.custom&&!roster.some(m=>m.id===c.member))roster.push(c.custom)
  const k=c.rank,meta=personFor(c.member)
- const gems=k>=5?Array.from({length:k===7?9:k===6?7:4},(_,j)=>`<i class="spark" style="--x:${[5,89,8,93,6,80,94,13,49][j]}%;--y:${[26,83,91,16,66,5,56,6,96][j]}%;--wait:-${(j*.47).toFixed(2)}s"></i>`).join(''):''
+ const gems=k>=5?Array.from({length:k>=7?9:k===6?7:4},(_,j)=>`<i class="spark" style="--x:${[5,89,8,93,6,80,94,13,49][j]}%;--y:${[26,83,91,16,66,5,56,6,96][j]}%;--wait:-${(j*.47).toFixed(2)}s"></i>`).join(''):''
  return `<div class="print grade${k} ${style}" style="--focal:${focal(c.member)}%" aria-label="${cardName(c.member)} · ${label(c)}">
  <div class="innerprint">${imageTag(c.member)}<div class="etch"></div>
  <div class="byline"><small>${label(c)}</small><b style="font-size:${Math.min(13.6,115/meta.name.length)}cqw">${fullName(c.member)}</b>
  ${variant(c.member)?`<span>${variant(c.member)}</span>`:''}</div></div>
- ${frame(k)}${gems}</div>`
+ ${frame(k)}${k===8?'<svg class="prism" viewBox="0 0 100 20" aria-hidden="true"><path d="M0 8H29L36 12H64L71 8H100M16 5L35 5L50 18L65 5H84" fill="none" stroke="#fff6cf"/><path d="M32 6L41 1H59L68 6L50 19Z" fill="#f2c6ff" stroke="#fffbd7"/><path d="M32 6L49 6L41 1M49 6L68 6L59 1M49 6L50 19L39 6" fill="#faffff"/><path d="M50 19L59 6H68" fill="#98e7ff"/></svg>':''}${gems}</div>`
 }
 function exhibit(id,r,j){
  const o=pool.find(a=>a.id===id)||pool[j%pool.length]
@@ -89,7 +89,7 @@ function shelf(){
 }
 
 function inspect(o){
- return `<div class="detail inspect">${artCard({rank:o.rank,member:o.id})}<div class="detailcopy"><span class="tag">Katalog · ${ranks[o.rank]}</span><h2>${fullName(o.id)}</h2><b>${variant(o.id)}</b><span>Lv. 1 · +${money(Math.round(o.income*85)/100)} koin/dtk</span><span>Harga · ${coin} ${money(prices[o.rank])}</span><small>Pratinjau kartu. Kartu bisa dibeli saat muncul di Roll.</small></div></div>`
+ return `<div class="detail inspect">${artCard({rank:o.rank,member:o.id})}<div class="detailcopy"><span class="tag">Katalog · ${ranks[o.rank]}</span><h2>${fullName(o.id)}</h2><b>${variant(o.id)}</b><span>Lv. 1 · +${money(Math.round(o.income*85)/100)} koin/dtk</span><span>Harga · ${coin} ${money(cardPrice({member:o.id,rank:o.rank}))}</span><small>Pratinjau kartu. Kartu bisa dibeli saat muncul di Roll.</small></div></div>`
 }
 
 function portrait(){return `<div class="standin">${imageTag(ids.find(x=>x.includes('mythic-trisha'))||example(0))}</div><img alt="OshiTalk" src="${coverURL}" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true">`}
@@ -106,11 +106,11 @@ function lobby(){
  const thumb=$('previewRPG')
  if(thumb?.getContext)Promise.all([import('./basalt.mjs'),import('./basalt-view.mjs')]).then(([g,v])=>{thumb.width=530;thumb.height=230;v.renderer(thumb)(g.createGame(0),0,300,false)}).catch(()=>{})
 }
-let auto=false,spinTimer,stops=[3,4,5,6,7],settings=false,lastStart=0
+let auto=false,spinTimer,stops=[3,4,5,6,7,8],settings=false,lastStart=0
 const offers=()=>s.offers||[s.offer].filter(Boolean)
-const prefKey=()=> 'td-autostop:'+me.name
+const prefKey=()=> 'td-autostop-v2:'+me.name
 function loadStops(){
- try{const a=JSON.parse(localStorage.getItem(prefKey()));if(Array.isArray(a)&&a.every(n=>Number.isInteger(n)&&ranks[n]))stops=a}catch{}
+ try{const saved=localStorage.getItem(prefKey()),a=JSON.parse(saved??localStorage.getItem('td-autostop:'+me.name));if(Array.isArray(a)&&a.every(n=>Number.isInteger(n)&&ranks[n]))stops=saved===null?[...new Set([...a,8])]:a}catch{}
 }
 const matchStop=()=>offers().some(c=>stops.includes(c.rank))
 function autoStop(){auto=false;clearTimeout(spinTimer)}
@@ -199,7 +199,7 @@ function offer(){
  const c=s.offer
  return spinControls()+`<section class="drawzone">
  <div class="expo ${reveal?'reveal':''}">${c?artCard(c):fan()}<small>${c&&personFor(c.member).demo?'Potret demo fiktif':!c?sample:''}</small></div>
- <div class="descrip"><div class="line"><span class="overline">SERIES 01 &nbsp; / &nbsp; ${String(s.draws).padStart(3,'0')}</span><button class="text" data-do="odds">Peluang ↗</button></div>
+ <div class="descrip"><div class="line"><span class="overline">SERIES ${c?.member?.includes('-s2-')?'02':'01'} &nbsp; / &nbsp; ${String(s.draws).padStart(3,'0')}</span><button class="text" data-do="odds">Peluang ↗</button></div>
  ${c?`<h1>${fullName(c.member)}</h1>${variant(c.member)?`<b class="choicesLabel">${variant(c.member)}</b>`:''}<div class="line"><span class="band grade${c.rank}">${label(c)}</span><b>+${money(liveRate(s,c))} koin/dtk</b></div>
  <p>${cardPrice(c)>s.cash?'Kurang '+money(cardPrice(c)-s.cash)+' koin. Tawaran tetap ada sampai lu roll lagi.':'Beli lalu pilih plot. Roll lagi akan mengganti tawaran ini.'}</p>
  <button data-do="buy" ${cardPrice(c)>s.cash?'disabled':''}>Beli kartu &nbsp; · &nbsp; ${coin} ${money(cardPrice(c))}</button>`:`<h1>Oshi <em>Roll</em></h1><p>Roll gratis untuk melihat kartu. Beli yang kamu suka, lalu pasang di plot untuk menghasilkan koin.</p>`}
@@ -207,11 +207,15 @@ function offer(){
  ${autoTools()}<div class="line"><small>${s.owned.length} kartu · ${s.slots.filter(Boolean).length}/${s.slots.length} plot</small>${fixedSet?'<button class="text" data-do="shelf">Indeks ↗</button>':''}</div>
  </div></section>`
 }
+function priceRange(i){
+ const values=pool.filter(o=>o.rank===i).map(o=>o.price??prices[i])
+ return [...new Set([Math.min(...values),Math.max(...values)])].map(money).join(' – ')
+}
 function oddsTable(){
  const {probs,extra}=oddsFor(s.skill[0],cfg,time())
  return `<h2>Peluang roll</h2><p>Lucky Star Lv. ${s.skill[0]} · Global ${boostAt(cfg,time()).luck}×</p><div class="tablewrap"><table><thead><tr><th>Jenis</th><th>Peluang</th><th>Harga</th><th>Dasar/dtk</th></tr></thead><tbody>${probs.map((v,i)=>{
- const o=extra[i-8]
- return `<tr><td>${o?esc(o.label+' · '+o.name):ranks[i]}</td><td>${+(100*v).toPrecision(4)}%</td><td>${money(o?Math.ceil(o.price*1.25):prices[i])}</td><td>${o?money(Math.round(o.income*85)/100):rangeFor(i)}</td></tr>`
+ const o=extra[i-ranks.length]
+ return `<tr><td>${o?esc(o.label+' · '+o.name):ranks[i]}</td><td>${+(100*v).toPrecision(4)}%</td><td>${o?money(Math.ceil(o.price*1.25)):priceRange(i)}</td><td>${o?money(Math.round(o.income*85)/100):rangeFor(i)}</td></tr>`
  }).join('')}</tbody></table></div>`
 }
 function plots(){

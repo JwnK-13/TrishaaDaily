@@ -90,7 +90,7 @@ async function manage(b){
 
   p.jpg=b.jpg
 
-  p.info={id:'c-'+randomBytes(12).toString('hex'),name:word(b.name,24),label:word(b.label,16),rank:num(b.rank,0,7),income:num(b.income,1,100000),price:num(b.price,0,1000000000),weight:b.mode==='roll'?num(b.weight,1,1000000):0}
+  p.info={id:'c-'+randomBytes(12).toString('hex'),name:word(b.name,24),label:word(b.label,16),rank:num(b.rank,0,8),income:num(b.income,1,100000),price:num(b.price,0,1000000000),weight:b.mode==='roll'?num(b.weight,1,1000000):0}
 
   p.empty=create(Date.now())
 
@@ -294,7 +294,7 @@ async function run(req){
 
   const c=r.state.offers.reduce((a,c)=>!a||c.rank>a.rank?c:a,null)
 
-  const msg=move.op==='roll'&&c?.rank>=5?name+' baru saja mendapatkan '+(c.custom?.label||['Mythic','Secret','SS'][c.rank-5])+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name)+'!':null
+  const msg=move.op==='roll'&&c?.rank>=5?name+' baru saja mendapatkan '+(c.custom?.label||['Mythic','Secret','SS','Ultra'][c.rank-5])+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name)+'!':null
 
   const payload={v,game:'studio',rev,data,award:r.award,msg}
   let added

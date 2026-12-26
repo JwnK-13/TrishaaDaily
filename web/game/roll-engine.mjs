@@ -1,9 +1,9 @@
 import {roster} from './collection.mjs'
 // No client-provided timestamps, balances, prizes or card IDs in random draws.
-export const ranks=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Secret','SS']
-export const prices=[60,250,900,4500,22000,115000,690000,4900000].map(v=>Math.ceil(v*1.25))
-export const output=[1,5,15,55,200,760,2850,12600]
-export const first=[4,18,74,390,1850,8600,51000,315000]
+export const ranks=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Secret','SS','Ultra']
+export const prices=[60,250,900,4500,22000,115000,690000,4900000,20000000].map(v=>Math.ceil(v*1.25))
+export const output=[1,5,15,55,200,760,2850,12600,30000]
+export const first=[4,18,74,390,1850,8600,51000,315000,950000]
 export const skills=[
  ['Lucky Star','Naikkan bobot kartu Rare ke atas.',[400,2200,10500,75000,350000]],
  ['Royalties','Tambah 15% penghasilan semua plot per level.',[300,1900,9900,63000,310000]],
@@ -60,7 +60,7 @@ export function create(now){
  return {at:now,cash:500,offer:null,lastRoll:0,serial:0,owned:[],slots:Array(8).fill(null),skill:[0,0,0,0,0],index:{},indexes:{roll:{},tear:{}},spins:0,day:dayAt(now),progress:{},claimed:[],games:{},stats:{},draws:0}
 }
 export function chances(luck){
- const w=[52000,28000,13000,5000,1500,400,90,10].map((n,i)=>n*(1+Math.max(0,i-1)*.16*luck))
+ const w=[51999,28000,13000,5000,1500,400,90,10,1].map((n,i)=>n*(1+Math.max(0,i-1)*.16*luck))
  const total=w.reduce((a,b)=>a+b,0)
  return w.map(n=>n/total)
 }
@@ -70,9 +70,9 @@ export function baseRate(c){
  const meta=roster.find(m=>m.id===c.member)
  if(meta?.income!==undefined)return meta.income
  if(meta?.archive)return output[c.rank]
- return [2,5,12,30,100,750,2500,7500][c.rank]
+ return [2,5,12,30,100,750,2500,7500,30000][c.rank]
 }
-export const cardPrice=c=>c.custom?Math.ceil(c.custom.price*1.25):prices[c.rank]
+export const cardPrice=c=>c.custom?Math.ceil(c.custom.price*1.25):(roster.find(o=>o.id===c.member)?.price??prices[c.rank])
 export function boostAt(cfg,now){
  return cfg?.events?.find(e=>e.startms<=now&&now<e.endms)||{luck:1,income:1}
 }
@@ -157,7 +157,7 @@ export function act(original,m,now,random,ids,cfg){
   const {probs,extra}=oddsFor(s.skill[0],pack?{events:cfg?.events}:cfg,s.at)
   let x=random(10000000)/10000000,r=0
   while(r<probs.length-1&&x>=probs[r])x-=probs[r++]
-  if(r>=8){const custom=extra[r-8];return {member:custom.id,custom,rank:custom.rank,lv:1}}
+  if(r>=ranks.length){const custom=extra[r-ranks.length];return {member:custom.id,custom,rank:custom.rank,lv:1}}
   const list=roster.filter(o=>ids.includes(o.id)&&(o.rank===r||o.rank===undefined))
   check(list.length,'Rarity ini belum tersedia.')
   return {rank:r,member:list[random(list.length)].id,lv:1}
@@ -168,8 +168,8 @@ export function act(original,m,now,random,ids,cfg){
  case 'roll':{
   check(!m.auto||s.skill[3],'Beli Auto Roll dulu.')
   check(!s.lastRoll||s.at-s.lastRoll>=160,'Tunggu sebentar sebelum roll lagi.')
-  const stop=m.auto?(m.stop??[3,4,5,6,7]):[]
-  check(Array.isArray(stop)&&stop.length<=8&&stop.every(i=>Number.isInteger(i)&&ranks[i]))
+  const stop=m.auto?(m.stop??[3,4,5,6,7,8]):[]
+  check(Array.isArray(stop)&&stop.length<=ranks.length&&stop.every(i=>Number.isInteger(i)&&ranks[i]))
   const rounds=m.auto?Math.min(4,Math.max(1,Math.floor((s.at-s.lastRoll)/200))):1
   for(let turn=0;turn<rounds;turn++){
    s.offers=Array.from({length:1+s.skill[4]},()=>pick())
@@ -223,7 +223,8 @@ export function act(original,m,now,random,ids,cfg){
   const k=m.kind;check(['tear','puzzle','guess'].includes(k))
   const prev=s.games[k]
   check(!prev||prev.done||!ids.includes(prev.member),'Selesaikan ronde dulu.')
-  const list=shuffle(ids.filter(id=>id!==prev?.member))
+  const candidates=k==='guess'?ids.filter(id=>!roster.find(o=>o.id===id)?.noGuess):ids
+  const list=shuffle(candidates.filter(id=>id!==prev?.member))
   const g=s.games[k]={member:list[0]||ids[0],started:s.at}
   if(k==='tear'){
    pay(10000)
@@ -237,7 +238,7 @@ export function act(original,m,now,random,ids,cfg){
   }
   if(k==='guess'){
    const label=id=>roster.find(o=>o.id===id).name.toLowerCase()
-   const choices=new Map(shuffle(ids.filter(id=>label(id)!==label(g.member))).map(id=>[label(id),id]))
+   const choices=new Map(shuffle(candidates.filter(id=>label(id)!==label(g.member))).map(id=>[label(id),id]))
    check(choices.size>0,'Minimal dua member.')
    g.options=shuffle([g.member,...[...choices.values()].slice(0,[3,5,7][g.level])])
   }
