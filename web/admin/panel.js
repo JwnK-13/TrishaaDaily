@@ -349,15 +349,90 @@ function showTokenForm(ev){
  $('#issue').hidden=!!ev.free||(ev.state==='ended'&&!ev.replayActive);
  $('#freeNote').hidden=!ev.free
 }
-async function select(){
- clearCodes();const ev=selected();void loadStats();window.dispatchEvent(new CustomEvent('td:selected',{detail:ev||null}));$('#controls').hidden=!ev;void replaySelect(ev);if(!ev)return;
+let deskRev=0,deskTimer,deskAbort;
+function stageDesk(ev){
+ const box=$('#stageDesk'),rev=++deskRev;
+ clearTimeout(deskTimer);deskAbort?.abort();
+ box.hidden=ev?.media?.kind!=='partner'||ev.state==='ended';
+ if(box.hidden)return;
+ const m=ev.media,live=ev.state==='live';
+ $('#stageCurrent').textContent=live?'Live · Server '+(m.primary||m.servers[0]):m.soon?'Starting Soon':'Ruang tunggu';
+ const list=$('#stageServers');list.replaceChildren();
+ async function switchTo(stage,server,btn){
+  if(pick.value!==ev.id||rev!==deskRev)return;
+  const text=stage==='live'?'Tayangkan Server '+server+' untuk '+ev.title+'?':'Ubah layar penonton '+ev.title+' ke '+(stage==='soon'?'Starting Soon':'ruang tunggu')+'?';
+  if(!confirm(text))return;
+  await task(async()=>{
+   const r=await api('stage',{event:ev.id,stage,server});
+   if(pick.value!==ev.id)return;
+   events=events.map(e=>e.id===ev.id?r.event:e);
+   pick.selectedOptions[0].textContent=pick.selectedOptions[0].textContent.replace(/^\[[^\]]+\]/,'['+labels[r.event.state]+']');
+   await select(true);
+   msg(r.sent?'Layar diperbarui.':'Tersimpan. Penonton akan diperbarui lewat pengecekan berkala.')
+  },btn)
+ }
+ for(const stage of ['soon','waiting']){
+  const btn=$('#stage-'+stage);
+  btn.hidden=!live&&!!m.soon===(stage==='soon');
+  btn.onclick=()=>switchTo(stage,null,btn)
+ }
+ const rows=m.servers.map(n=>{
+  const row=document.createElement('div'),name=document.createElement('strong'),status=document.createElement('span'),btn=document.createElement('button');
+  row.className='stageRow';name.textContent='Server '+n;status.textContent='Memeriksa…';
+  btn.type='button';btn.textContent=live&&m.primary===n?'Sedang tayang':'Tayangkan';
+  btn.disabled=live&&m.primary===n;
+  btn.onclick=()=>switchTo('live',n,btn);
+  row.append(name,status,btn);list.append(row);return {n,status}
+ });
+ const refresh=$('#stageCheck');
+ async function check(){
+  if(rev!==deskRev)return;
+  clearTimeout(deskTimer);
+  if(document.hidden||!box.getClientRects().length){deskTimer=setTimeout(check,5000);return}
+  refresh.disabled=true;
+  const ctrl=deskAbort=new AbortController(),timer=setTimeout(()=>ctrl.abort(),11000);
+  await Promise.all(rows.map(async({n,status})=>{
+   try{
+    if(n==='1'){
+     const {shows}=await api('partnerShows');
+     status.textContent=shows.find(x=>x.slug===m.slug)?.health||'Show tidak ditemukan';
+    }else{
+     const url=n==='2'?'https://hls.everythingjkt48.com/api/v2/stream/playback':'https://hls.everything48connect.my.id/api/v2/stream/playback';
+     async function read(u){
+      const r=await fetch(u,{signal:ctrl.signal,credentials:'omit',cache:'no-store'});
+      if(!r.ok)throw Error('HTTP '+r.status);
+      return (await r.text()).trimStart()
+     }
+     let raw=await read(url);
+     if(raw.startsWith('{')){
+      let j=JSON.parse(raw);j=j.data??j;
+      const link=j.playlist_url||j.hls_url||j.url||j.m3u8||j.native_playlist_url;
+      if(!link||j.play_key)throw Error('Status belum diketahui');
+      const dest=new URL(link,url);
+      if(dest.protocol!=='https:')throw Error('URL tidak valid');
+      raw=await read(dest.href)
+     }
+     status.textContent=!raw.startsWith('#EXTM3U')?'Playlist belum terbaca':raw.includes('#EXT-X-ENDLIST')?'Playlist selesai':raw.includes('#EXTINF:')?'Segmen tersedia':raw.includes('#EXT-X-STREAM-INF:')?'Playlist tersedia':'Menunggu segmen';
+    }
+   }catch(e){status.textContent=n==='1'||/^HTTP /.test(e.message)?e.message:'Tidak bisa dicek'}
+  }));
+  clearTimeout(timer);
+  if(rev!==deskRev)return;
+  $('#stageStamp').textContent='Dicek '+new Date().toLocaleTimeString('id-ID')+' · otomatis tiap 15 detik';
+  refresh.disabled=false;deskTimer=setTimeout(check,15000)
+ }
+ refresh.onclick=check;check()
+}
+
+async function select(keep=false){
+ if(keep!==true)clearCodes();const ev=selected();stageDesk(ev);void loadStats();window.dispatchEvent(new CustomEvent('td:selected',{detail:ev||null}));$('#controls').hidden=!ev;void replaySelect(ev);if(!ev)return;
  $('#obsDesk').hidden=!ev.obs_live||ev.state==='ended';obsInfo.textContent='Memeriksa PC, OBS dan HLS…';$('#obsScene').replaceChildren();
  lastGood=0;$('#obsTools').hidden=true;$('[data-obs="open"]').hidden=true;
  if(ev.obs_live)monitorObs(true);
  $('#state').textContent=labels[ev.state]+(ev.obs_live?' · OBS':ev.media?' · '+(ev.media.kind==='partner'?'Partner · '+ev.media.servers.join(' / '):ev.media.kind==='photo'?'Foto':'MP4'):ev.youtube_id?' · YouTube':' · Link belum diisi');
  $('#viewEvent').href='/streaming/'+ev.id;
  showTokenForm(ev);
- for(const b of all('#controls [data-state]'))b.hidden=b.dataset.state===ev.state||(b.dataset.state==='live'&&!ev.obs_live&&!ev.media&&!ev.youtube_id);
+ for(const b of all('#controls [data-state]'))b.hidden=(ev.media?.kind==="partner"&&ev.state!=="ended"&&b.dataset.state!=="ended")||b.dataset.state===ev.state||(b.dataset.state==='live'&&!ev.obs_live&&!ev.media&&!ev.youtube_id);
  offset=0;await passes()
 }
 pick.onchange=()=>{if(editId&&editId!==pick.value)loadForm();task(select)};
