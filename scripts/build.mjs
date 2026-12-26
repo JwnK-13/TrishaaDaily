@@ -1,5 +1,5 @@
 // Pertahankan URL yang sudah dipakai HTML, modul, PWA dan tautan lama.
-import { cpSync, existsSync, mkdirSync, readdirSync, copyFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, cpSync, existsSync, mkdirSync, readdirSync, copyFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -26,6 +26,12 @@ for(const section of readdirSync(join(root,'web'),{withFileTypes:true})){
  if(section.isDirectory() && !section.name.startsWith('.')) publish(join('web',section.name),section.name==='admin'?'admin':'')
 }
 publish('assets')
+for(const file of paths){
+ if(!file.endsWith('.html')||file.startsWith('admin')||['monitor.html','nonton.html'].includes(file))continue
+ const path=join(out,file)
+ const html=readFileSync(path,'utf8')
+ writeFileSync(path,html.replace(/<\/head>/i,'<script defer src="/presence.js?v=1"></script></head>'))
+}
 for (const name of ['index.html','streaming.html','admin/index.html','piko.html','sela.html','nonton.html','config.js']){
  if (!existsSync(join(out,name))) throw Error('Tidak ditemukan: '+name)
 }

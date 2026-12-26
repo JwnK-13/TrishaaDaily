@@ -16,6 +16,7 @@ async function db(path,method='GET',body,prefer='return=representation'){
    ensure(false,'Jalankan 01-replay-feedback.sql lalu perbarui halaman.',503)
   }
  }
+ if(!r.ok&&path==='rpc/td_monitor_v1')ensure(false,'Monitor belum siap. Admin perlu memeriksa pemasangan monitor.sql.',503);
  ensure(r.status!==409,path.startsWith('td_events')?'Hanya satu acara OBS boleh live.':'Username sudah dipakai.',409);
  ensure(r.ok,'Database streaming belum siap. Periksa SQL dan konfigurasi server.',503);
  return r.status===204?null:r.json();
@@ -337,7 +338,7 @@ async function recordMetric(req,res,ev,viewer,kind){
   if(!actor){
    const cookie=(req.headers.cookie||'').match(/(?:^|;\s*)__Host-tdmetric=([a-f0-9]{32})(?:;|$)/);
    const guest=cookie?.[1]||rand(16);
-   if(!cookie)res.setHeader('Set-Cookie','__Host-tdmetric='+guest+'; Path=/; Max-Age=604800; Secure; HttpOnly; SameSite=Lax');
+   if(!cookie)res.setHeader('Set-Cookie',[...[res.getHeader?.('Set-Cookie')].flat().filter(Boolean),'__Host-tdmetric='+guest+'; Path=/; Max-Age=604800; Secure; HttpOnly; SameSite=Lax']);
    actor='guest:'+guest
   }
   const input={p_event:ev.id,p_title:ev.title,p_phase:ev.state==='ended'?'replay':'live',p_kind:kind,
@@ -466,6 +467,25 @@ async function popupAction(a,b,viewer){
  return {card}
 }
 
+async function monitor(p){
+ const result=await db('rpc/td_monitor_v1','POST',{p});
+ const errors={blocked:[423,'Akses streaming diblokir sementara oleh admin.'],expired:[401,'Sesi berakhir. Silakan masuk kembali.'],duplicate:[409,'Akun sedang menonton di perangkat lain. Tutup ruang nonton di sana, tunggu 45 detik, lalu coba lagi.'],offline:[409,'Pengunjung sudah offline. Segarkan daftar.']};
+ if(result.error){const [status,message]=errors[result.error]||[503,'Monitor belum siap.'];ensure(false,message,status)}
+ return result
+}
+function visitor(req,res,s,old,ip){
+ const ua=String(req.headers['user-agent']||'');
+ const device=(/Android/.test(ua)?'Android':/iPhone|iPad/.test(ua)?'iOS':/Windows/.test(ua)?'Windows':/Macintosh/.test(ua)?'Mac':/Linux/.test(ua)?'Linux':'Lainnya')+' · '+(/Edg/.test(ua)?'Edge':/Firefox|FxiOS/.test(ua)?'Firefox':/Chrome|CriOS/.test(ua)?'Chrome':/Safari/.test(ua)?'Safari':'Web');
+ let sid=old;
+ if(!s){
+  let raw=(req.headers.cookie||'').match(/(?:^|;\s*)__Host-tdvisitor=([0-9a-f]{48})(?:;|$)/)?.[1];
+  if(!raw){raw=rand(24);res.setHeader('Set-Cookie','__Host-tdvisitor='+raw+'; Path=/; Max-Age=86400; Secure; HttpOnly; SameSite=Lax')}
+  sid=hash('guest:'+raw)
+ }
+ return {actor:s?'u:'+s.viewer:'g:'+sid,sid,account:s?String(s.viewer):null,name:s?s.td_viewers.username:'Tamu '+sid.slice(0,6),device,ip:isIP(ip)?ip:null}
+}
+
+
 async function run(req,res){
  res.setHeader('Cache-Control','private, no-store');
  ensure(base&&key,'Streaming belum diaktifkan di Vercel.',503);
@@ -484,6 +504,11 @@ async function run(req,res){
  const limit=async (k,n)=>ensure(await db('rpc/td_limit','POST',{k:hash(k),lim:n}),'Terlalu banyak percobaan. Coba lagi dalam 10 menit.',429);
  if(a.startsWith('admin.')){
   await admin(req);
+  if(a==='admin.monitor'){
+   ensure(['list','kick','block','unblock'].includes(b.op));
+   if(b.op==='block')ensure([15,60,1440].includes(b.minutes));
+   return monitor({op:b.op,ref:b.op==='list'?null:id(b.ref),minutes:b.minutes})
+  }
   if(a==='admin.partnerShows')return partnerShows();
   if(a==='admin.obsRelay')return relayAdminObs(b);
   if(a.startsWith('admin.popup.'))return popupAction(a,b,null);
@@ -622,7 +647,7 @@ async function run(req,res){
  if(a==='popup.read'&&['home','stream'].includes(b.target))return popupAction(a,b,null);
  const raw=(req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith(sessName+'='))?.split('=')[1];
  const old=raw&&/^[a-f0-9]{64}$/.test(raw)?hash(raw):null;
- if(a==='logout'){if(old)await db('td_sessions?digest=eq.'+old,'DELETE');cookie(res,'',0);return {}}
+ if(a==='logout'){if(old){await db('td_sessions?digest=eq.'+old,'DELETE');await db('td_presence_v1?sid=eq.'+old,'DELETE').catch(()=>{})}cookie(res,'',0);return {}}
  if(['login','register'].includes(a)){
   const username=String(b.username||'').trim().toLowerCase(),pw=b.password;
   ensure(/^[a-z0-9_]{3,24}$/.test(username)&&typeof pw==='string'&&pw.length>=8&&pw.length<=128,'Username 3–24 huruf, angka atau _. Password 8–128 karakter.');
@@ -638,12 +663,25 @@ async function run(req,res){
    ensure(timingSafeEqual(await derive(pw,salt),Buffer.from(saved,'hex'))&&row,'Username atau password salah.',401);
    viewer=row.id;
   }
+  await monitor({op:'check',actor:'u:'+viewer});
   const session=rand(32);
   await db('td_sessions','POST',{viewer,digest:hash(session),expires:iso(31536000)});
-  if(old)await db('td_sessions?digest=eq.'+old,'DELETE');
+  if(old){await db('td_sessions?digest=eq.'+old,'DELETE');await db('td_presence_v1?sid=eq.'+old,'DELETE').catch(()=>{})}
   cookie(res,session);return {username};
  }
  const [s]=old?await db('td_sessions?digest=eq.'+old+'&expires=gt.'+enc(iso())+'&select=viewer,td_viewers(username)'):[];
+ if(a==='visit'){
+  const page=String(b.page||'').split(/[?#]/)[0];
+  ensure(/^\/[a-zA-Z0-9_./-]{0,90}$/.test(page));
+  const v=visitor(req,res,s,old,ip);
+  if(!s)await limit('visits:'+(isIP(ip)?ip:'guest'),2400);
+  return monitor({...v,op:'visit',page,title:String(b.title||'').replace(/[\u0000-\u001f]/g,'').slice(0,100)})
+ }
+ if(a==='watch'&&old&&!s)ensure(false,'Sesi telah diputus. Silakan masuk kembali.',401);
+ if(download||a==='redeem'||a==='chat.send'){
+  const v=visitor(req,res,s,old,ip);
+  await monitor({op:'check',actor:v.actor})
+ }
  const cols='id,title,starts,state,cover_path,cover_ratio,description,youtube_id,media,youtube_vod,obs_live,free';
  async function visibleEvents(guest){
   const free=guest?'&free=is.true':'';
@@ -721,7 +759,11 @@ async function run(req,res){
   ensure(ev,'Acara tidak ditemukan.',404);
   await accessFor(ev,viewer);
   if(!viewer)await limit('tamu:'+(isIP(ip)?ip:'unknown'),600);
+  const visitorInfo=visitor(req,res,s,old,ip);
+  const presence=op=>monitor({...visitorInfo,op,page:'/streaming/'+eid,title:ev.title,event:eid});
+  if(ev.state!=='ended')await presence(ev.state==='live'||ev.media?.soon?'watch':'visit');
   const observed=async data=>{
+   if(viewer)data.watermark=hash('td:'+eid+':'+viewer).slice(0,8).toUpperCase();
    const playable=data.mode==='partner'||data.mode==='media'||data.mode==='obs'||!!data.video;
    const phase=ev.state==='ended'?'replay':'live';
    if(playable&&(['open','play'].includes(b.usage)||b.seen!==phase)){
@@ -732,6 +774,7 @@ async function run(req,res){
   };
   if(ev.state==='ended'){
    const r=await getReplay(eid);
+   await presence(r?'watch':'visit');
    if(r&&['drive','youtube'].includes(r.source?.type)){
     const source=replaySource(r.source);
     return observed({event:{...publicEvent(ev),state:'replay'},mode:'media',media:{kind:'embed',replay:true,provider:source.type,embed:replayProvider(source.type,source.url).embed,canDownload:!!source.download}})

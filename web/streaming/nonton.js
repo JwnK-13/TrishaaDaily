@@ -693,7 +693,7 @@ function offline(text='Stream belum online',message='Halaman ini akan diperbarui
 function locked(title,message){
  stageListen(false);
  stop();show.hidden=true;$('#lock').hidden=false;$('#lockTitle').textContent=title;$('#reason').textContent=message;
- $('#back').hidden=false;$('#back').href=valid?'/streaming?acara='+encodeURIComponent(id):'/streaming'
+ if(denied){$('#back').hidden=false;$('#back').textContent='Kembali ke streaming';$('#back').href='/streaming';return}$('#back').hidden=false;$('#back').href=valid?'/streaming?acara='+encodeURIComponent(id):'/streaming'
 }
 function loadYT(){
  if(window.YT?.Player)return Promise.resolve();
@@ -898,16 +898,19 @@ function displayMedia(data){
  signal.textContent='0:00';soundUI(100,false);fileState(2);changeVersion(data.files[0])
 }
 
+let accessDeadline=0,denied=false;
+setInterval(()=>{if(accessDeadline&&Date.now()>accessDeadline){accessDeadline=0;request++;busy=false;locked('Periksa koneksi','Buka kembali acara untuk memeriksa sesi.')}},2000);
 async function sync(force=false){
  if(!valid){locked('Alamat acara tidak lengkap','Buka acara dari jadwal streaming.');return}
- if(busy||(!force&&document.hidden&&!obsVideo))return;
+ if(busy||denied)return;
  busy=true;const seq=++request;$('#retry').disabled=true;
  try{
   const usage=metricWatch();
   const res=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action:'watch',event:id,usage,seen:metricOpened}),cache:'no-store',signal:AbortSignal.timeout(15000)});
   const d=await res.json();if(seq!==request)return;
   if(!res.ok&&res.status>=500&&(obsVideo||local)&&!force){$('#guide').textContent='Mencoba memperbarui sesi…';return}
-  if(!res.ok){locked(res.status===401?'Masuk untuk menonton':res.status===403?'Akses belum aktif':'Acara belum tersedia',d.error||'Coba lagi nanti.');return}
+  if(!res.ok){accessDeadline=0;denied=[401,409,423].includes(res.status);locked(res.status===409?'Akun sedang digunakan':res.status===423?'Akses dibatasi':res.status===401?'Masuk untuk menonton':res.status===403?'Akses belum aktif':'Acara belum tersedia',d.error||'Coba lagi nanti.');return}
+  accessDeadline=Date.now()+44000;
   stageListen(!!d.stageRoom);
   const activeMode=d.mode==='partner'||d.mode==='obs'||d.mode==='media'||!!d.video;
   if(activeMode){
@@ -927,6 +930,8 @@ async function sync(force=false){
   if(force||!d.video)failed='';
   if(d.mode==='soon'){stageSoon();return}
   if(d.mode==='partner'){partnerScreen(d);return}
+  const mark=d.watermark&&activeMode?d.watermark:'';
+  queueMicrotask(()=>{if(seq===request&&!show.hidden){$('#tdTrace').hidden=!mark;$('#tdTrace').textContent=mark?'TD · '+mark:''}});
   if(deck.classList.contains('stageSoon'))stop();
   if(partnerRoom)stop();
   if(d.mode==='obs'){
@@ -954,6 +959,6 @@ async function sync(force=false){
 }
 $('#retry').onclick=()=>sync(true);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
-window.addEventListener('pagehide',()=>{request++;busy=false;failed='';stop();show.hidden=true});
+window.addEventListener('pagehide',()=>{accessDeadline=0;request++;busy=false;failed='';stop();show.hidden=true});
 window.addEventListener('pageshow',e=>{if(e.persisted)sync(true)});
-setInterval(()=>sync(),30000);sync(true);
+setInterval(()=>sync(),15000);sync(true);
