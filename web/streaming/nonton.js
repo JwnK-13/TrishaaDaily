@@ -123,7 +123,7 @@ let obsVideo=null,hlsLib;
 function loadHls(){
  if(window.Hls)return Promise.resolve(window.Hls);
  if(!hlsLib)hlsLib=(async()=>{
-  for(const src of ['https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js','https://unpkg.com/hls.js@1.7.5/dist/hls.min.js']){
+  for(const src of ['https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js','https://unpkg.com/hls.js@1.6.13/dist/hls.min.js']){
    await new Promise(done=>{
     const js=document.createElement('script'),timer=setTimeout(()=>{js.remove();done()},6500);
     js.src=src;js.onload=js.onerror=()=>{clearTimeout(timer);done()};document.head.append(js)
@@ -607,130 +607,108 @@ function partnerQuality(p,h,H,alive){
  }else refresh()
 }
 
-// Normalisasi playlist partner sebelum HLS.js mem-parsenya.
-// Beberapa endpoint alternatif pernah mengirim media playlist tanpa TARGETDURATION,
-// nilai pecahan, nilai terlalu kecil, atau respons sementara yang kosong.
-function repairPlaylist(raw,previousTarget=0){
- if(typeof raw!=='string')return null;
- let text=raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/^\s+/,'');
- if(!text.startsWith('#EXTM3U'))return null;
-
- const isMaster=/^#EXT-X-(?:STREAM-INF|I-FRAME-STREAM-INF):/im.test(text);
- if(isMaster)return {text,kind:'master',target:0,changed:text!==raw};
-
- const ext=[...text.matchAll(/^#EXTINF\s*:\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))/gim)]
-  .map(m=>Number(m[1])).filter(v=>Number.isFinite(v)&&v>0);
- const parts=[...text.matchAll(/^#EXT-X-PART\s*:\s*([^\r\n]*)/gim)]
-  .map(m=>Number(m[1].match(/\bDURATION\s*=\s*"?([0-9]+(?:\.[0-9]+)?|\.[0-9]+)"?/i)?.[1]))
-  .filter(v=>Number.isFinite(v)&&v>0);
- const partTarget=[...text.matchAll(/^#EXT-X-PART-INF\s*:\s*([^\r\n]*)/gim)]
-  .map(m=>Number(m[1].match(/\bPART-TARGET\s*=\s*"?([0-9]+(?:\.[0-9]+)?|\.[0-9]+)"?/i)?.[1]))
-  .filter(v=>Number.isFinite(v)&&v>0);
- const existing=[...text.matchAll(/^#EXT-X-TARGETDURATION\s*:\s*([^\s#]+)/gim)]
-  .map(m=>Number(m[1])).filter(v=>Number.isFinite(v)&&v>0);
- const maxOf=a=>a.length?Math.max(...a):0;
- const hasDurationInfo=ext.length||parts.length||partTarget.length||existing.length||Number(previousTarget)>0;
- const need=Math.max(
-  Math.ceil(maxOf(ext)-1e-7),
-  Math.ceil(maxOf(parts)-1e-7),
-  Math.ceil(maxOf(partTarget)-1e-7),
-  Math.ceil(maxOf(existing)-1e-7),
-  Math.ceil(Number(previousTarget)||0),
-  hasDurationInfo?1:6
- );
- const rows=text.split('\n');
- const targetRows=[];
- rows.forEach((line,i)=>{if(/^#EXT-X-TARGETDURATION\s*:/i.test(line.trim()))targetRows.push(i)});
- const tag='#EXT-X-TARGETDURATION:'+need;
- if(targetRows.length){
-  rows[targetRows[0]]=tag;
-  for(const i of targetRows.slice(1).reverse())rows.splice(i,1)
- }else{
-  const head=rows.findIndex(line=>line.trim()==='#EXTM3U');
-  if(head<0)return null;
-  rows.splice(head+1,0,tag)
+// HLS compatibility layer.
+// IMPORTANT: RFC 8216 rounds EXTINF to the nearest integer, not up with ceil().
+// TARGETDURATION must also stay constant across reloads of the same media playlist.
+const partnerPlaylistState=new Map();
+const partnerDiagnostics={server:null,source:null,hlsVersion:null,startedAt:null,adjustments:0,lastPlaylist:null,lastError:null,lastEvent:null,playlistRequests:0,validPlaylists:0};
+function playlistKey(url){
+ try{
+  const u=new URL(url,location.href);
+  // Query strings can contain expiring playback signatures; never retain them in diagnostics/cache keys.
+  return u.origin+u.pathname
+ }catch{return String(url||'').split('?')[0]}
+}
+function repairPlaylist(text,url=''){
+ if(typeof text!=='string')return null;
+ let t=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trimStart();
+ const lines=t.split('\n');
+ if(!/^#EXTM3U\s*$/i.test((lines[0]||'').trim()))return null;
+ // Normalize leading/trailing whitespace on playlist lines; segment URIs are still preserved internally.
+ const clean=lines.map(line=>line.trim());
+ const normalized=clean.join('\n');
+ // A master playlist has no EXTINF/TARGETDURATION. HLS.js parses its variants normally.
+ if(clean.some(line=>/^#EXT-X-STREAM-INF:/i.test(line)))return normalized;
+ const durations=clean.map(line=>{
+  const m=line.match(/^#EXTINF:\s*([0-9]+(?:\.[0-9]+)?)/i);
+  return m?Number(m[1]):NaN
+ }).filter(x=>Number.isFinite(x)&&x>0);
+ const maxRounded=durations.length?Math.max(1,...durations.map(x=>Math.round(x))):0;
+ const targetIndexes=[];
+ clean.forEach((line,i)=>{if(/^#EXT-X-TARGETDURATION:/i.test(line))targetIndexes.push(i)});
+ const rawTarget=targetIndexes.length?clean[targetIndexes[0]].split(':').slice(1).join(':').trim():'';
+ const parsedTarget=/^\d+$/.test(rawTarget)?Number(rawTarget):0;
+ const key=playlistKey(url),previous=partnerPlaylistState.get(key)||0;
+ // Preserve a stable target duration per playlist URL. Only increase it when a newly observed
+ // segment genuinely requires it (RFC 8216: EXTINF is rounded to nearest integer).
+ let stable=Math.max(previous,parsedTarget,maxRounded,1);
+ if(!durations.length&&parsedTarget>0)stable=Math.max(previous,parsedTarget);
+ if(!durations.length&&!parsedTarget&&!previous){
+  // LL-HLS playlists can temporarily contain PART tags before the first complete EXTINF.
+  // Do not invent a target duration without a segment duration to base it on.
+  partnerDiagnostics.lastPlaylist={url:key,targetDuration:0,maxSegmentRounded:0,segments:0,partialSegments:clean.filter(x=>/^#EXT-X-PART:/i.test(x)).length,normalized:false,reason:'no-complete-segments'};
+  return normalized;
  }
- const normalized=rows.join('\n');
- return {text:normalized,kind:'media',target:need,changed:normalized!==raw}
+ partnerPlaylistState.set(key,stable);
+ const targetTag='#EXT-X-TARGETDURATION:'+stable;
+ const existingValid=targetIndexes.length===1&&/^\d+$/.test(rawTarget)&&parsedTarget===stable;
+ let output=normalized,changed=false;
+ if(targetIndexes.length){
+  if(!existingValid){
+   clean[targetIndexes[0]]=targetTag;
+   for(const i of targetIndexes.slice(1).reverse())clean.splice(i,1);
+   output=clean.join('\n');changed=true;
+  }
+ }else{
+  clean.splice(1,0,targetTag);output=clean.join('\n');changed=true;
+ }
+ if(changed)partnerDiagnostics.adjustments++;
+ partnerDiagnostics.lastPlaylist={url:key,targetDuration:stable,sourceTarget:rawTarget||null,maxSegmentRounded:maxRounded,segments:durations.length,partialSegments:clean.filter(x=>/^#EXT-X-PART:/i.test(x)).length,normalized:changed};
+ return output;
 }
 function safePlaylistLoader(H){
- const Base=H.DefaultConfig.loader,lastGood=new Map();let logged=0;
- const keyFor=url=>{
-  try{
-   const u=new URL(url,location.href);
-   for(const k of [...u.searchParams.keys()]){
-    if(/^_(?:t|hls_msn|hls_part|hls_skip|td)|^(?:t|timestamp|cachebust)$/i.test(k))u.searchParams.delete(k)
-   }
-   return u.origin+u.pathname+u.search
-  }catch{return String(url||'')}
- };
- const remember=(key,value)=>{
-  lastGood.set(key,value);
-  if(lastGood.size>32){
-   const oldest=[...lastGood.entries()].sort((a,b)=>a[1].at-b[1].at).slice(0,lastGood.size-32);
-   oldest.forEach(([k])=>lastGood.delete(k))
-  }
- };
- return class PartnerPlaylistLoader extends Base{
-  constructor(config){super(config);this._tdCancelled=false;this._tdTimer=0}
-  abort(){this._tdCancelled=true;clearTimeout(this._tdTimer);super.abort()}
-  destroy(){this._tdCancelled=true;clearTimeout(this._tdTimer);super.destroy()}
+ const Base=H.DefaultConfig.loader,lastGood=new Map(),badCount=new Map();let logged=0;
+ return class extends Base{
   load(context,config,callbacks){
-   this._tdCancelled=false;this._tdAttempts=0;
-   const request=()=>{
-    if(this._tdCancelled)return;
-    super.load(context,config,{
-     ...callbacks,
-     onSuccess:(response,stats,ctx,details)=>{
-      if(this._tdCancelled)return;
-      const raw=response?.data,url=response?.url||ctx?.url||context.url,key=keyFor(url);
-      if(typeof raw==='string'){
-       const cached=lastGood.get(key);
-       const fixed=repairPlaylist(raw,cached?.target||0);
-       if(fixed){
-        response.data=fixed.text;
-        remember(key,{text:fixed.text,target:fixed.target||cached?.target||0,url,at:Date.now()});
-        if(fixed.changed&&logged++<12){
-         let host='partner';try{host=new URL(url).host}catch{}
-         console.info('[TD HLS] Playlist dinormalisasi',{type:context.type,kind:fixed.kind,target:fixed.target||undefined,host})
-        }
-       }else if(cached&&Date.now()-cached.at<15000){
-        response.data=cached.text;
-        if(cached.url)response.url=cached.url;
-        if(logged++<12)console.warn('[TD HLS] Respons playlist sementara tidak valid; memakai playlist valid terakhir.',{type:context.type})
-       }else if(this._tdAttempts<1){
-        this._tdAttempts++;
-        this._tdTimer=setTimeout(request,450);
-        return
-       }
+   const done=callbacks.onSuccess,key=playlistKey(context.url);
+   partnerDiagnostics.playlistRequests++;
+   super.load(context,config,{...callbacks,onSuccess:(response,stats,ctx,details)=>{
+    if(typeof response.data==='string'){
+     const fixed=repairPlaylist(response.data,context.url);
+     if(fixed&&/^\s*#EXTM3U/.test(fixed)){
+      const original=response.data.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trimStart();
+      if(fixed!==original&&logged++<1)console.info('[TrishaaDaily] Playlist dinormalisasi hanya jika TARGETDURATION memang tidak valid.');
+      lastGood.set(key,{text:fixed,at:Date.now()});badCount.set(key,0);partnerDiagnostics.validPlaylists++;response.data=fixed;
+     }else{
+      const entry=lastGood.get(key),bad=(badCount.get(key)||0)+1;badCount.set(key,bad);
+      // Reuse only a very recent valid playlist for a brief transient response; never loop stale media.
+      if(entry&&Date.now()-entry.at<5000&&bad<=1){
+       response.data=entry.text;
+       partnerDiagnostics.lastEvent='temporary-invalid-playlist-used-last-good';
+      }else{
+       partnerDiagnostics.lastEvent='playlist-response-not-valid-m3u8';
       }
-      callbacks.onSuccess(response,stats,ctx,details)
      }
-    })
-   };
-   request()
+    }
+    done(response,stats,ctx,details)
+   }});
   }
  }
 }
-function partnerDiagnostic(event,details={}){
- try{
-  const rows=window.__TD_PARTNER_DIAGNOSTICS__||(window.__TD_PARTNER_DIAGNOSTICS__=[]);
-  rows.push({at:new Date().toISOString(),event,...details});
-  if(rows.length>60)rows.splice(0,rows.length-60);
- }catch{}
-}
-window.TDPartnerDiagnostics=()=>((window.__TD_PARTNER_DIAGNOSTICS__||[]).slice(-40));
-function safePartnerUrl(raw){
- try{const u=new URL(raw,location.href);return u.origin+u.pathname}catch{return ''}
-}
+window.TDPartnerDiagnostics=()=>({
+ ...partnerDiagnostics,
+ server:partnerRoom?.server||partnerDiagnostics.server,
+ player:partnerRoom?.node?{currentTime:Number(partnerRoom.node.currentTime.toFixed(2)),readyState:partnerRoom.node.readyState,networkState:partnerRoom.node.networkState,paused:partnerRoom.node.paused,bufferedAhead:(()=>{const n=partnerRoom.node;for(let i=0;i<n.buffered.length;i++)if(n.buffered.start(i)<=n.currentTime+.2&&n.buffered.end(i)>n.currentTime)return Number((n.buffered.end(i)-n.currentTime).toFixed(2));return 0})()}:null,
+ note:'Output is sanitized; signed query parameters and play keys are not included.'
+});
+
 function partnerEstimate(){
  const net=navigator.connection;
- if(net?.saveData)return 420000;
- if(['2g','slow-2g'].includes(net?.effectiveType))return 380000;
- if(net?.effectiveType==='3g')return 700000;
- const down=Number(net?.downlink)||1.5;
- return Math.max(650000,Math.min(3200000,down*700000))
+ if(net?.saveData||['2g','slow-2g'].includes(net?.effectiveType))return 180000;
+ if(net?.effectiveType==='3g')return 470000;
+ return Math.max(250000,Math.min(2400000,(Number(net?.downlink)||1.6)*650000))
 }
+
 
 let partnerRoom=null;
 const dock=$('#partnerBar'),dPlay=$('#dockPlay'),dSound=$('#dockSound'),dFull=$('#dockFull');
@@ -777,7 +755,6 @@ function bindDock(v){
 
 function releasePartner(p){
  clearTimeout(p.retryTimer);p.retryTimer=null;
- clearInterval(p.healthTimer);p.healthTimer=null;
  p.abort?.abort();p.engine?.destroy();p.engine=null;
  $('#tdLevels').hidden=true;$('#tdResolution').onchange=null;
  if(p.node)p.node.onresize=p.node.onloadedmetadata=null;
@@ -795,7 +772,7 @@ function partnerScreen(d){
  const switching=deck.classList.contains('stageSoon')||!!partnerRoom;
  if(partnerRoom?.rev===d.revision)return;
  stop();
- const p=partnerRoom={rev:d.revision};
+ const p=partnerRoom={rev:d.revision,server:null,node:null};
  $('#tdTrace').hidden=!d.trace;$('#tdTrace').textContent=d.trace?'TD · '+d.trace:'';
  let preferred;
  $('#partnerBar').hidden=false;deck.classList.add('tdPartner');dockSync();
@@ -814,10 +791,10 @@ function partnerScreen(d){
 }
 async function startPartner(p,n,btn,automatic=false,attempt=0){
  if(p!==partnerRoom||btn.disabled)return;
+ p.server=String(n);partnerDiagnostics.server=String(n);partnerDiagnostics.source=n==='2'?'hls.everythingjkt48.com':n==='3'?'hls.everything48connect.my.id':'everythingjkt48.com';partnerDiagnostics.hlsVersion='1.6.13';partnerDiagnostics.startedAt=new Date().toISOString();partnerDiagnostics.lastError=null;partnerDiagnostics.lastEvent='starting';
  releasePartner(p);
  const abort=p.abort=new AbortController(),alive=()=>partnerRoom===p&&!abort.signal.aborted;
  const message=$('#partnerMessage'),box=$('#player'),label='Server '+n;
- let parseFailures=0,networkRecoveries=0,mediaRecoveries=0,lastTime=0,lastAdvance=Date.now(),watchdogRecoveries=0;
  for(const b of $('#partnerChoices').children){
   b.setAttribute('aria-pressed',String(b===btn));b.disabled=b===btn;b.style.opacity=b===btn?'0.65':'1'
  }
@@ -826,18 +803,6 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
   releasePartner(p);dockSync();btn.disabled=false;btn.style.opacity='1';
   box.hidden=true;black.hidden=false;black.textContent='Siaran belum bisa diputar';
   message.textContent=label+' · '+msg
- };
- const switchPrimary=reason=>{
-  if(!alive())return;
-  const primaryBtn=[...$('#partnerChoices').children].find(b=>b.dataset.server==='1');
-  if(n!=='1'&&primaryBtn){
-   const muted=p.node?.muted??automatic;
-   message.textContent=label+' · '+reason+' Beralih otomatis ke Server 1.';
-   black.hidden=false;black.textContent='Beralih ke server utama…';box.hidden=true;
-   for(const b of $('#partnerChoices').children){b.disabled=false;b.style.opacity='1'}
-   releasePartner(p);
-   p.retryTimer=setTimeout(()=>{if(partnerRoom===p)void startPartner(p,1,primaryBtn,muted,0)},650);
-  }else fail(reason+' Server utama belum bisa diputar. Tekan Perbarui untuk mencoba lagi.')
  };
  const read=async(url,options={})=>{
   const timer=new AbortController(),cancel=()=>timer.abort(),timeout=setTimeout(cancel,14000);
@@ -861,7 +826,6 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
   if(u.protocol!=='https:'||u.username||u.password||(strict&&u.origin!=='https://everythingjkt48.com'))throw Error('Alamat partner tidak dikenali.');
   return u.href
  };
- const play=()=>{if(alive())node.play().catch(()=>{if(alive())message.textContent=label+' · Tekan ▶ pada video.'})};
  try{
   black.hidden=false;black.textContent='Menghubungkan…';box.hidden=true;
   message.textContent=label+' · Menyiapkan siaran…';
@@ -879,132 +843,79 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
   const node=p.node=document.createElement('video');
   bindDock(node);node.playsInline=true;node.preload='auto';node.muted=automatic;
   node.setAttribute('controlslist','nodownload noremoteplayback');node.disablePictureInPicture=true;
-  node.onplaying=()=>{
-   if(alive()){
-    message.textContent=label+(node.muted?' · Ketuk ikon suara untuk mendengar':' · Sedang diputar');
-    lastTime=node.currentTime||0;lastAdvance=Date.now();watchdogRecoveries=0;metricStart()
-   }
-  };
-  node.onerror=()=>{
-   if(!alive())return;
-   partnerDiagnostic('video-element-error',{server:n,code:node.error?.code||0});
-   if(p.engine&&mediaRecoveries<2){
-    mediaRecoveries++;message.textContent=label+' · Memulihkan pemutar…';
-    try{p.engine.recoverMediaError();return}catch{}
-   }
-   if(n!=='1')switchPrimary('Video gagal diproses.');
-   else fail('Video gagal dimuat. Tekan Perbarui untuk mencoba lagi.')
-  };
-  node.addEventListener('waiting',()=>{
-   if(alive()&&!node.paused)message.textContent=label+' · Menyiapkan buffer…'
-  });
-  node.addEventListener('stalled',()=>{
-   if(alive()&&!node.paused)message.textContent=label+' · Menjaga koneksi video…'
-  });
-  node.addEventListener('timeupdate',()=>{
-   if(!alive())return;
-   const t=node.currentTime||0;
-   if(t>lastTime+.18){lastTime=t;lastAdvance=Date.now();watchdogRecoveries=0}
-  });
-  p.healthTimer=setInterval(()=>{
-   if(!alive()||node.paused||document.hidden)return;
-   const t=node.currentTime||0;
-   if(t>lastTime+.22){lastTime=t;lastAdvance=Date.now();watchdogRecoveries=0;return}
-   if(Date.now()-lastAdvance<13000)return;
-   if(p.engine&&watchdogRecoveries<2){
-    watchdogRecoveries++;lastAdvance=Date.now();
-    message.textContent=label+' · Memulihkan aliran video…';
-    try{
-     if(node.readyState<3)p.engine.startLoad(-1);
-     else p.engine.recoverMediaError()
-    }catch{}
-   }else if(n!=='1')switchPrimary('Pemutaran tersendat terlalu lama.');
-   else fail('Pemutaran terhenti. Tekan Perbarui untuk mencoba lagi.')
-  },4000);
-
-  const playlist=typeof info==='string'?info:info.playlist_url||info.hls_url||info.url||info.playback_url||info.m3u8;
+  node.onplaying=()=>{if(alive()){message.textContent=label+(node.muted?' · Ketuk ikon suara untuk mendengar':' · Sedang diputar');metricStart()}};
+  node.onerror=()=>fail('Video gagal dimuat. Coba lagi atau pilih server lain.');
   const native=node.canPlayType('application/vnd.apple.mpegurl');
+  const playlist=typeof info==='string'?info:info.playlist_url||info.hls_url||info.url||info.playback_url||info.m3u8;
   const fallback=native&&(info.native_playlist_url||(!signed&&!info.play_key&&playlist));
   const H=playlist&&(!signed||info.play_key)?await loadHls():null;
   if(!alive())return;
   box.replaceChildren(node);black.hidden=true;box.hidden=false;
+  const play=()=>{if(alive())node.play().catch(()=>{if(alive())message.textContent=label+' · Tekan ▶ pada video.'})};
   const useNative=()=>{
-   const previous=p.engine;p.engine=null;previous?.destroy();
-   node.onerror=()=>{if(alive())fail('Pemutar bawaan gagal. Pilih server lain.')};
+   const previous=p.engine;p.engine=null;
+   node.onerror=null;previous?.destroy();
+   node.onerror=()=>fail('Pemutar bawaan gagal. Pilih server lain.');
    partnerQuality(p,null,null,alive);
    node.src=checked(fallback,base);play()
   };
   if(H?.isSupported()){
    if(signed&&!info.play_key)throw Error('Kunci sesi tidak tersedia.');
-   const src=checked(playlist,base),PlaylistLoader=safePlaylistLoader(H);
-   const makeEngine=()=>{
-    if(!alive())return null;
-    const h=p.engine=new H({
-     lowLatencyMode:false,startLevel:-1,abrEwmaDefaultEstimate:partnerEstimate(),
-     abrBandWidthFactor:0.78,abrBandWidthUpFactor:0.62,
-     maxBufferLength:22,maxMaxBufferLength:44,maxBufferSize:48*1024*1024,backBufferLength:14,
-     liveSyncDurationCount:3,liveMaxLatencyDurationCount:9,maxLiveSyncPlaybackRate:1.05,
-     maxBufferHole:0.5,maxFragLookUpTolerance:0.25,appendErrorMaxRetry:4,
-     capLevelToPlayerSize:true,manifestLoadingTimeOut:16000,manifestLoadingMaxRetry:3,
-     manifestLoadingRetryDelay:500,manifestLoadingMaxRetryTimeout:5000,
-     levelLoadingTimeOut:16000,levelLoadingRetryDelay:650,levelLoadingMaxRetryTimeout:6500,
-     fragLoadingTimeOut:22000,fragLoadingMaxRetry:4,fragLoadingRetryDelay:700,
-     fragLoadingMaxRetryTimeout:8000,pLoader:PlaylistLoader,
-     xhrSetup(xhr,url){
-      if(info.play_key&&new URL(url,src).origin===new URL(src).origin)xhr.setRequestHeader('X-Play-Key',info.play_key)
+   const src=checked(playlist,base);
+   const h=p.engine=new H({startLevel:-1,abrEwmaDefaultEstimate:partnerEstimate(),abrBandWidthFactor:0.9,abrBandWidthUpFactor:0.75,
+    maxBufferLength:24,maxMaxBufferLength:48,maxBufferSize:48*1024*1024,backBufferLength:10,liveSyncDurationCount:3,liveMaxLatencyDurationCount:8,pLoader:safePlaylistLoader(H),
+    xhrSetup(xhr,url){
+     if(info.play_key&&new URL(url,src).origin===new URL(src).origin)xhr.setRequestHeader('X-Play-Key',info.play_key)
+    }});
+   partnerQuality(p,h,H,alive);
+   h.on(H.Events.ERROR,(_,e)=>{
+    if(!alive()||p.engine!==h)return;
+    if(!e.fatal){
+     if(['bufferStalledError','fragLoadError','levelLoadError','fragParsingError'].includes(e.details)){
+      partnerDiagnostics.lastEvent={details:String(e.details),reason:String(e.reason||'').slice(0,120),at:new Date().toISOString()};
      }
-    });
-    partnerQuality(p,h,H,alive);
-    h.on(H.Events.ERROR,(_,e)=>{
-     if(!alive()||p.engine!==h)return;
+     return;
+    }
+    if(e.details==='levelParsingError'){
      const status=Number(e.response?.code||e.networkDetails?.status||0);
      const reason=String(e.reason||e.error?.message||'');
-     const parsing=/levelParsingError|manifestParsingError/i.test(String(e.details||''));
-     partnerDiagnostic('hls-error',{
-      server:n,type:String(e.type||''),details:String(e.details||''),fatal:!!e.fatal,
-      status,reason:reason.slice(0,180),url:safePartnerUrl(e.url||src)
-     });
-     if(parsing){
-      if(n==='2'||n==='3'){
-       if(status===401||status===403){switchPrimary('Akses server alternatif ditolak.');return}
-       if(parseFailures<2){
-        parseFailures++;
-        message.textContent=label+' · Menyesuaikan playlist ('+parseFailures+'/2)…';
-        const old=p.engine;p.engine=null;old?.destroy();
-        clearTimeout(p.retryTimer);
-        p.retryTimer=setTimeout(()=>{if(alive())makeEngine()},650*parseFailures);
-        return
-       }
-       switchPrimary('Playlist server alternatif tidak stabil.');
-      }else fail('Playlist server utama tidak valid. Tekan Perbarui untuk mencoba lagi.');
-      return
+     partnerDiagnostics.lastError={server:String(n),details:String(e.details),reason:reason.slice(0,180),httpStatus:status||null,at:new Date().toISOString()};
+     const tag=/target.?duration/i.test(reason)?'Format durasi playlist':
+      /no segments|empty playlist/i.test(reason)?'Playlist belum berisi segmen':
+      /extm3u|delimiter/i.test(reason)?'Format playlist':'Playlist gagal dibaca';
+     const muted=node.muted;
+     p.parseErrors=(p.parseErrors||0)+1;
+     // First recover inside the same HLS instance. Restarting the whole partner session
+     // on every playlist parse error caused black screens and unnecessary re-auth/session churn.
+     if(p.parseErrors<=2&&p.engine===h&&status!==401&&status!==403){
+      message.textContent=label+' · Memulihkan playlist tanpa memulai ulang sesi…';
+      p.retryTimer=setTimeout(()=>{if(alive()&&p.engine===h){try{h.stopLoad();h.startLoad(-1)}catch{}}},900);
+      return;
      }
-     if(!e.fatal)return;
-     if(e.type==='mediaError'&&mediaRecoveries<2){
-      mediaRecoveries++;message.textContent=label+' · Memulihkan decoder…';
-      try{h.recoverMediaError();return}catch{}
+     const primaryBtn=[...$('#partnerChoices').children].find(b=>b.dataset.server==='1');
+     if(n!=='1'&&primaryBtn){
+      releasePartner(p);box.hidden=true;black.hidden=false;black.textContent='Beralih ke server utama…';
+      message.textContent=label+' · '+tag+' · Server alternatif gagal dipulihkan. Beralih ke Server 1.';
+      for(const b of $('#partnerChoices').children){b.disabled=false;b.style.opacity='1'}
+      p.retryTimer=setTimeout(()=>{if(partnerRoom===p)void startPartner(p,1,primaryBtn,muted,0)},700);
+      return;
      }
-     if(e.type==='networkError'&&networkRecoveries<2){
-      networkRecoveries++;message.textContent=label+' · Menyambungkan ulang…';
-      try{h.stopLoad()}catch{}
-      clearTimeout(p.retryTimer);
-      p.retryTimer=setTimeout(()=>{if(alive()&&p.engine===h)try{h.startLoad(-1)}catch{}},550*networkRecoveries);
-      return
-     }
-     if(fallback&&!node.videoHeight){useNative();return}
-     if(n!=='1')switchPrimary('Koneksi pemutar alternatif terputus.');
-     else fail('HLS '+e.details+' · Tekan Perbarui untuk mencoba lagi.')
-    });
-    h.on(H.Events.MANIFEST_PARSED,()=>{
-     if(p.engine===h){
-      message.textContent=label+' · Playlist siap, memuat video…';
-      play()
-     }
-    });
-    h.loadSource(src);h.attachMedia(node);
-    return h
-   };
-   makeEngine()
+     fail(tag+'. Coba Perbarui atau pilih server lain.');return;
+    }
+    if(fallback&&!node.videoHeight){useNative();return}
+    fail('HLS '+e.details+' · Coba server lain atau buka sesi baru.')
+   });
+   h.on(H.Events.MANIFEST_PARSED,()=>{if(p.engine===h){partnerDiagnostics.lastEvent='manifest-parsed';play()}});
+   h.on(H.Events.LEVEL_LOADED,(_,data)=>{
+    if(p.engine!==h)return;
+    p.parseErrors=0;
+    partnerDiagnostics.lastEvent='level-loaded';
+    const details=data?.details||{};
+    if(details.targetduration)partnerDiagnostics.lastPlaylist={...(partnerDiagnostics.lastPlaylist||{}),hlsTargetDuration:details.targetduration,level:details.level,live:!!details.live,fragments:details.fragments?.length||0};
+   });
+   h.on(H.Events.FRAG_BUFFERED,(_,data)=>{if(p.engine===h)partnerDiagnostics.lastEvent={type:'fragment-buffered',sn:data?.frag?.sn??null,at:new Date().toISOString()}});
+   for(const ev of ['waiting','stalled','playing','canplay'])node.addEventListener(ev,()=>{if(alive())partnerDiagnostics.lastEvent={type:'video-'+ev,currentTime:Number(node.currentTime.toFixed(2)),readyState:node.readyState,at:new Date().toISOString()}});
+   h.loadSource(src);h.attachMedia(node)
   }else if(fallback){
    useNative()
   }else throw Error('Pemutar HLS tidak tersedia. Coba Chrome atau Safari terbaru.');
