@@ -182,7 +182,7 @@
    }catch(e){if(!failures++)console.warn('[Pengumuman] Cek SQL atau koneksi.',e.message)}
    finally{
      clearTimeout(timeout);inFlight=false;
-     if(!document.hidden)taskTimer=setTimeout(poll,Math.min(60000,5000*2**Math.min(failures,4)))
+     if(!document.hidden)taskTimer=setTimeout(poll,Math.min(60000,(piko?20000:9000)*2**Math.min(failures,4)+Math.random()*1500))
    }
  }
  document.addEventListener('visibilitychange',()=>{

@@ -179,7 +179,7 @@ function spinLoop(){
   if(!auto||document.hidden||tab!=='draw')return autoStop()
   if(lock||busy)return spinLoop()
   playMove({op:'roll',auto:true,stop:[...stops]})
- },Math.max(145,255-(performance.now()-lastStart)))
+ },Math.max(180,1300-(performance.now()-lastStart)))
 }
 const waitRoll=ms=>new Promise(done=>window.setTimeout(done,ms))
 function paintRoll(cards){
@@ -344,7 +344,7 @@ async function board(){
    const next=await api('board')
    if(JSON.stringify(next.result)!==JSON.stringify(b.result)){Object.assign(b,next);render()}
   }catch{}finally{loadingBoard=false}
- },15000)
+ },35000)
  window.addEventListener('pagehide',()=>clearInterval(monitor),{once:true})
 }
 
@@ -819,7 +819,7 @@ async function playMove(m){
     for(const cards of frames){
      if(!auto||document.hidden)break
      paintRoll(cards)
-     await waitRoll(165)
+     await waitRoll(235)
     }
     const rest=(m.auto?170:200)-(performance.now()-start)
     if(rest>0)await waitRoll(rest)
@@ -918,14 +918,31 @@ document.getElementById('theme').onclick=()=>{
  const val=document.documentElement.dataset.theme==='dark'?'light':'dark'
  localStorage.setItem('td-play-theme',val);document.documentElement.dataset.theme=val;theme()
 }
+async function timed(promise,ms=12000){
+ let timer
+ try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Server belum merespons. Periksa koneksi atau status layanan.')),ms)})])}
+ finally{clearTimeout(timer)}
+}
+async function pikoFetch(url,options){
+ const ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),16000)
+ try{
+  const res=await fetch(url,{...options,signal:ctrl.signal})
+  if(res.status>=500||res.status===429){
+   const code=(res.headers?.get?.('x-vercel-error')||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60)
+   throw Object.assign(Error('Layanan Piko belum tersedia (HTTP '+res.status+' '+code+'). Tunggu sebentar sebelum mencoba lagi.'),{status:res.status})
+  }
+  return res
+ }catch(e){if(e.name==='AbortError')throw Error('Server tidak merespons dalam 16 detik. Periksa progres sebelum mengulang aksi.');throw e}
+ finally{clearTimeout(t)}
+}
 async function adminGame(){
  main.innerHTML='<div class="box narrow">Memeriksa sesi admin…</div>'
  if(!window.supabase||!window.SB_URL||!window.SB_ANON){main.textContent='Koneksi ke login admin belum tersedia. Cek config.js dan koneksi internet.';return}
  const sb=window.supabase.createClient(window.SB_URL,window.SB_ANON)
  async function checkAdmin(){
-  const {data:{session}}=await sb.auth.getSession()
+  const {data:{session}}=await timed(sb.auth.getSession())
   if(session){
-   const r=await fetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'owner'})})
+   const r=await pikoFetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'owner'})})
    if(r.ok)return dashboard(sb)
    main.innerHTML=`<div class="box stack narrow"><span class="tag">TrishaaDaily Playland</span><h1>${r.ok?'Admin Game':'Akses ditolak'}</h1><p>${r.ok?'Login pemilik terverifikasi. Fitur pengelolaan game akan hadir di tahap berikutnya.':'Gunakan akun pemilik yang sama dengan panel utama.'}</p><a href="/piko">Ke Playland →</a><button id="adminOut">Keluar dari sesi admin</button></div>`
    $('adminOut').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()}
@@ -934,7 +951,10 @@ async function adminGame(){
    $('signin').onsubmit=e=>{e.preventDefault();task(async()=>{const {error}=await sb.auth.signInWithPassword(Object.fromEntries(new FormData($('signin'))));if(error)throw Error('Login admin gagal. Cek akun dan koneksi.');await checkAdmin()})}
   }
  }
- await checkAdmin()
+ try{await checkAdmin()}catch(e){
+  main.innerHTML='<div class="box narrow stack"><h2>Admin Game belum termuat</h2><p>'+esc(e.message)+'</p><button id="retryAdmin">Coba lagi</button></div>'
+  $('retryAdmin').onclick=()=>task(adminGame)
+ }
 }
 
 
@@ -954,7 +974,7 @@ async function task(fn){
  finally{main.inert=false;busy=false}
 }
 async function api(action,data={},route='piko'){
- const res=await fetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','x-td':'1'},body:JSON.stringify({action,...data,...(route==='piko'&&action!=='me'?{account:me.name}:{})})})
+ const res=await pikoFetch('/api/'+route,{method:'POST',headers:{'Content-Type':'application/json','x-td':'1'},body:JSON.stringify({action,...data,...(route==='piko'&&action!=='me'?{account:me.name}:{})})})
  const r=await res.json().catch(()=>({error:'Periksa koneksi dan API.'}))
  if(!res.ok||r.error)throw Object.assign(Error(r.error||'Gagal terhubung'),{status:res.status})
  return r
@@ -1060,9 +1080,9 @@ async function sela(){
 }
 async function dashboard(sb){
  const call=async(op,data={})=>{
-  const {data:{session}}=await sb.auth.getSession()
+  const {data:{session}}=await timed(sb.auth.getSession())
   if(!session)throw Error('Login lagi sebagai admin.')
-  const r=await fetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'owner',op,...data})})
+  const r=await pikoFetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'owner',op,...data})})
   const out=await r.json()
   if(!r.ok)throw Error(out.error||'Akses ditolak.')
   return out
@@ -1089,6 +1109,7 @@ async function dashboard(sb){
   })}
  }
  async function profile(){
+  cfg=await call('config');catalogue()
   const account=chosen,p=await call('profile',{target:account}),s=p.state
   if(account!==chosen||!$('info'))return
   const owned=s?.owned||[],rollIndex=s?.indexes?.roll||{},known=new Set([...Object.keys(rollIndex).filter(id=>(Number(rollIndex[id])||0)>0),...owned.filter(c=>!c.custom&&ids.includes(c.member)).map(c=>c.member)])
@@ -1206,7 +1227,7 @@ async function dashboard(sb){
    }
    $('findShow').oninput=filter;filter();return
   }
-  cfg=await call('config');catalogue()
+  if(view!=='Pemain'&&view!=='Log'){cfg=await call('config');catalogue()}
   if(view==='Pemain'||view==='Log'){
    const {users,log}=await call('users',{query,skip})
    if(view==='Log'){desk.innerHTML='<h2>10 aksi terakhir</h2>'+(log||[]).map(l=>`<p>${new Date(l.stamp).toLocaleString('id-ID')} · ${esc(l.op)} · ${esc(l.target||'')} ${l.delta??''}</p>`).join('');return}
@@ -1472,6 +1493,7 @@ function flash(msg,kind){
  feed.append(el)
  setTimeout(()=>el.remove(),kind==='admin'?12000:5500)
 }
+let retryNewsAt=0,newsFailures=0
 let newsCursor=0,liveNews=false,reading=false,again=false,lastNews=0,newsTimer,newsStarted=false
 const received=new Map(),pendingRoll=[]
 function drainRoll(){
@@ -1514,11 +1536,15 @@ async function readNews(){
    if(items.length<100||items.at(-1).id<=cursor)break
    cursor=items.at(-1).id
   }
- }catch{lastNews=0}finally{reading=false;if(again){again=false;wakeNews()}}
+  newsFailures=0;retryNewsAt=0
+ }catch{
+  lastNews=Date.now()
+  retryNewsAt=lastNews+Math.min(90000,5000*2**Math.min(5,newsFailures++))+Math.random()*2000
+ }finally{reading=false;if(again){again=false;wakeNews()}}
 }
 function wakeNews(){
- if(newsTimer||document.hidden)return
- newsTimer=setTimeout(()=>{newsTimer=null;readNews()},Math.max(50,550-(Date.now()-lastNews)))
+ if(newsTimer||document.hidden||Date.now()<retryNewsAt)return
+ newsTimer=setTimeout(()=>{newsTimer=null;readNews()},Math.max(100,2800-(Date.now()-lastNews))+Math.random()*500)
 }
 function startNews(){
  if(newsStarted||localMode||page==='admingame')return
@@ -1526,14 +1552,14 @@ function startNews(){
  document.addEventListener('visibilitychange',wakeNews)
  window.addEventListener('online',wakeNews)
  window.addEventListener('focus',wakeNews)
- setInterval(()=>{if(Date.now()-lastNews>=(liveNews?5000:1400))wakeNews()},500)
+ setInterval(()=>{if(Date.now()-lastNews>=(liveNews?23000:12500))wakeNews()},500)
  wakeNews()
  function connect(){
   if(!window.SB_URL||!window.SB_ANON||!window.supabase)return
   try{
    const client=window.supabase.createClient(window.SB_URL,window.SB_ANON,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
    client.channel('piko-notices-v1').on('postgres_changes',{event:'UPDATE',schema:'public',table:'td_piko_signal'},wakeNews)
-   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'piko_feed_tick'},()=>{window.dispatchEvent(new Event('pikoTick'));wakeNews()})
+   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'piko_feed_tick'},()=>{if(page==='cardnews')window.dispatchEvent(new Event('pikoTick'));if(Date.now()-lastNews>8500)wakeNews()})
    .subscribe(status=>{liveNews=status==='SUBSCRIBED';if(liveNews)wakeNews()})
   }catch{liveNews=false}
  }
@@ -1547,12 +1573,12 @@ function startNews(){
 
 
 async function pulse(){
- if(localMode||!me?.u||document.hidden||polling||busy)return
+ if(localMode||!me?.u||document.hidden||polling||busy||!['piko','roll','brewek','tebak','puzzle','bintang'].includes(page))return
  polling=true
  try{
   const r=await api('pulse',{after})
   showNews(r.news||[])
-  const refresh=!synced||version!==r.version
+  const refresh=version!==r.version&&['roll','brewek','piko'].includes(page)
   if(refresh){
    const next=await api('config')
    const changed=synced&&JSON.stringify(cfg.cards)!==JSON.stringify(next.cards)
@@ -1583,7 +1609,7 @@ async function pulse(){
   if(page==='bintang'&&(dirty||Date.now()-lastShop>30000))await shop()
  }catch{}finally{polling=false}
 }
-if(!localMode&&page!=='admingame'){setInterval(pulse,6000);window.addEventListener('focus',pulse)}
+if(!localMode&&page!=='admingame'){setInterval(pulse,22000+Math.random()*3000);window.addEventListener('focus',pulse)}
 function packMarkup(g){
  return `<div class="envelope" id="envelope">
  <div class="pull">${artCard({member:g.member,rank:personFor(g.member).rank??0})}</div>
@@ -2464,14 +2490,15 @@ async function communityChat(){
    <p>${esc(x.body)}</p><button class="replyBtn" data-reply>↩ Balas</button></div></article>`).join('')
   if(html!==last){const near=feed.scrollHeight-feed.scrollTop-feed.clientHeight<100;feed.innerHTML=html||'<p class="muted">Belum ada pesan. Jadilah yang pertama menyapa!</p>';if(near)feed.scrollTop=feed.scrollHeight;last=html}
  }
- const load=async()=>{try{const r=await api('chatList');render(r.items||[])}catch(e){if(!last)feed.textContent=e.message}}
+ let seq=0,chatBusy=false
+ const load=async()=>{const n=++seq;chatBusy=true;try{const r=await api('chatList');if(n===seq)render(r.items||[])}catch(e){if(!last)feed.textContent=e.message}finally{if(n===seq)chatBusy=false}}
  await load()
  form.onsubmit=e=>{e.preventDefault();task(async()=>{
   const body=form.elements.body.value.trim();if(!body)return
   await api('chatSend',{body,replyTo});reply(null);form.reset();await load();feed.scrollTop=feed.scrollHeight
  })}
- const refresh=()=>{if(!document.hidden&&!busy)load()}
- const poll=setInterval(refresh,2800)
+ const refresh=()=>{if(!document.hidden&&!busy&&!chatBusy)load()}
+ const poll=setInterval(refresh,6500+Math.random()*800)
  window.addEventListener('pagehide',()=>clearInterval(poll),{once:true})
 }
 async function showcasePage(){
@@ -2506,11 +2533,14 @@ async function cardNewsPage(){
    <div class="cardNewsCard">${artCard({member:x.member,rank:x.rank,custom:x.custom})}<div><small>BERHASIL MENDAPATKAN</small><h2>${esc(x.custom?.name||personFor(x.member).name)}</h2><b>${esc(x.custom?.label||ranks[x.rank])}</b><p>${x.rank===9?'Ultra':x.rank===8?'SS':x.rank===7?'Ayo Senyumlah':x.rank===6?'Secret':'Kartu langka'} · OshiRoll</p></div></div>
   </article>`).join('')||'<div class="void">Belum ada kabar kartu langka. Semoga drop pertamamu segera muncul!</div>'
   latest=items[0]?.id||0;watchPhotos()
- }catch(e){if(!latest)feed.textContent=e.message}finally{loading=false;if(again){again=false;setTimeout(updateFeed,500)}}
+ }catch(e){if(!latest)feed.textContent=e.message}finally{loading=false;if(again){again=false;setTimeout(updateFeed,3500)}}
  }
- window.addEventListener('pikoTick',updateFeed)
+ let queued
+ window.addEventListener('pikoTick',()=>{
+  if(!queued&&!document.hidden)queued=setTimeout(()=>{queued=null;updateFeed()},3500+Math.random()*900)
+ })
  document.addEventListener('visibilitychange',updateFeed)
- const tick=setInterval(updateFeed,4000)
+ const tick=setInterval(updateFeed,16000+Math.random()*2000)
  window.addEventListener('pagehide',()=>clearInterval(tick),{once:true})
  await updateFeed()
 }
@@ -2579,7 +2609,8 @@ async function ayoPage(){
 async function init(){
  try{
   me=await api('me')
-  profileMeta=me.u?await api('profileMeta').catch(()=>null):null
+  profileMeta=null
+  if(me.u&&page==='piko')profileMeta=await api('profileMeta').catch(()=>null)
   if(page!=='piko'&&typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('td-account-updated'))
   $('out').hidden=!me.name
   const avatar=$('tdAvatar')
@@ -2594,8 +2625,8 @@ async function init(){
   }
   if(me.name&&!document.getElementById('pikoProfileLink')?.href&&$('out').insertAdjacentHTML)$('out').insertAdjacentHTML('beforebegin','<a id="pikoProfileLink" href="/profil?dari=piko">Profil</a>')
   if(!me.u)return gate()
-  if(!localMode){cfg=await api('config');catalogue()}
-  applyData(me.u.games.studio,me.now);if(!localMode){trackEvent();if(document.head)startNews();setTimeout(pulse,500)}
+  if(!localMode&&['roll','brewek','piko'].includes(page)){cfg=await api('config');catalogue()}
+  applyData(me.u.games.studio,me.now);if(!localMode){trackEvent();if(document.head)startNews();setTimeout(pulse,7500+Math.random()*3500)}
   if(page==='rimba')return adventure()
  if(page==='leaderboard')return await board()
  if(page==='roll'){

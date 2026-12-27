@@ -12,11 +12,12 @@
    if(res.status===401&&watching)stopped=true;
   }catch{}finally{clearTimeout(timeout);pending=false;if(again){again=false;ping(true)}}
  }
- const resume=()=>{if(!document.hidden)ping(true)};
- for(const event of ['online','focus','td:login'])window.addEventListener(event,resume);
+ window.addEventListener('td:login',()=>ping(true));
+ const resume=()=>{if(!document.hidden)ping()};
+ for(const event of ['online','focus'])window.addEventListener(event,resume);
  window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
  document.addEventListener('visibilitychange',resume);
  if(!watching)ping();
  else window.addEventListener('td:monitor-needed',()=>ping(true));
- setInterval(()=>ping(),12000)
+ setInterval(()=>ping(),watching?12000:26000+Math.random()*2000)
 })();
