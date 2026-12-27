@@ -28,7 +28,8 @@ function applyData(data,now){
 }
 function dayReady(state){return quests.filter(([k,n],i)=>state.progress[k]>=n&&!state.claimed.includes(i)).length}
 function banner(){
- return `<div class="balance">${rankChip(s.ladder)}<span>${coin} <b>${money(s.cash)}</b></span><span>+${money(totalRate(s)*boostAt(cfg,time()).income)}/dtk</span><a href="/bintang">★ ${me.u.balance}</a></div>`
+ const member=me.membership?'<span class="tdTag tdMember">✦ MEMBER</span>':'';
+ return `<div class="balance">${rankChip(s.ladder)}${member}<span>${coin} <b>${money(s.cash)}</b></span><span>+${money(totalRate(s)*boostAt(cfg,time()).income)}/dtk</span><a href="/bintang">★ ${me.u.balance}</a></div>`
 }
 let catalog=false,tier=-1,preview=null
 const fixedSet=pool.some(o=>o.rank!==undefined)

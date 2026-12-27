@@ -38,7 +38,7 @@ function render(){
   }
   cell(r.name||r.label,tab==='online'?(r.blocked?'Diblokir':r.watching?'Ruang nonton':'Menjelajah'):'');
   if(tab==='online'){
-   cell(r.email?(full?r.email:'••••'):'—');cell(r.account?'Viewer':'Tamu');cell(r.title,r.page);cell(r.device);
+   cell(r.email?(full?r.email:'••••'):'—');const role=cell(r.account?'Viewer':'Tamu');if(r.member)role.append(el('span','MEMBER','memberTag'));cell(r.title,r.page);cell(r.device);
    cell(r.ip?(full?r.ip:'••••'):'—');cell(r.age+' dtk lalu','','good');
    const actions=cell(' ');if(r.account)actions.append(action(r,'kick','Putus sesi'));
    if(!r.blocked)actions.append(action(r,'block','Blokir'))

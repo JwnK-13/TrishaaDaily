@@ -43,11 +43,63 @@ async function profiles(b){
  const rows=await db('td_viewers?select='+profileFields+query+'&order=username.asc&offset='+offset+'&limit=13');
  return {items:rows.slice(0,12),more:rows.length>12}
 }
+
+async function membershipFor(viewer){
+ if(!viewer)return null;
+ const [row]=await db('td_memberships?viewer=eq.'+enc(String(viewer))+'&active=is.true&expires_at=gt.'+enc(iso())+'&select=starts_at,expires_at&limit=1');
+ return row||null;
+}
+async function adminMembershipList(b={}){
+ const rows=await db('td_memberships?select=viewer,starts_at,expires_at,active,updated_at&order=updated_at.desc&limit=1000');
+ const ids=[...new Set(rows.map(x=>x.viewer).filter(x=>/^[a-f0-9-]{36}$/i.test(x)))],people=new Map();
+ for(let i=0;i<ids.length;i+=80){
+  const part=ids.slice(i,i+80);
+  if(!part.length)continue;
+  const users=await db('td_viewers?select=id,username,td_uid,td_email,td_photo&id=in.('+part.join(',')+')');
+  users.forEach(x=>people.set(x.id,x));
+ }
+ const q=String(b.q||'').trim().toLowerCase().replace(/^@/,'');
+ const items=rows.map(r=>({...r,user:people.get(r.viewer)||null,currentlyActive:!!r.active&&Date.parse(r.expires_at)>Date.now()}))
+  .filter(r=>r.user&&( !q || [r.user.username,r.user.td_email,r.user.td_uid].some(v=>String(v||'').toLowerCase().includes(q))));
+ return {items:items.slice(0,300)};
+}
+async function adminMembershipActivate(b){
+ const target=String(b.target||'').trim().toLowerCase();
+ ensure(target.length>=3&&target.length<=254,'Masukkan username atau email yang terdaftar.');
+ let viewer;
+ if(target.includes('@')){
+  const email=mail(target);
+  [viewer]=await db('td_viewers?select=id,username,td_email,td_uid&td_email=eq.'+enc(email)+'&limit=1');
+ }else{
+  ensure(/^[a-z0-9_]{3,24}$/.test(target),'Username tidak valid.');
+  [viewer]=await db('td_viewers?select=id,username,td_email,td_uid&username=eq.'+enc(target)+'&limit=1');
+ }
+ ensure(viewer,'Akun tidak ditemukan. Periksa username atau email.',404);
+ const days=Number(b.days);
+ ensure(Number.isSafeInteger(days)&&[7,30,90,180,365].includes(days),'Pilih durasi membership yang tersedia.');
+ const [old]=await db('td_memberships?viewer=eq.'+enc(viewer.id)+'&select=starts_at,expires_at,active&limit=1');
+ const now=Date.now(),oldExpiry=Date.parse(old?.expires_at||'');
+ const extending=!!old?.active&&Number.isFinite(oldExpiry)&&oldExpiry>now;
+ const starts_at=extending?old.starts_at:new Date(now).toISOString();
+ const expires_at=new Date((extending?oldExpiry:now)+days*86400000).toISOString();
+ const [saved]=await db('td_memberships?on_conflict=viewer','POST',{
+  viewer:viewer.id,starts_at,expires_at,active:true,updated_at:new Date().toISOString(),updated_by:E.ADMIN_USER_ID
+ },'resolution=merge-duplicates,return=representation');
+ return {membership:saved,user:viewer,extended:extending};
+}
+async function adminMembershipRevoke(b){
+ const viewer=String(b.viewer||'');
+ ensure(/^[a-f0-9-]{36}$/i.test(viewer),'Akun membership tidak valid.');
+ const rows=await db('td_memberships?viewer=eq.'+enc(viewer)+'&active=is.true','PATCH',{active:false,updated_at:new Date().toISOString(),updated_by:E.ADMIN_USER_ID});
+ ensure(rows.length,'Membership tidak aktif atau sudah dicabut.',404);
+ return {ok:true};
+}
 async function viewerProfile(a,b,s,limit){
  ensure(s,'Masuk dulu untuk membuka profil.',401);
  const path='td_viewers?id=eq.'+enc(s.viewer);
  if(a==='profile.get'){
-  const [row]=await db(path+'&select='+profileFields+',td_recovery_until');return row
+  const [row]=await db(path+'&select='+profileFields+',td_recovery_until');
+  return {...row,membership:await membershipFor(s.viewer)}
  }
  await limit('profile:'+s.viewer,25);
  ensure(b.account===s.td_viewers.username,'Akun berubah. Muat ulang halaman.',409);
@@ -60,7 +112,7 @@ async function viewerProfile(a,b,s,limit){
    patch.td_photo=b.photo
   }
   const [row]=await db(path+'&select='+profileFields+',td_recovery_until','PATCH',patch);
-  return row
+  return {...row,membership:await membershipFor(s.viewer)}
  }
  ensure(a==='profile.code'&&typeof b.password==='string'&&b.password.length<=128,'Masukkan password akun.');
  await limit('profileCode:'+s.viewer,6);
@@ -280,7 +332,9 @@ const chatOk=new Map();let rolesMemo={t:0,v:{}};
 async function chatRoles(fresh=false){
  if(!fresh&&rolesMemo.t>Date.now())return rolesMemo.v;
  const m={admin:{k:'owner',l:'',c:''}};
- for(const r of await db('td_roles?select=viewer,kind,label,color&limit=500'))m[uid(r.viewer)]={k:r.kind,l:r.label||'',c:r.color||''};
+ for(const r of await db('td_roles?select=viewer,kind,label,color&limit=500'))m[uid(r.viewer)]={...(m[uid(r.viewer)]||{}),k:r.kind,l:r.label||'',c:r.color||''};
+ const members=await db('td_memberships?select=viewer&active=is.true&expires_at=gt.'+enc(iso())+'&limit=1000');
+ for(const r of members){const k=uid(r.viewer);m[k]={...(m[k]||{}),member:true}}
  rolesMemo={t:Date.now()+(fresh?0:5000),v:m};return m;
 }
 async function chatAccess(viewer,eid){
@@ -289,8 +343,10 @@ async function chatAccess(viewer,eid){
  ensure(!ev.free,'Live chat hanya untuk acara dengan token.',403);
  const k=viewer+eid;
  if(!(chatOk.get(k)>Date.now())){
-  const [pass]=await db('td_passes?event_id=eq.'+eid+'&viewer=eq.'+viewer+'&revoked=is.false&select=id&limit=1');
-  ensure(pass,'Akses acara ini tidak aktif.',403);
+  if(!await membershipFor(viewer)){
+   const [pass]=await db('td_passes?event_id=eq.'+eid+'&viewer=eq.'+viewer+'&revoked=is.false&select=id&limit=1');
+   ensure(pass,'Akses acara ini tidak aktif.',403);
+  }
   if(chatOk.size>3000)chatOk.clear();
   chatOk.set(k,Date.now()+20000);
  }
@@ -378,6 +434,7 @@ async function getReplay(eid,onlyActive=true){
 async function accessFor(ev,viewer){
  if(ev.free)return;
  ensure(viewer,'Silakan masuk lagi.',401);
+ if(await membershipFor(viewer))return;
  const [pass]=await db('td_passes?event_id=eq.'+ev.id+'&viewer=eq.'+viewer+'&revoked=is.false&select=id&limit=1');
  ensure(pass,'Akses acara ini tidak aktif.',403)
 }
@@ -455,12 +512,13 @@ async function feedbackList(b,viewer){
  return {items:rows.slice(0,12),more:rows.length>12}
 }
 async function feedbackEvents(viewer){
- const [events,passes]=await Promise.all([
+ const [events,passes,member]=await Promise.all([
   db('td_events?select=id,title,free&order=starts.desc&limit=1000'),
-  db('td_passes?viewer=eq.'+viewer+'&revoked=is.false&select=event_id')
+  db('td_passes?viewer=eq.'+viewer+'&revoked=is.false&select=event_id'),
+  membershipFor(viewer)
  ]);
  const ids=new Set(passes.map(p=>p.event_id));
- return events.filter(e=>e.free||ids.has(e.id)).map(({id,title})=>({id,title}))
+ return events.filter(e=>e.free||member||ids.has(e.id)).map(({id,title})=>({id,title}))
 }
 async function adminFeedback(a,b){
  if(a==='admin.feedback.list')return feedbackList(b,null);
@@ -561,6 +619,9 @@ async function run(req,res){
  if(a.startsWith('admin.')){
   await admin(req);
   if(a==='admin.profiles')return profiles(b);
+  if(a==='admin.membership.list')return adminMembershipList(b);
+  if(a==='admin.membership.activate')return adminMembershipActivate(b);
+  if(a==='admin.membership.revoke')return adminMembershipRevoke(b);
   if(a==='admin.monitor'){
    ensure(['list','kick','block','unblock'].includes(b.op));
    if(b.op==='block')ensure([15,60,1440].includes(b.minutes));
@@ -569,13 +630,17 @@ async function run(req,res){
     const names=[...new Set(report.online.filter(r=>r.account&&/^[a-z0-9_]{3,24}$/.test(r.name)).map(r=>r.name))];
     const people=new Map();
     for(let i=0;i<names.length;i+=60){
-     const rows=await db('td_viewers?select=username,td_uid,td_email&username=in.('+names.slice(i,i+60).join(',')+')');
+     const rows=await db('td_viewers?select=id,username,td_uid,td_email&username=in.('+names.slice(i,i+60).join(',')+')');
      for(const row of rows)people.set(row.username,row)
     }
+    const ids=[...new Set([...people.values()].map(x=>x.id))];
+    const members=ids.length?await db('td_memberships?select=viewer&viewer=in.('+ids.join(',')+')&active=is.true&expires_at=gt.'+enc(iso())+'&limit=1000'):[];
+    const memberSet=new Set(members.map(x=>x.viewer));
     for(const r of report.online){
      const user=r.account&&people.get(r.name);
      r.uid=user?.td_uid||null;
-     r.email=user?.td_email||r.email||null
+     r.email=user?.td_email||r.email||null;
+     r.member=!!user&&memberSet.has(user.id)
     }
    }
    return report
@@ -780,9 +845,9 @@ async function run(req,res){
   ]);
   return normal.concat(replays.map(r=>r.td_events).filter(e=>e?.state==='ended'&&(!guest||e.free)))
  }
- const shape=(events,access)=>Promise.all(events.map(async e=>{
+ const shape=(events,access,member=false)=>Promise.all(events.map(async e=>{
   const ready=e.state==='live'&&(e.obs_live||e.media||(e.youtube_id&&(e.youtube_vod||['manual','online'].includes(await signal(e.youtube_id)))));
-  return {...publicEvent(e),soon:e.state==='scheduled'&&e.media?.soon===true,free:!!e.free,state:e.state==='ended'?'replay':ready?'live':'scheduled',open:!!e.free||access.some(t=>t.event_id===e.id)};
+  return {...publicEvent(e),soon:e.state==='scheduled'&&e.media?.soon===true,free:!!e.free,state:e.state==='ended'?'replay':ready?'live':'scheduled',open:!!member||!!e.free||access.some(t=>t.event_id===e.id)};
  }));
  if(!s&&a==='list')return {username:null,events:await shape(await visibleEvents(true),[])};
  ensure(s||a==='watch'||a==='popup.read'||download,'Silakan masuk lagi.',401);
@@ -829,8 +894,8 @@ async function run(req,res){
   return {id:row.id};
  }
  if(a==='list'){
-  const [events,access]=await Promise.all([visibleEvents(false),db('td_passes?viewer=eq.'+viewer+'&revoked=is.false&select=event_id')]);
-  return {needsEmail:!s.td_viewers.td_email,username:s.td_viewers.username,events:await shape(events,access)};
+  const [events,access,membership]=await Promise.all([visibleEvents(false),db('td_passes?viewer=eq.'+viewer+'&revoked=is.false&select=event_id'),membershipFor(viewer)]);
+  return {needsEmail:!s.td_viewers.td_email,username:s.td_viewers.username,membership,events:await shape(events,access,!!membership)};
  }
  const eid=id(b.event);
  if(a==='redeem'){

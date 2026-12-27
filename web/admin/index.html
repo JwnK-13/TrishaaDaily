@@ -35,7 +35,19 @@
 #newsList article .actions{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:780px){#tdNews .newsGrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:440px){#tdNews .newsTime{grid-template-columns:minmax(0,1fr)}}
-</style><link rel="stylesheet" href="/chat.css?v=1"><link rel="stylesheet" href="/replay-feedback.css?v=71"><link rel="stylesheet" href="/admin/layout.css?v=82"><style>#stageDesk{background:#fff7fa;color:#402336;border:1px solid #efcfde;border-radius:18px;padding:18px;margin:16px 0}
+
+#memberships .membership-form{display:grid;grid-template-columns:minmax(0,1fr) 190px auto;gap:12px;align-items:end}
+#memberships .membership-form label{display:grid;gap:7px;min-width:0}
+#memberships .membership-form input,#memberships .membership-form select{width:100%;min-width:0;box-sizing:border-box;padding:12px;border:1px solid #ebd8e3;border-radius:13px;background:#fff;color:#352536;font:inherit}
+#memberships .membership-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px;border:1px solid #f0dce7;border-radius:16px;background:#fffbfd;min-width:0}
+#memberships .membership-row .who{flex:1;min-width:170px;overflow-wrap:anywhere}
+#memberships .membership-row .who small{display:block;color:#795f70}
+#memberships .membership-row .actions{display:flex;gap:7px;flex-wrap:wrap}
+#memberships .member-state{display:inline-flex;padding:4px 9px;border-radius:99px;background:#e7f7ef;color:#176342;border:1px solid #b8e5cd;font-size:11px;font-weight:800}
+#memberships .member-state.off{background:#f4edf1;color:#775e6d;border-color:#e5d6df}
+#membershipStatus:empty{display:none}
+@media(max-width:700px){#memberships .membership-form{grid-template-columns:minmax(0,1fr)}}
+</style><link rel="stylesheet" href="/chat.css?v=2member"><link rel="stylesheet" href="/replay-feedback.css?v=71"><link rel="stylesheet" href="/admin/layout.css?v=82"><style>#stageDesk{background:#fff7fa;color:#402336;border:1px solid #efcfde;border-radius:18px;padding:18px;margin:16px 0}
 #stageDesk .stageRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #efdce6}
 #stageDesk .stageRow span{flex:1 1 115px;font-size:.91rem;overflow-wrap:anywhere}
 #stageDesk small{display:block;margin-top:10px;line-height:1.5}
@@ -51,7 +63,7 @@
 <button data-tab="gallery">Galeri</button><button data-tab="schedule">Jadwal</button>
 <button data-tab="replay">Replay publik</button><button data-tab="links">Saluran</button>
 <span>Siaran</span>
-<button data-tab="profiles">Profil</button><button data-tab="live">Streaming</button><button data-tab="feedbackAdmin">Feedback</button>
+<button data-tab="profiles">Profil</button><button data-tab="memberships">Membership</button><button data-tab="live">Streaming</button><button data-tab="feedbackAdmin">Feedback</button>
 <span>Pesan</span>
 <button data-tab="popupAdmin">Pop-up</button><button data-tab="tdNews">Pengumuman</button>
 </div>
@@ -95,6 +107,23 @@
 <section id="profiles" class="panel stack" hidden><h2>Profil pengguna</h2>
 <form id="findProfile" class="row"><input placeholder="Username, email, atau UID lengkap" aria-label="Cari profil" type="search" maxlength="100" style="flex:1;min-width:160px"><button>Cari</button></form>
 <div class="stack" id="profileRows"></div><div class="row"><button id="prevProfiles">Sebelumnya</button><button id="nextProfiles">Berikutnya</button></div></section>
+<section id="memberships" class="panel stack" hidden>
+ <div class="card stack">
+  <div><span class="eyebrow">Akses khusus TrishaaDaily</span><h2>Membership</h2>
+  <p>Pengguna dengan membership aktif otomatis mendapat akses ke semua live show dan replay tanpa token. Perpanjangan menambahkan durasi dari tanggal kedaluwarsa jika masih aktif. Pengguna tetap perlu melengkapi email di Profil sebelum bisa menonton.</p></div>
+  <form id="membershipForm" class="membership-form">
+   <label>Username atau email akun<input name="target" required maxlength="254" placeholder="contoh: teman_trisha atau email@gmail.com"></label>
+   <label>Durasi<select name="days"><option value="7">7 hari</option><option value="30" selected>1 bulan · 30 hari</option><option value="90">3 bulan · 90 hari</option><option value="180">6 bulan · 180 hari</option><option value="365">1 tahun · 365 hari</option></select></label>
+   <button type="submit">Aktifkan / Perpanjang</button>
+  </form>
+  <p id="membershipStatus" role="status"></p>
+ </div>
+ <div class="card stack">
+  <div class="spread"><div><h2>Daftar membership</h2><small>Menampilkan status aktif, kedaluwarsa, dan yang sudah dicabut.</small></div><button type="button" id="membershipRefresh" class="soft">Perbarui</button></div>
+  <form id="membershipSearch" class="row"><input type="search" maxlength="100" placeholder="Cari username, email, atau UID" aria-label="Cari membership" style="flex:1;min-width:150px"><button>Cari</button></form>
+  <div id="membershipRows" class="stack"></div>
+ </div>
+</section>
 <section class="panel stack" id="live" hidden>
 <div class="card stack" id="editor"><div class="spread"><h2 id="formTitle">Buat acara</h2><a href="/streaming" target="_blank" rel="noopener" class="pill soft">Lihat jadwal ↗</a></div>
 <form id="create">
@@ -219,4 +248,4 @@
 <div id="newsList" class="stack"></div><button id="newsMore" class="soft" hidden>Tampilkan lebih banyak</button></section>
 </section>
 <section class="panel card stack" hidden id="links"><h2>Tautan saluran WhatsApp</h2><form id="channel"><label>Link undangan untuk tombol Gabung Saluran<input type="url" name="url" required placeholder="https://whatsapp.com/channel/…"></label><div><button>Simpan tautan</button></div></form></section>
-</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/replay-hls.js?v=1"></script><script src="/admin/panel.js?v=92ticket"></script><script src="/admin/popups.js?v=82"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=1"></script><script src="/pengumuman.js?v=82" data-area="admin"></script></body></html>
+</section></main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/#home">← Kembali ke Home</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script><script src="/config.js"></script><script src="/replay-hls.js?v=1"></script><script src="/admin/panel.js?v=93membership"></script><script src="/admin/popups.js?v=82"></script><script src="/feedback.js?v=71"></script><script src="/admin/chat-admin.js?v=2"></script><script src="/pengumuman.js?v=82" data-area="admin"></script></body></html>

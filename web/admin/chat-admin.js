@@ -5,7 +5,7 @@ const $=s=>document.querySelector(s);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const crown='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>';
 function tagEl(r){
- if(!r)return null;
+ if(!r||!r.k)return null;
  if(r.k==='moderator')return el('span','ctag mod','MOD');
  if(r.k==='owner'){const t=el('span','ctag owner');t.innerHTML=crown+'<i>OWNER</i>';return t}
  const t=el('span','ctag cus',r.l||'');t.style.setProperty('--c',/^#[0-9a-f]{6}$/i.test(r.c)?r.c:'#a63269');return t;
@@ -38,9 +38,11 @@ const note=t=>{const n=$('#acNote');n.textContent=t||'';n.hidden=!t};
 const fill=u=>{roleF.elements.u.value=u;toF.elements.u.value=u;roleF.elements.u.focus()};
 
 function retag(li){
- const o=li.querySelector('.ctag');if(o)o.remove();
- const t=tagEl(roles[li.dataset.u]);if(t)li.querySelector('.nm').before(t);
- li.classList.toggle('own',li.dataset.u==='admin'||roles[li.dataset.u]?.k==='owner');
+ li.querySelectorAll('.ctag').forEach(x=>x.remove());
+ const role=roles[li.dataset.u],name=li.querySelector('.nm');
+ const t=tagEl(role);if(t)name.before(t);
+ if(role?.member){const member=el('span','ctag member','MEMBER');name.before(member)}
+ li.classList.toggle('own',li.dataset.u==='admin'||role?.k==='owner');
 }
 function actions(m){
  const box=el('div','acts');

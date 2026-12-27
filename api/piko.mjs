@@ -228,8 +228,13 @@ async function run(req){
 
 
  if(a==='myTags'){
-  const [u]=await db('td_viewers?select=piko_tags&id=eq.'+encodeURIComponent(v))
-  return {roles:u?.piko_tags?.length?(await tagList()).filter(t=>u.piko_tags.includes(t.id)):[]}
+  const [[u],membership]=await Promise.all([
+   db('td_viewers?select=piko_tags&id=eq.'+encodeURIComponent(v)),
+   db('td_memberships?viewer=eq.'+encodeURIComponent(v)+'&active=is.true&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&select=viewer&limit=1')
+  ]);
+  const roles=u?.piko_tags?.length?(await tagList()).filter(t=>u.piko_tags.includes(t.id)):[];
+  if(membership.length)roles.push({id:'td-membership',label:'MEMBER',color:'#c15b91'});
+  return {roles}
  }
  if(a==='playerCards'){
   const [member]=await db('piko_players?select=v&v=eq.'+encodeURIComponent(v))
@@ -243,8 +248,8 @@ async function run(req){
  if(a==='me'){
 
   if(u&&u.day_key!==new Date(Date.now()+28800000).toISOString().slice(0,10))u.today=0
-
-  return {name,u,now:Date.now(),ready:!!E.OPENAI_API_KEY,album:photos.length>0}
+  const [membership]=await db('td_memberships?viewer=eq.'+encodeURIComponent(v)+'&active=is.true&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&select=expires_at&limit=1')
+  return {name,u,now:Date.now(),ready:!!E.OPENAI_API_KEY,album:photos.length>0,membership:membership||null}
 
  }
 
@@ -468,8 +473,11 @@ async function playerCards(users,name){
  const eligible=new Map(Object.values((await leaderboard(name)).result).flat().map(r=>[r.user,r.ladder]))
  const names=users.filter(n=>eligible.has(n))
  if(!names.length)return {items:[]}
- const [items,tags]=await Promise.all([db('td_viewers?select=username,td_photo,td_oshi,piko_tags&username=in.('+names.join(',')+')'),tagList()])
- return {items:items.map(r=>({username:r.username,ladder:eligible.get(r.username),photo:r.td_photo,oshi:r.td_oshi,roles:tags.filter(t=>r.piko_tags?.includes(t.id))}))}
+ const [items,tags]=await Promise.all([db('td_viewers?select=id,username,td_photo,td_oshi,piko_tags&username=in.('+names.join(',')+')'),tagList()])
+ const ids=items.map(x=>x.id).filter(x=>/^[a-f0-9-]{36}$/i.test(x));
+ const memberships=ids.length?await db('td_memberships?select=viewer&viewer=in.('+ids.join(',')+')&active=is.true&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&limit=1000'):[];
+ const memberSet=new Set(memberships.map(x=>x.viewer));
+ return {items:items.map(r=>({username:r.username,ladder:eligible.get(r.username),photo:r.td_photo,oshi:r.td_oshi,roles:[...tags.filter(t=>r.piko_tags?.includes(t.id)),...(memberSet.has(r.id)?[{id:'td-membership',label:'MEMBER',color:'#c15b91'}]:[])]}))}
 }
 
 

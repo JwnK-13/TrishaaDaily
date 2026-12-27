@@ -7,7 +7,7 @@ function visible(e){
  if(archive)return e.state==='replay'&&(!search.value.trim()||(e.title+' '+fmt(e.starts)).toLowerCase().includes(search.value.trim().toLowerCase()));
  return e.state==='live'||(e.state==='scheduled'&&(e.soon||Date.parse(e.starts)>=Date.now()))
 }
-let needsEmail=false,avatarUser=Symbol();
+let needsEmail=false,avatarUser=Symbol(),membership=null;
 function loadAvatar(name){
  const el=$('#initial'),nav=$('#tdAvatar');
  if(nav&&avatarUser!==name){
@@ -104,7 +104,7 @@ function makeCard(ev){
  if(!ev.cover)art.classList.add('defaultArt');
  poster.src=ambient.src=ev.cover||'/img/trisha2.jpg';
  const tag=card.querySelector('.tag');tag.classList.toggle('rp-badge',replay);tag.textContent=replay?'↻  REPLAY':live?'●  LIVE':ev.soon?'STARTING SOON':'TERJADWAL';tag.classList.toggle('onair',live);
- card.querySelector('small').textContent=ev.free?'Terbuka untuk semua':ev.open?'✓ Akses aktif':'Perlu token';
+ card.querySelector('small').textContent=ev.free?'Terbuka untuk semua':ev.open?(membership?'✦ Membership · akses aktif':'✓ Akses aktif'):'Perlu token';
  card.querySelector('h3').textContent=ev.title;
  const time=card.querySelector('time');time.dateTime=ev.starts;time.textContent=fmt(ev.starts);
  card.querySelector('p').textContent=ev.description;
@@ -135,6 +135,11 @@ for(const btn of document.querySelectorAll('[data-filter]'))btn.onclick=()=>{fil
 async function list(first=false){
  const revision=++version;const result=await api('list');if(revision!==version)return;
  guest=!result.username;loadAvatar(result.username);if(guest)$('#initial').style.color='';
+ membership=result.membership||null;
+ const memberBadge=$('#memberBadge'),memberText=$('#membershipText'),memberLink=$('#membershipLink');
+ if(memberBadge)memberBadge.hidden=!membership;
+ if(memberText)memberText.textContent=membership?'Membership aktif sampai '+fmt(membership.expires_at)+'. Semua live show dan replay sudah terbuka otomatis di akun ini.':'Gabung membership untuk membuka semua live show dan replay tanpa perlu memasukkan token satu per satu.';
+ if(memberLink)memberLink.hidden=!!membership;
  if(needsEmail!==!!result.needsEmail)stamp='';
  needsEmail=!!result.needsEmail;prof.hidden=guest;prof.textContent=needsEmail?'Lengkapi email':'Profil';
  if(feedbackLogin){if(!guest){returnFeedback();return}signout();note('Masuk untuk membuka feedback.');return}

@@ -50,3 +50,5 @@
 #adminChat .chips span{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line,#f1dae6);border-radius:99px;padding:3px 6px 3px 10px;font-size:.82rem;background:#fff}
 #adminChat .chips button{border:0;background:#fff0f7;border-radius:99px;width:22px;height:22px;cursor:pointer;color:#c0264b}
 @media(hover:none){#adminChat .acts{opacity:1}}
+
+.ctag.member{color:#71324f;border:1px solid #e6a8c7;background:linear-gradient(110deg,#fff4fa,#f5c4dc 42%,#fff7fb 70%,#eac8ff);box-shadow:0 1px 5px #d88dbd55;text-shadow:0 1px #fff}

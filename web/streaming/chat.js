@@ -6,7 +6,7 @@ if(!EID)return;
 const crown='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>';
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 function tagEl(r){
- if(!r)return null;
+ if(!r||!r.k)return null;
  if(r.k==='moderator')return el('span','ctag mod','MOD');
  if(r.k==='owner'){const t=el('span','ctag owner');t.innerHTML=crown+'<i>OWNER</i>';return t}
  const t=el('span','ctag cus',r.l||'');t.style.setProperty('--c',/^#[0-9a-f]{6}$/i.test(r.c)?r.c:'#a63269');return t;
@@ -32,9 +32,11 @@ const seen=new Map();
 const atBottom=()=>list.scrollHeight-list.scrollTop-list.clientHeight<90;
 function say(t,ms=4500){tip.textContent=t;tip.hidden=!t;clearTimeout(tipT);if(t&&ms)tipT=setTimeout(()=>{tip.hidden=true},ms)}
 function retag(li){
- const old=li.querySelector('.ctag');if(old)old.remove();
- const t=tagEl(roles[li.dataset.u]);if(t)li.querySelector('.nm').before(t);
- li.classList.toggle('own',li.dataset.u==='admin'||roles[li.dataset.u]?.k==='owner');
+ li.querySelectorAll('.ctag').forEach(x=>x.remove());
+ const role=roles[li.dataset.u],name=li.querySelector('.nm');
+ const t=tagEl(role);if(t)name.before(t);
+ if(role?.member){const member=el('span','ctag member','MEMBER');name.before(member)}
+ li.classList.toggle('own',li.dataset.u==='admin'||role?.k==='owner');
 }
 const pics=new Map(),waiting=new Map()
 let photoTimer

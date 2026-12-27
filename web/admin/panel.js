@@ -29,12 +29,48 @@ async function listProfiles(offset,q=$('#findProfile input').value.trim()){
  $('#prevProfiles').onclick=()=>task(()=>listProfiles(offset-12,q));$('#nextProfiles').onclick=()=>task(()=>listProfiles(offset+12,q))
 }
 $('#findProfile').onsubmit=e=>{e.preventDefault();task(()=>listProfiles(0))};
+const membershipDate=v=>v?new Date(v).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'}):'—';
+async function listMemberships(q=$('#membershipSearch input').value.trim()){
+ const box=$('#membershipRows');box.textContent='Memuat membership…';
+ const {items}=await api('membership.list',{q});box.replaceChildren();
+ if(!items.length){box.textContent='Belum ada data membership yang cocok.';return}
+ for(const item of items){
+  const row=el('article','','membership-row'),who=el('div','','who'),actions=el('div','','actions');
+  const user=item.user,active=item.currentlyActive;
+  who.append(el('strong','@'+user.username),el('small',user.td_email||'Email belum diisi'),el('small','UID · '+user.td_uid),el('small','Mulai · '+membershipDate(item.starts_at)),el('small','Berakhir · '+membershipDate(item.expires_at)));
+  const state=el('span','member-state'+(active?'':' off'),active?'MEMBERSHIP AKTIF':item.active?'KEDALUWARSA':'DICABUT');
+  const extend=btn(active?'Perpanjang':'Aktifkan lagi',async()=>{
+   $('#membershipForm').elements.target.value=user.username;
+   $('#membershipForm').scrollIntoView({behavior:'smooth',block:'center'});
+   $('#membershipForm').elements.days.focus();
+  },'soft');
+  actions.append(extend);
+  if(active)actions.append(btn('Cabut membership',async()=>{
+   if(!confirm('Cabut membership @'+user.username+'? Akses token/replay mereka akan kembali mengikuti tiket biasa.'))return;
+   await api('membership.revoke',{viewer:item.viewer});$('#membershipStatus').textContent='Membership @'+user.username+' berhasil dicabut.';await listMemberships();
+  },'danger'));
+  row.append(who,state,actions);box.append(row);
+ }
+}
+$('#membershipForm').onsubmit=e=>{
+ e.preventDefault();const f=e.target;
+ task(async()=>{
+  const d=Object.fromEntries(new FormData(f));
+  const result=await api('membership.activate',d);
+  const until=membershipDate(result.membership.expires_at);
+  $('#membershipStatus').textContent=(result.extended?'Membership diperpanjang.':'Membership berhasil diaktifkan.')+' @'+result.user.username+' aktif sampai '+until+'.';
+  f.elements.target.value='';
+  await listMemberships();
+ },e.submitter)
+};
+$('#membershipSearch').onsubmit=e=>{e.preventDefault();task(()=>listMemberships())};
+$('#membershipRefresh').onclick=()=>task(()=>listMemberships());
 async function tab(t){
  if(rpBusy){msg('Tunggu sampai unggahan replay selesai.');return}
  if(t!=='live')rpClear();
 
  for(const b of all('[data-tab]')){const on=b.dataset.tab===t;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));$('#'+b.dataset.tab).hidden=!on}
- if(t==='profiles')await listProfiles(0);else if(t==='gallery')await photos();
+ if(t==='profiles')await listProfiles(0);else if(t==='memberships')await listMemberships();else if(t==='gallery')await photos();
  else if(t==='popupAdmin')await window.tdPopupAdmin();
  else if(t==='feedbackAdmin')await window.tdFeedbackAdmin();
  else if(t==='replay')await replays();

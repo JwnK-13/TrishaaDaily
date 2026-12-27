@@ -238,3 +238,5 @@ dialog.orShow button{position:absolute;bottom:max(4%,env(safe-area-inset-bottom)
 #desk .orReset{margin-top:28px;border:1px solid #cc566a88;padding:14px;border-radius:14px}
 #desk .orReset summary{cursor:pointer;font-weight:700}
 #desk .orReset button,#desk .orResetButton{display:block;max-width:100%;margin-top:12px;white-space:normal;overflow-wrap:anywhere;background:#982b45;color:white;line-height:1.5;padding:10px 15px}
+
+.tdTag.tdMember{--shade:#c15b91;color:#71324f;background:linear-gradient(110deg,#fff1f8,#f4c6df 48%,#fff8fc);border-color:#df9cbe;box-shadow:0 1px 6px #d88dbd55;font-weight:900;letter-spacing:.06em}

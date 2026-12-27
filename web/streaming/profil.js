@@ -30,6 +30,12 @@ async function init(){
  by('uid').textContent='Salin UID · '+user.td_uid;
  by('uid').onclick=async()=>{try{await navigator.clipboard.writeText(user.td_uid);say('UID disalin.')}catch{prompt('Salin UID',user.td_uid)}};
  by('email').value=user.td_email||'';by('oshi').value=user.td_oshi||'';
+ const membership=by('membershipStatus');
+ if(user.membership){
+  membership.hidden=false;
+  const until=new Date(user.membership.expires_at).toLocaleString('id-ID',{dateStyle:'long',timeStyle:'short'});
+  membership.innerHTML='<strong>✦ MEMBERSHIP AKTIF</strong><span>Akses semua live show dan replay tanpa token hingga '+until+'.</span>';
+ }else{membership.hidden=true}
  say(user.td_email?'':'Isi email untuk mengaktifkan akses acara dan tiket.');recovery(user.td_recovery_until);
  if(!user.td_recovery_until)by('safe').open=true;
  if(!game){
