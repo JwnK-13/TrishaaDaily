@@ -1,9 +1,9 @@
 import {roster,ids} from './collection.mjs'
 // No client-provided timestamps, balances, prizes or card IDs in random draws.
-export const ranks=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Secret','SS','Ultra']
-export const prices=[60,250,900,4500,22000,115000,690000,4900000,20000000].map(v=>Math.ceil(v*1.25))
-export const output=[1,5,15,55,200,760,2850,12600,30000]
-export const first=[4,18,74,390,1850,8600,51000,315000,950000]
+export const ranks=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Secret','Ayo Senyumlah','SS','Ultra']
+export const prices=[60,250,900,4500,22000,115000,690000,2600000,5500000,25000000].map(v=>Math.ceil(v*1.25))
+export const output=[1,5,15,55,200,760,2850,5200,8250,33000]
+export const first=[4,18,74,390,1850,8600,51000,185000,390000,1100000]
 export const tiers=['Silver','Gold','Nebula','Vortex','Proxy','Master','Eternal','Omnyx']
 // Eternal I–III costs three times the corresponding Master I–III fee.
 // Omnyx is a single, one-time ascension with a 500-billion-coin fee.
@@ -11,11 +11,11 @@ export const fees=[5,7.5,12,18,30,48,80,115,170,240,360,540,780,1080,1500,2100,2
 export const rankName=n=>n===22?'Omnyx':n?tiers[Math.floor((n-1)/3)]+' '+(1+(n-1)%3):'Belum berperingkat'
 export const rankBonus=n=>Math.floor((n||0)/3)*10
 export const skillCap=(s,i)=>i<2?5+Math.max(0,Math.floor(((s.ladder||0)-1)/3)):i===3?1:4+Number(s.ladder>=13)
-export const needs={4:[[5,1]],7:[[5,2]],10:[[6,1],[5,2]],13:[[7,1],[6,1]],16:[[7,2],[6,2]],19:[[7,6],[6,6]]}
+export const needs={4:[[5,1]],7:[[5,2]],10:[[6,1],[5,2]],13:[[8,1],[6,1]],16:[[8,2],[6,2]],19:[[8,6],[6,6]]}
 export function omnyxConsume(s){
  const official=s.owned.filter(o=>!o.custom&&ids.includes(o.member))
- const ultra=official.find(o=>o.rank===8)
- const ss=official.filter(o=>o.rank===7&&o.lv>=20).slice(0,2)
+ const ultra=official.find(o=>o.rank===9)
+ const ss=official.filter(o=>o.rank===8&&o.lv>=20).slice(0,2)
  return [ultra,...ss].filter(Boolean)
 }
 export function requirements(s,n){
@@ -23,8 +23,8 @@ export function requirements(s,n){
   const official=s.owned.filter(o=>!o.custom&&ids.includes(o.member))
   const haveIndex=ids.filter(id=>(s.indexes?.roll?.[id]||s.index?.[id]||0)>0).length
   return [
-   {label:'Kartu Ultra',count:1,have:official.filter(o=>o.rank===8).length},
-   {label:'Kartu SS level 20',count:2,have:official.filter(o=>o.rank===7&&o.lv>=20).length},
+   {label:'Kartu Ultra',count:1,have:official.filter(o=>o.rank===9).length},
+   {label:'Kartu SS level 20',count:2,have:official.filter(o=>o.rank===8&&o.lv>=20).length},
    {label:'Indeks OshiRoll lengkap',count:ids.length,have:haveIndex}
   ]
  }
@@ -33,8 +33,8 @@ export function requirements(s,n){
 
 
 export const skills=[
- ['Lucky Star','Naikkan bobot kartu Rare ke atas.',[2500,12500,62500,312500,1562500,7500000,30000000,120000000,480000000,1200000000]],
- ['Royalties','Tambah 15% penghasilan semua plot per level.',[2500,12500,62500,312500,1562500,7500000,30000000,120000000,480000000,1200000000]],
+ ['Lucky Star','Naikkan peluang rarity tinggi secara bertahap.',[5000,25000,125000,625000,3125000,15000000,75000000,375000000,1875000000,9375000000,28125000000,84375000000]],
+ ['Royalties','Tambah 15% penghasilan semua plot per level.',[5000,25000,125000,625000,3125000,15000000,75000000,375000000,1875000000,5625000000,16875000000,50625000000]],
  ['Ekspansi','Buka 1 plot tambahan per level.',[3500,18000,98000,480000,750000000]],
  ['Auto Roll','Sekali beli. Atur sendiri rarity yang menghentikan putaran.',[100000]],
  ['Multi Spin','Tambah satu kartu tiap spin, maksimal enam kartu di Proxy.',[15000,45000,135000,405000,500000000]]
@@ -88,11 +88,11 @@ export function create(now){
  return {ladder:0,at:now,cash:500,offer:null,lastRoll:0,serial:0,owned:[],slots:Array(8).fill(null),skill:[0,0,0,0,0],index:{},indexes:{roll:{},tear:{}},spins:0,day:dayAt(now),progress:{},claimed:[],games:{},stats:{},draws:0}
 }
 export function chances(luck,pack=false){
- luck=Math.min(luck,5)+Math.max(luck-5,0)*.15
- const w=[51999,28000,13000,5000,1500,400,90,10,1].map((n,i)=>n*(1+Math.max(0,i-1)*.16*luck))
+ luck=Math.min(luck,5)+Math.max(luck-5,0)*.08
+ const w=[51999,28000,13000,5000,1500,400,82,24,7,0.6].map((n,i)=>n*(1+Math.max(0,i-1)*.035*luck))
  const total=w.reduce((a,b)=>a+b,0)
  const probs=w.map(n=>n/total)
- if(!pack)for(const k of [5,6,7]){probs[0]+=probs[k]*.2;probs[k]*=.8}
+ if(!pack)for(const k of [5,6,7,8]){probs[0]+=probs[k]*.2;probs[k]*=.8}
  return probs
 }
 export const cost=c=>Math.ceil(first[c.rank]*1.42**(c.lv-1))
@@ -101,7 +101,7 @@ export function baseRate(c){
  const meta=roster.find(m=>m.id===c.member)
  if(meta?.income!==undefined)return meta.income
  if(meta?.archive)return output[c.rank]
- return [2,5,12,30,100,750,2500,7500,30000][c.rank]
+ return [2,5,12,30,100,750,2500,5200,8250,33000][c.rank]
 }
 export const cardPrice=c=>c.custom?Math.ceil(c.custom.price*1.25):(roster.find(o=>o.id===c.member)?.price??prices[c.rank])
 export function boostAt(cfg,now){
@@ -199,20 +199,20 @@ export function act(original,m,now,random,ids,cfg){
  case 'roll':{
   check(!m.auto||s.skill[3],'Beli Auto Roll dulu.')
   check(!s.lastRoll||s.at-s.lastRoll>=160,'Tunggu sebentar sebelum roll lagi.')
-  const stop=m.auto?(m.stop??[3,4,5,6,7,8]):[]
+  const stop=m.auto?(m.stop??[3,4,5,6,7,8,9]):[]
   check(Array.isArray(stop)&&stop.length<=ranks.length&&stop.every(i=>Number.isInteger(i)&&ranks[i]))
   const rounds=m.auto?Math.min(4,Math.max(1,Math.floor((s.at-s.lastRoll)/200))):1
   for(let turn=0;turn<rounds;turn++){
    s.offers=Array.from({length:1+s.skill[4]},()=>pick())
    frames.push(s.offers)
    s.offer=s.offers[0];s.spins++;count('spin');s.draws+=s.offers.length
-   if(s.offers.some(o=>o.rank===8||stop.includes(o.rank)))break
+   if(s.offers.some(o=>o.rank===9||stop.includes(o.rank)))break
   }
   s.lastRoll=s.at;break}
  case 'buy':{
   const j=m.i??0,o=s.offers[j]
   check(Number.isInteger(j)&&j>=0&&o&&(o.custom||ids.includes(o.member)),'Roll kartu baru dulu.')
-  check(s.owned.length<120,'Koleksi penuh. Lepas satu kartu dulu.')
+  check(s.owned.length<200,'Koleksi penuh. Lepas satu kartu dulu.')
   pay(cardPrice(o));index(o.member,'roll');count('bought')
   s.owned.push({...o,id:++s.serial,bank:0})
   s.offers.splice(j,1);s.offer=s.offers[0]||null;break}
@@ -240,7 +240,7 @@ export function act(original,m,now,random,ids,cfg){
   check(requirements(s,n).every(r=>r.have>=r.count),'Kartu syarat belum lengkap.')
   if(n===22){
    const consumed=omnyxConsume(s)
-   check(consumed.length===3&&consumed[0].rank===8&&consumed.filter(o=>o.rank===7&&o.lv>=20).length===2,'Kartu pengorbanan Omnyx belum lengkap.')
+   check(consumed.length===3&&consumed[0].rank===9&&consumed.filter(o=>o.rank===8&&o.lv>=20).length===2,'Kartu pengorbanan Omnyx belum lengkap.')
    const removed=new Set(consumed.map(o=>o.id))
    s.owned=s.owned.filter(o=>!removed.has(o.id))
    s.slots=s.slots.map(id=>removed.has(id)?null:id)

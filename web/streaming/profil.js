@@ -16,12 +16,50 @@ function recovery(until){
  by('active').textContent=Date.parse(until)>Date.now()?'Kode aktif sampai '+new Date(until).toLocaleDateString('id-ID')+'.':'Belum ada kode aktif. Buat kode sebelum lupa password.'
 }
 function addRank(n){
-  by('myRank')?.remove()
-  if(!n||n>18)return
-  const i=Math.floor((n-1)/3),tag=document.createElement('span'),icon=document.createElement('i')
-  tag.id='myRank';tag.className='tdRank tier'+i;icon.textContent=['◆','♛','✧','♨','◈','✵'][i]
-  tag.append(icon,['Silver','Gold','Nebula','Vortex','Proxy','Master'][i]+' '+(1+(n-1)%3))
-  by('name').after(tag)
+ by('myRank')?.remove()
+ if(!n||n>22)return
+ const i=n===22?7:Math.floor((n-1)/3),tag=document.createElement('span'),icon=document.createElement('i')
+ tag.id='myRank';tag.className='tdRank tier'+i;icon.textContent=['◆','♛','✧','♨','◈','✵','❧','∞'][i]
+ tag.append(icon,n===22?'Omnyx':['Silver','Gold','Nebula','Vortex','Proxy','Master','Eternal'][i]+' '+(1+(n-1)%3))
+ by('name').after(tag)
+}
+function addTitle(title){
+ by('myTitle')?.remove();if(!title)return
+ const tag=document.createElement('span');tag.id='myTitle';tag.className='tdTitle'+(title==='Ayo Senyumlah Collector'?' ayoCollector':'');tag.textContent=title
+ const anchor=by('myRank')||by('name');anchor.after(tag)
+}
+async function pikoRequest(action,body={}){
+ return request(action,{...body,account:user.username},'piko')
+}
+function renderGameMeta(meta){
+ const section=by('gameMeta');if(!section||!meta)return
+ section.hidden=false
+ const options=(meta.availableTitles||[]).map(t=>'<option value="'+t.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')+'" '+(t===meta.selectedTitle?'selected':'')+'>'+t+'</option>').join('')
+ const owned=meta.owned||[],selected=meta.featuredCards||[]
+ const rarity=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Secret','Ayo Senyumlah','SS','Ultra']
+ const choices=Array.from({length:3},(_,i)=>{
+  const opts=owned.map(c=>'<option value="'+c.id+'" '+(Number(selected[i])===c.id?'selected':'')+'>'+rarity[c.rank]+' · '+c.name+(c.version?' — '+c.version:'')+' · Lv.'+c.lv+'</option>').join('')
+  return '<label>Kartu pajangan '+(i+1)+'<select class="showcasePick"><option value="">Tidak dipakai</option>'+opts+'</select></label>'
+ }).join('')
+ const achievements=(meta.achievements||[]).map(a=>'<div class="achievement '+(a.unlocked?'unlocked':'locked')+' rarity-'+a.rarity.toLowerCase().replace(/[^a-z]+/g,'-')+(a.id==='ayo-collector'?' ayoAchievement':'')+'"><span>'+ (a.unlocked?'✦':'◇') +'</span><div><b>'+a.name+'</b><small>'+a.rarity+' · '+a.description+'</small></div><em>'+(a.unlocked?'Terbuka':'Terkunci')+'</em></div>').join('')
+ section.innerHTML='<h2>Identitas Playland</h2><p>Title akan terlihat di leaderboard, Community Chat, dan Pameran Kartu.</p>'+
+  '<label>Title aktif<select id="profileTitle">'+(options||'<option value="">Belum ada title yang terbuka</option>')+'</select></label>'+
+  '<button type="button" id="saveTitle" '+(meta.availableTitles?.length?'':'disabled')+'>Simpan title</button>'+
+  '<div class="gameMetaDivider"></div><h2>Achievement</h2><p>Achievement terbuka tersimpan permanen di profil.</p><div class="achievementGrid">'+(achievements||'<small>Belum ada achievement.</small>')+'</div>'+
+  '<div class="gameMetaDivider"></div><h2>Pameran Kartu</h2><p>Pilih maksimal tiga kartu dari koleksi untuk dipajang di halaman Pameran Kartu.</p>'+
+  (owned.length?choices:'<small>Kamu belum memiliki kartu untuk dipajang.</small>')+
+  '<button type="button" id="saveShowcase" '+(owned.length?'':'disabled')+'>Simpan pameran</button><small id="gameMetaStatus"></small>'
+ section.querySelector('#saveTitle')?.addEventListener('click',async()=>{
+  try{const result=await pikoRequest('profileMetaSave',{title:section.querySelector('#profileTitle').value});renderGameMeta(result);addTitle(result.selectedTitle);say('Title profil berhasil diperbarui.')}
+  catch(e){say(e.message)}
+ })
+ section.querySelector('#saveShowcase')?.addEventListener('click',async()=>{
+  try{
+   const cards=[...section.querySelectorAll('.showcasePick')].map(x=>Number(x.value)).filter(Boolean)
+   if(new Set(cards).size!==cards.length)throw Error('Pilih kartu yang berbeda.')
+   await pikoRequest('showcaseSave',{cards});section.querySelector('#gameMetaStatus').textContent='Pameran berhasil disimpan.';say('Pameran kartu diperbarui.')
+  }catch(e){section.querySelector('#gameMetaStatus').textContent=e.message}
+ })
 }
 async function init(){
  if(location.hash==='#lupa'){by('forgot').hidden=false;say('');return}
@@ -41,13 +79,18 @@ async function init(){
  if(!game){
   try{
    const player=await request('me',{},'piko')
-   if(player.name===user.username)addRank(player.u?.games?.studio?.state?.ladder)
+   if(player.name===user.username){
+    addRank(player.u?.games?.studio?.state?.ladder)
+    const meta=await pikoRequest('profileMeta').catch(()=>null);if(meta)addTitle(meta.selectedTitle)
+   }
   }catch{}
  }
  if(game){
   const {u,name}=await request('me',{},'piko').catch(()=>({}));if(!u||name!==user.username)return;
 
   addRank(u.games?.studio?.state?.ladder)
+  const meta=await pikoRequest('profileMeta').catch(()=>null)
+  if(meta){addTitle(meta.selectedTitle);renderGameMeta(meta)}
   const {roles}=await request('myTags',{account:name},'piko').catch(()=>({roles:[]}))
   if(roles.length){
    const strip=document.createElement('div')

@@ -24,7 +24,7 @@ function publish(folder, dest='') {
       publish(join(folder,entry.name),name)
       continue
     }
-    if (!entry.isFile() || !/\.(html|css|m?js|mp[34]|webmanifest|jpe?g|png|webp|svg|gif|ico|woff2?)$/i.test(name))
+    if (!entry.isFile() || !/\.(html|css|m?js|mp[34]|webmanifest|jpe?g|jfif|png|webp|svg|gif|ico|woff2?)$/i.test(name))
       throw Error('Periksa file publik: '+name)
     if (paths.has(name.toLowerCase())) throw Error('URL ganda: '+name)
     paths.add(name.toLowerCase())
@@ -34,7 +34,8 @@ function publish(folder, dest='') {
 for(const section of readdirSync(join(root,'web'),{withFileTypes:true})){
  if(section.isDirectory() && !section.name.startsWith('.')) publish(join('web',section.name),section.name==='admin'?'admin':'')
 }
-publish('assets')
+if (existsSync(join(root,'assets'))) publish('assets')
+else console.warn('Folder assets tidak disertakan dalam arsip sumber; gunakan folder assets produksi milikmu.')
 // Only the API uses the full promotion rules. Never send their tables to the player.
 const rollPath=join(out,'roll-engine.mjs')
 const publicRoll=readFileSync(rollPath,'utf8')
@@ -50,7 +51,7 @@ writeFileSync(rollPath,publicRoll)
 for(const f of paths){
  if(!f.endsWith('.html')||f==='index.html')continue
  const path=join(out,f)
- const html=readFileSync(path,'utf8').replace(/chat(-admin)?\.js\?v=\d+/g,'chat$1.js?v=rank3').replace(/\/piko\.mjs(?:\?v=[^\"]*)?"/g,'/piko.mjs?v=admincards1"').replace(/\/piko\.css(?:\?v=[^\"]*)?"/g,'/piko.css?v=admincards1"').replace('/profil.js','/profil.js?v=rank3')
+ const html=readFileSync(path,'utf8').replace(/chat(-admin)?\.js\?v=\d+/g,'chat$1.js?v=rank3').replace(/\/piko\.mjs(?:\?v=[^\"]*)?"/g,'/piko.mjs?v=ayo-community1"').replace(/\/piko\.css(?:\?v=[^\"]*)?"/g,'/piko.css?v=ayo-community1"').replace('/profil.js','/profil.js?v=rank3')
  if(!/<title/i.test(html))continue
  writeFileSync(path,html.replace(/<title/i,'<link rel="stylesheet" href="/styles-tags.css?v=omnyx1"><script defer src="/avatar-nav.js?v=1"></script><title'))
 }
@@ -68,5 +69,5 @@ for(const file of paths){
 for (const name of ['index.html','streaming.html','admin/index.html','piko.html','sela.html','nonton.html','config.js']){
  if (!existsSync(join(out,name))) throw Error('Tidak ditemukan: '+name)
 }
-copyFileSync(join(out,'video/mv-01.mp4'),join(out,'mv-01.mp4'))
+if (existsSync(join(out,'video/mv-01.mp4'))) copyFileSync(join(out,'video/mv-01.mp4'),join(out,'mv-01.mp4'))
 console.log('TrishaaDaily siap:', paths.size+1, 'file publik')

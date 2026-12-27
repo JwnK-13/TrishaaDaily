@@ -1,10 +1,10 @@
 import {inStrike,outer,tileID,region,entrance,tierName,migrate,heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,objective,camps,stones,altars,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
-import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=omnyx2'
-import {roster,pool,ids} from './collection.mjs'
+import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=ayo-community1'
+import {roster,pool,ids,ayoIds} from './collection.mjs?v=ayo-community1'
 const embedded={}
 const coverURL='oshitalk-cover.jpg'
 const newPages=['roll','tebak','puzzle','brewek']
-const names={tebak:'Tebak gambar',puzzle:'Photo Puzzle',brewek:'Brewek'}
+const names={tebak:'Tebak gambar',puzzle:'Puzzle',brewek:'Brewek',chat:'Community Chat',showcase:'Pameran Kartu',cardnews:'Kabar Kartu'}
 const gameIds={tebak:'guess',puzzle:'puzzle',brewek:'tear'}
 const navs={draw:'Roll',plot:'Plot',album:'Koleksi',tree:'Skill',path:'Rank',tasks:'Misi'}
 const money=n=>Number(n).toLocaleString('id-ID',{maximumFractionDigits:2})
@@ -12,13 +12,13 @@ const personFor=id=>roster.find(o=>o.id===id)||{name:'Arsip',photo:'',archive:tr
 const fullName=id=>esc(personFor(id).name)
 const src=id=>embedded[id]||'cards/'+encodeURIComponent(personFor(id).photo)
 const fic=pool.some(o=>o.demo)
-const sample=fic?'Potret demo fiktif':(pool[0].rank!==undefined?ids.length+' kartu · 9 rarity':'Foto lokal')
+const sample=fic?'Potret demo fiktif':(pool[0].rank!==undefined?ids.length+' kartu · 10 rarity':'Foto lokal')
 const example=j=>ids[j%ids.length]
 const imageTag=(id,cls='')=>id.startsWith('c-')?`<img class="${cls}" draggable="false" alt="" data-photo="${id}">`:`<img class="${cls}" draggable="false" alt="" src="${src(id)}">`
 
 const coin='<i class="coin" aria-label="Koin"></i>'
 const logoMark=`<svg viewBox="0 0 36 36" width="32" height="32" fill="none"><g transform="rotate(-17 18 18)" stroke="currentColor" stroke-width="2.7"><rect x="5" y="5" width="21" height="25" rx="4"/><rect x="10" y="9" width="21" height="25" rx="4" transform="rotate(30 20 22)" fill="var(--paper)"/></g><path d="M21 12Q21 20 29 21Q21 22 21 30Q20 22 13 21Q20 20 21 12" fill="currentColor"/></svg>`
-let s,rev,offset=0,tab='draw',choosing=null,focusSlot=null,opened=null,reveal=false,selected=-1,odds=false,lock=false
+let s,rev,offset=0,tab='draw',choosing=null,focusSlot=null,opened=null,reveal=false,selected=-1,odds=false,lock=false,profileMeta=null
 const time=()=>Date.now()+offset
 const emptySlot=state=>state.slots.indexOf(null)
 function applyData(data,now){
@@ -43,16 +43,31 @@ function rangeFor(i){
 }
 function frame(k,border='rarity'){
  if(!k)return ''
- const edge=['','M0 18V5Q0 0 5 0H18','M0 22V9L9 0H22M3 12L12 3','M0 24V13L5 8V4H9L13 0H25M1 10L10 1M6 14L13 7',
- 'M0 26V16Q0 8 7 7Q8 0 16 0H29M3 17Q2 11 10 10Q11 2 17 3M0 8L8 0',
- 'M0 30V18L4 14V7L9 3H16L19 0H34M1 15L10 6L19 4L8 12L5 21L1 23M1 8L8 1',
- 'M0 40V21L4 16L2 11L10 2L16 4L21 0H37M2 27L9 9L26 3L14 12L11 18M2 4L12 14L19 11M4 32V24L9 18',
- 'M0 42V24Q7 19 4 13Q2 6 10 6Q6 1 20 3L25 0H39M2 29L10 12Q13 9 19 10Q21 6 28 6M2 14Q15 18 15 4M5 30Q17 19 7 18M20 4Q20 17 32 4']
+ const edge=[
+  '',
+  'M0 18V5Q0 0 5 0H18',
+  'M0 22V9L9 0H22M3 12L12 3',
+  'M0 24V13L5 8V4H9L13 0H25M1 10L10 1M6 14L13 7',
+  'M0 26V16Q0 8 7 7Q8 0 16 0H29M3 17Q2 11 10 10Q11 2 17 3M0 8L8 0',
+  'M0 30V18L4 14V7L9 3H16L19 0H34M1 15L10 6L19 4L8 12L5 21L1 23M1 8L8 1',
+  'M0 40V21L4 16L2 11L10 2L16 4L21 0H37M2 27L9 9L26 3L14 12L11 18M2 4L12 14L19 11M4 32V24L9 18',
+  'M0 42V23Q7 19 4 13Q2 6 10 6Q6 1 20 3L25 0H39M2 29L10 12Q13 9 19 10Q21 6 28 6M2 14Q15 18 15 4',
+  'M0 44V21L5 16V7L7 5H16L21 0H44M1 30L10 21V10H21L30 1M2 17L17 2M5 5L10 10',
+  'M0 46V22L7 15V7L15 7L22 0H46M2 32L13 21V11H23L34 1M3 14L18 0M4 5L12 13'
+ ]
  const diamond=k>=3?'<path fill="currentColor" stroke="none" d="M3 0L6 3 3 6 0 3Z M0 23L1.5 26 0 29 -1.5 26Z"/>':''
  const extra=k>4?'<path fill="currentColor" stroke="none" d="M13 10Q13 16 18 16Q13 16 13 22Q13 16 8 16Q13 16 13 10Z"/>':''
- const corner=`<path d="${k===8?'M0 44V21L5 16V7L7 5H16L21 0H44M1 30L10 21V10H21L30 1M2 17L17 2M5 5L10 10':edge[k]}"/>${diamond}${extra}`
- const jewel=k>=7?'<path fill="currentColor" d="M39 134L37 127L44 131L50 124L56 131L63 127L61 134Z"/>':k>=4?'<path fill="currentColor" d="M44 132L50 128L56 132L50 136Z"/>':''
- const effects=k===6?'<path class="frameBolt" d="M13 18L25 8L20 25L31 20L15 42L19 27L10 31Z M78 88L90 76L85 94L96 89L80 111L84 96L75 100Z"/><path class="frameBolt" d="M7 67L16 58L13 72L21 68L9 85Z"/>':k===7?'<ellipse class="frameOrbit" cx="50" cy="70" rx="43" ry="59"/><path class="frameShard" d="M8 49L14 38L20 51L14 64ZM80 91L87 78L94 93L87 106ZM42 8L50 1L58 8L50 16Z"/>':k===8?'<path class="framePrism" d="M10 19L17 5L24 19L17 33ZM76 112L84 96L92 112L84 128ZM42 132L50 119L58 132L50 139Z"/>':''
+ const corner=`<path d="${edge[k]||edge[6]}"/>${diamond}${extra}`
+ const jewel=k>=8?'<path fill="currentColor" d="M39 134L37 127L44 131L50 124L56 131L63 127L61 134Z"/>':k===7?'<path fill="currentColor" d="M43 134L50 128L57 134L50 139Z"/>':k>=4?'<path fill="currentColor" d="M44 132L50 128L56 132L50 136Z"/>':''
+ const effects=k===6
+  ?'<path class="frameBolt" d="M13 18L25 8L20 25L31 20L15 42L19 27L10 31Z M78 88L90 76L85 94L96 89L80 111L84 96L75 100Z"/><path class="frameBolt" d="M7 67L16 58L13 72L21 68L9 85Z"/>'
+  :k===7
+  ?'<path class="ayoFiligree" d="M12 18Q28 6 42 15Q50 21 58 15Q73 6 88 18M12 122Q28 134 42 125Q50 119 58 125Q73 134 88 122"/><path class="ayoMark" d="M50 9L53 16L61 18L53 21L50 29L47 21L39 18L47 16Z"/>'
+  :k===8
+  ?'<ellipse class="frameOrbit" cx="50" cy="70" rx="43" ry="59"/><path class="frameShard" d="M8 49L14 38L20 51L14 64ZM80 91L87 78L94 93L87 106ZM42 8L50 1L58 8L50 16Z"/>'
+  :k===9
+  ?'<path class="framePrism" d="M10 19L17 5L24 19L17 33ZM76 112L84 96L92 112L84 128ZM42 132L50 119L58 132L50 139Z"/><ellipse class="ultraOrbit" cx="50" cy="70" rx="47" ry="64"/>'
+  :''
  const adminMotif=border==='admin'?'<path d="M24 10L34 20L50 5L66 20L76 10L72 34H28Z" fill="currentColor" stroke="#fff1bd" stroke-width=".8"/><path d="M17 42Q7 70 22 105M83 42Q93 70 78 105" stroke="currentColor" stroke-width="2" fill="none"/>':''
  const exclusiveMotif=border==='exclusive'?'<path d="M50 4L57 19L74 11L69 29L91 31L75 43L91 57L70 61L78 81L58 73L50 94L42 73L22 81L30 61L9 57L25 43L9 31L31 29L26 11L43 19Z" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".9"/>':''
  return `<svg aria-hidden="true" class="inlay ${border==='admin'?'inlayAdmin':border==='exclusive'?'inlayExclusive':''}" viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width=".6" stroke-linejoin="round">
@@ -63,19 +78,19 @@ function artCard(c,style=''){
  if(c.custom&&!roster.some(m=>m.id===c.member))roster.push(c.custom)
  const k=c.rank,meta=personFor(c.member),border=['admin','exclusive'].includes(c.custom?.border)?c.custom.border:'rarity'
  const borderFx=border==='admin'?'<i class="borderAura"></i><i class="borderCrown">♛</i>':border==='exclusive'?'<i class="borderAura"></i><i class="borderPearl">✧</i>':''
- const gems=k>=5?Array.from({length:k>=7?9:k===6?7:4},(_,j)=>`<i class="spark" style="--x:${[5,89,8,93,6,80,94,13,49][j]}%;--y:${[26,83,91,16,66,5,56,6,96][j]}%;--wait:-${(j*.47).toFixed(2)}s"></i>`).join(''):''
+ const gems=k>=8?Array.from({length:k>=9?8:6},(_,j)=>`<i class="spark" style="--x:${[5,89,8,93,6,80,94,49][j]}%;--y:${[26,83,91,16,66,5,56,96][j]}%;--wait:-${(j*.47).toFixed(2)}s"></i>`):k===7?Array.from({length:3},(_,j)=>`<i class="spark ayoSpark" style="--x:${[12,88,50][j]}%;--y:${[16,84,5][j]}%;--wait:-${(j*.63).toFixed(2)}s"></i>`).join(''):''
  return `<div class="print grade${k} ${border!=='rarity'?'frame-'+border:''} ${style}" style="--focal:${focal(c.member)}%" aria-label="${cardName(c.member)} · ${label(c)}">
  <div class="innerprint">${imageTag(c.member)}<div class="etch"></div>
  <div class="byline"><small>${label(c)}</small><b style="font-size:${Math.min(13.6,115/meta.name.length)}cqw">${fullName(c.member)}</b>
  ${variant(c.member)?`<span>${variant(c.member)}</span>`:''}</div></div>
- ${frame(k,border)}${borderFx}${k===8?'<svg class="prism" viewBox="0 0 100 20" aria-hidden="true"><path d="M0 8H29L36 12H64L71 8H100M16 5L35 5L50 18L65 5H84" fill="none" stroke="#fff6cf"/><path d="M32 6L41 1H59L68 6L50 19Z" fill="#f2c6ff" stroke="#fffbd7"/><path d="M32 6L49 6L41 1M49 6L68 6L59 1M49 6L50 19L39 6" fill="#faffff"/><path d="M50 19L59 6H68" fill="#98e7ff"/></svg>':''}${gems}</div>`
+ ${frame(k,border)}${borderFx}${k===9?'<svg class="prism" viewBox="0 0 100 20" aria-hidden="true"><path d="M0 8H29L36 12H64L71 8H100M16 5L35 5L50 18L65 5H84" fill="none" stroke="#fff6cf"/><path d="M32 6L41 1H59L68 6L50 19Z" fill="#f2c6ff" stroke="#fffbd7"/><path d="M32 6L49 6L41 1M49 6L68 6L59 1M49 6L50 19L39 6" fill="#faffff"/><path d="M50 19L59 6H68" fill="#98e7ff"/></svg>':''}${gems}</div>`
 }
 function exhibit(id,r,j){
  const o=pool.find(a=>a.id===id)||pool[j%pool.length]
  return artCard({member:o.id,rank:o.rank??r})
 }
 function fan(){
- return `<div class="fan" aria-hidden="true">${exhibit('secret-zee',6,5)}${exhibit('ss-melody',7,3)}${exhibit('mythic-trisha-ayo-senyumlah-ver',5,1)}</div>`
+ return `<div class="fan" aria-hidden="true">${exhibit('secret-zee',6,5)}${exhibit('ss-melody',8,3)}${exhibit('ayo-senyumlah-trisha',7,1)}</div>`
 }
 let book='roll'
 function inBook(id){
@@ -98,23 +113,37 @@ function inspect(o){
 
 function portrait(){return `<div class="standin">${imageTag(ids.find(x=>x.includes('mythic-trisha'))||example(0))}</div><img alt="OshiTalk" src="${coverURL}" onload="this.previousElementSibling.hidden=true" onerror="this.hidden=true">`}
 function skyline(){return ''}
+function gameLogo(key){
+ const paths={
+  tebak:'<circle cx="29" cy="29" r="16"/><path d="M40 40L54 54M22 29h14M29 22v14"/><path d="M43 10l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>',
+  puzzle:'<path d="M12 12h12c-2-8 10-8 8 0h12v12c8-2 8 10 0 8v12H32c2-8-10-8-8 0H12V32c8 2 8-10 0-8z"/>',
+  brewek:'<path d="M14 8h30l5 6v32H14z"/><path d="M20 18h18M20 25h18M20 32h12"/><path d="M36 8v12l5-4 5 4V8"/>'
+ }
+ return `<svg viewBox="0 0 64 64" aria-hidden="true" class="gameLogo"><defs><linearGradient id="g${key}" x2="1" y2="1"><stop stop-color="#f8c6e0"/><stop offset="1" stop-color="#8e77df"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="18" fill="url(#g${key})" opacity=".24"/><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${paths[key]}</g></svg>`
+}
+function ayoEvent(){
+ const found=ayoIds.filter(id=>(s.indexes?.roll?.[id]||s.index?.[id]||s.indexes?.tear?.[id]||0)>0).length
+ const done=found===ayoIds.length
+ return `<a class="ayoEvent ${done?'complete':''}" href="/roll#ayo-event"><div><small>EVENT KOLEKSI · SERIES 02</small><h2>Ayo Senyumlah Collection</h2><p>${done?'Koleksi lengkap! Hadiah title dan achievement telah terbuka.':'Lengkapi semua kartu Ayo Senyumlah untuk membuka title Collector dan achievement eksklusif.'}</p><div class="eventMeter"><i style="width:${found/Math.max(1,ayoIds.length)*100}%"></i></div><small>${found} / ${ayoIds.length} kartu ditemukan</small></div><div class="eventSeal"><b>✦</b><span>${done?'COLLECTOR':'COLLECT'}</span></div></a>`
+}
 function lobby(){
  const u=me.u
- main.innerHTML=`<div class="line userline"><a href="/profil?dari=piko" class="who" title="Profil Piko"><i>${esc(me.name[0].toUpperCase())}</i><div><b>${esc(me.name)}</b><small>Lv. ${1+Math.floor(u.earned/50)} · ${money(u.balance)} ★ · Misi ${u.today}/20</small></div></a><a href="/roll#tasks" class="missionlink">Misi harian ${dayReady(s)?' · '+dayReady(s):'↗'}</a></div>
+ main.innerHTML=`<div class="line userline"><a href="/profil?dari=piko" class="who" title="Profil Piko"><i>${esc(me.name[0].toUpperCase())}</i><div><b>${esc(me.name)}</b>${titleChip(profileMeta?.selectedTitle)}<small>Lv. ${1+Math.floor(u.earned/50)} · ${money(u.balance)} ★ · Misi ${u.today}/20</small></div></a><a href="/roll#tasks" class="missionlink">Misi harian ${dayReady(s)?' · '+dayReady(s):'↗'}</a></div>
  <a class="feature" href="/roll"><div class="featuretext"><span class="overline">TRISHAADAILY &nbsp; / &nbsp; CARD STUDIO</span><h1>Oshi <em>Roll</em></h1><p>Kumpulkan kartu, susun plot, dan bangun koleksi favoritmu.</p><strong class="primary">${s.draws?'Lanjut main':'Mulai main'} &nbsp; →</strong></div>${fan()}<span class="legend">${sample}</span></a>
- <a href="/leaderboard" class="rankHero short"><b>✦ &nbsp; Leaderboard</b><span>4 game &nbsp; ↗</span></a>
- <a class="portal" href="/rimba"><canvas width="530" height="145" id="previewRPG"></canvas><div><small>ACTION RPG &nbsp; / &nbsp; 3D</small><b>Sumpah Bara</b></div><strong>Main ↗</strong></a>
- <div class="line sectionline"><h2>Studio foto</h2><span>${sample}</span></div>
- <div class="minis">${Object.keys(names).map((key,j)=>`<a href="/${key}"><div class="mini m${j}">${imageTag(example([48,53,61][j]))}<i></i></div><div><small>0${j+1} &nbsp;/&nbsp; ${['Kenali wajah','Susun potongan','Buka booster'][j]}</small><h3>${names[key]} ↗</h3></div></a>`).join('')}</div>
+ ${ayoEvent()}
+  <div class="communityLinks"><a href="/chat">Community Chat <span>↗</span></a><a href="/pameran">Pameran Kartu <span>↗</span></a><a href="/kabar-kartu">Kabar Kartu <span>↗</span></a><a href="/leaderboard">Leaderboard <span>↗</span></a></div>
+  <a class="portal" href="/rimba"><canvas width="530" height="145" id="previewRPG"></canvas><div><small>ACTION RPG &nbsp; / &nbsp; PIXEL SURVIVAL</small><b>Sumpah Bara</b></div><strong>Main ↗</strong></a>
+  <div class="line sectionline"><h2>Mini games</h2><span>Playland Arcade</span></div>
+  <div class="minis">${[['tebak','Kenali pola'],['puzzle','Susun potongan'],['brewek','Buka booster']].map(([key,sub],j)=>`<a href="/${key}"><div class="mini m${j}">${gameLogo(key)}</div><div><small>0${j+1} &nbsp;/&nbsp; ${sub}</small><h3>${names[key]} ↗</h3></div></a>`).join('')}</div>
  <a class="oshi" href="/sela"><div class="photoframe">${portrait()}</div><div class="grow"><span class="overline">Ruang obrolan</span><h2>Chat OshiTalk</h2><p>Sedang dalam tahap pengembangan.</p></div><strong>↗</strong></a>`
  const thumb=$('previewRPG')
  if(thumb?.getContext)Promise.all([import('./basalt.mjs'),import('./basalt-view.mjs')]).then(([g,v])=>{thumb.width=530;thumb.height=230;v.renderer(thumb)(g.createGame(0),0,300,false)}).catch(()=>{})
 }
-let auto=false,spinTimer,stops=[3,4,5,6,7,8],settings=false,lastStart=0
+let auto=false,spinTimer,stops=[3,4,5,6,7,8,9],settings=false,lastStart=0
 const offers=()=>s.offers||[s.offer].filter(Boolean)
 const prefKey=()=> 'td-autostop-v2:'+me.name
 function loadStops(){
- try{const saved=localStorage.getItem(prefKey()),a=JSON.parse(saved??localStorage.getItem('td-autostop:'+me.name));if(Array.isArray(a)&&a.every(n=>Number.isInteger(n)&&ranks[n]))stops=saved===null?[...new Set([...a,8])]:a}catch{}
+ try{const saved=localStorage.getItem(prefKey()),a=JSON.parse(saved??localStorage.getItem('td-autostop:'+me.name));if(Array.isArray(a)&&a.every(n=>Number.isInteger(n)&&ranks[n]))stops=saved===null?[...new Set([...a,9])]:a}catch{}
 }
 const matchStop=()=>offers().some(c=>stops.includes(c.rank))
 function autoStop(){auto=false;clearTimeout(spinTimer)}
@@ -185,7 +214,7 @@ function face(name,photo){
 function publicCard(x){
  const d=document.createElement('dialog')
  d.className='tdPublic'
- d.innerHTML='<form method="dialog"><button class="muted">Tutup</button></form>'+face(x.username,x.photo)+'<h2>@'+esc(x.username)+'</h2><div>'+rankChip(x.ladder)+chips(x.roles)+'</div><p>Oshi · '+esc(x.oshi||'Belum diisi')+'</p>'
+ d.innerHTML='<form method="dialog"><button class="muted">Tutup</button></form>'+face(x.username,x.photo)+'<h2>@'+esc(x.username)+'</h2><div>'+titleChip(x.title)+rankChip(x.ladder)+chips(x.roles)+'</div><p>Oshi · '+esc(x.oshi||'Belum diisi')+'</p>'
  document.body.append(d);d.onclose=()=>d.remove();d.showModal()
 }
 function roleDirectory(desk,call){
@@ -275,7 +304,7 @@ async function board(){
     const user=button.dataset.personBoard,item=profiles.get(user)
     if(!item)continue
     button.disabled=false
-    button.innerHTML=face(user,item.photo)+'<span><b>'+esc(user)+(user===me.name?' · Kamu':'')+'</b>'+(col==='ladder'?'':rankChip(item.ladder))+chips(item.roles)+'</span>'
+    button.innerHTML=face(user,item.photo)+'<span><b>'+esc(user)+(user===me.name?' · Kamu':'')+'</b>'+titleChip(item.title)+(col==='ladder'?'':rankChip(item.ladder))+chips(item.roles)+'</span>'
     button.onclick=()=>publicCard(item)
    }
   }
@@ -336,7 +365,7 @@ function plots(){
 function album(){
  if(catalog&&fixedSet)return shelf()
 
- return `<div class="line linehead"><div><h2>${focusSlot===null?'Koleksi':'Pilih kartu untuk plot '+(focusSlot+1)}</h2><p>${s.owned.length} / 120 kartu · ${new Set(s.owned.map(o=>o.member)).size} potret berbeda</p></div><div class="book">${fixedSet?'<button data-do="shelf">Indeks kartu</button>':''}<button class="muted" data-do="draw">Roll gratis</button></div></div>
+ return `<div class="line linehead"><div><h2>${focusSlot===null?'Koleksi':'Pilih kartu untuk plot '+(focusSlot+1)}</h2><p>${s.owned.length} / 200 kartu · ${new Set(s.owned.map(o=>o.member)).size} potret berbeda</p></div><div class="book">${fixedSet?'<button data-do="shelf">Indeks kartu</button>':''}<button class="muted" data-do="draw">Roll gratis</button></div></div>
  <div class="plots">${[...s.owned].reverse().map(c=>`<button class="slot full" data-do="open" data-num="${c.id}">${artCard(c)}<b>Lv.${c.lv} · +${money(liveRate(s,c))}/dtk</b><small>${s.slots.includes(c.id)?'Plot '+(s.slots.indexOf(c.id)+1):'Cadangan'}</small></button>`).join('')}</div>
  ${!s.owned.length?'<div class="void">Belum ada kartu. Roll gratis dulu, lalu beli kartu dengan koin.</div>':''}`
 }
@@ -755,7 +784,7 @@ async function playMove(m){
    }
    reveal=true
    const best=Math.max(...offers().map(o=>o.rank))
-   const ultras=offers().filter(o=>o.rank===8)
+   const ultras=offers().filter(o=>o.rank===9)
    if(ultras.length){
     for(const [i,c] of ultras.entries())await ultraScene(c,i+1,ultras.length)
    }else if(!m.auto||matchStop())sound.play('card',best)
@@ -782,7 +811,8 @@ function mini(){
  const k=gameIds[page],g=s.games[k],success=s.stats[k]||0
  let content=''
  if(!g||!ids.includes(g.member)){
-  content=`<div class="ministart">${imageTag(example(({guess:4,puzzle:2,tear:3})[k]))}<p>${({guess:'Tebak nama dari potongan foto. Gunakan petunjuk kalau perlu.',puzzle:'Ketuk dua potongan untuk menukar posisinya sampai gambar utuh.',tear:'Sobek segel foil lalu tarik kartu dari bungkusnya.'})[k]}</p></div>`
+  const logoKey=k==='guess'?'tebak':k==='puzzle'?'puzzle':'brewek'
+  content=`<div class="ministart">${gameLogo(logoKey)}<p>${({guess:'Tebak nama dari potongan foto. Gunakan petunjuk kalau perlu.',puzzle:'Ketuk dua potongan untuk menukar posisinya sampai gambar utuh.',tear:'Sobek segel foil lalu tarik kartu dari bungkusnya.'})[k]}</p></div>`
  }else if(g.done){
   const won=!g.failed&&(k!=='guess'||g.answer===g.member)
   content=`<div class="solved">${k==='tear'?artCard({member:g.member,rank:personFor(g.member).rank??0}):imageTag(g.member)}<h2>${won?'✦ ':''}${fullName(g.member)}</h2><p>${!won?(k==='puzzle'?'Langkah habis.':'Belum tepat.')+' Rentetan direset.':k==='puzzle'?'Selesai dalam '+g.turns+' langkah.':k==='tear'?'Kartu terbuka! Main Oshi Roll untuk mengoleksinya.':'Tebakan kamu tepat!'}</p></div>`
@@ -869,7 +899,7 @@ const $=id=>document.getElementById(id),main=$('main'),page=document.body.datase
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const titles={roll:1,tebak:1,puzzle:1,brewek:1}
 let me,busy=false,timer
-document.querySelector('nav a[href="/'+(titles[page]?'piko':page)+'"]')?.classList.add('on')
+const activePath={showcase:'/pameran',cardnews:'/kabar-kartu'}[page]||(titles[page]?'/piko':'/'+page);document.querySelector('nav a[href="'+activePath+'"]')?.classList.add('on')
 function notice(t){
  const d=document.querySelector('dialog[open]')
  if(d){d.querySelector('.toast')?.remove();const n=document.createElement('div');n.className='toast';n.textContent=t;d.append(n);setTimeout(()=>n.remove(),2200);return}
@@ -1018,7 +1048,7 @@ async function dashboard(sb){
   $('info').innerHTML=`<h2>${esc(chosen)} · ${money(p.balance)} ★</h2><p>${money(s?.cash||0)} koin tersimpan · ${owned.length} kartu · ${s?.draws||0} roll</p>
   <form id="stars" class="row">${num('delta','Perubahan bintang (+/−)',1,-100000,100000)}<button>Ubah saldo</button></form>
   <section class="adminGrant box stack">
-   <div class="line" style="flex-wrap:wrap;align-items:center"><div><h3>Hadiah kartu OshiRoll</h3><small>${discovered}/${pool.length} indeks OshiRoll ditemukan · ${Math.max(0,120-owned.length)} slot koleksi tersedia</small></div><span class="tag">Admin only</span></div>
+   <div class="line" style="flex-wrap:wrap;align-items:center"><div><h3>Hadiah kartu OshiRoll</h3><small>${discovered}/${pool.length} indeks OshiRoll ditemukan · ${Math.max(0,200-owned.length)} slot koleksi tersedia</small></div><span class="tag">Admin only</span></div>
    <form id="grantCardForm" class="stack">
     <label>Kartu dari katalog roll<select name="member" required><optgroup label="Kartu resmi OshiRoll">${pool.map(c=>`<option value="${c.id}">${esc(optionLabel(c))}</option>`).join('')}</optgroup>${customRoll.length?`<optgroup label="Kartu custom yang aktif di Roll">${customRoll.map(c=>`<option value="${c.id}">${esc(optionLabel(c))} · Custom</option>`).join('')}</optgroup>`:''}</select></label>
     <div class="adminGrantFields">
@@ -1277,16 +1307,12 @@ function drainRoll(){
  }
 }
 function showNews(rows){
- const now=Date.now()
- for(const [id,t] of received)if(now-t>120000)received.delete(id)
+ // Drop announcements are now collected in the dedicated Kabar Kartu page.
+ // Existing historical roll rows are consumed silently so they do not flood gameplay.
  for(const item of rows){
-  if(item.kind==='admin'||received.has(item.id))continue
-  received.set(item.id,now)
-  after=Math.max(after,item.id)
-  if(item.msg.startsWith('✦ OMNYX ✦ @')||item.msg.startsWith('✦ ULTRA ✦ @'))flash(item.msg,'roll')
-  else pendingRoll.push(item.msg)
+  after=Math.max(after,Number(item.id)||0)
+  received.set(item.id,Date.now())
  }
- drainRoll()
 }
 async function readNews(){
  if(!me?.u||document.hidden)return
@@ -2211,12 +2237,68 @@ function adventure(){
  menu('title');requestAnimationFrame(loop)
 }
 
+
+function titleChip(title){
+ return title?`<span class="tdTitle ${title==='Ayo Senyumlah Collector'?'ayoCollector':''}">${esc(title)}</span>`:''
+}
+async function communityChat(){
+ main.innerHTML=`<section class="communityPage stack"><div class="communityHead"><div><small>TRISHAADAILY / PLAYLAND</small><h1>Community Chat</h1><p>Ngobrol bareng pemain Playland. Tetap santun dan jangan bagikan data pribadi.</p></div><span class="liveDot">● ONLINE</span></div>
+ <div id="communityFeed" class="communityFeed"><p class="muted">Memuat percakapan…</p></div>
+ <form id="communityForm" class="communityComposer"><textarea name="body" rows="2" maxlength="400" placeholder="Tulis pesan untuk komunitas…" required></textarea><div class="line"><small>400 karakter · Gunakan akun TrishaaDaily yang sama</small><button>Kirim</button></div></form></section>`
+ const feed=$('communityFeed'),form=$('communityForm')
+ let last=''
+ const render=items=>{
+  const html=items.map(x=>`<article class="communityMessage ${x.viewer===me.uid?'mine':''}">
+   ${face(x.username,x.photo)}
+   <div class="communityMessageBody"><div class="communityBy"><b>${esc(x.username)}</b>${titleChip(x.title)}${chips(x.roles||[])}<time>${new Date(x.created_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</time></div>
+   <p>${esc(x.body)}</p></div></article>`).join('')
+  if(html!==last){const near=feed.scrollHeight-feed.scrollTop-feed.clientHeight<100;feed.innerHTML=html||'<p class="muted">Belum ada pesan. Jadilah yang pertama menyapa!</p>';if(near)feed.scrollTop=feed.scrollHeight;last=html}
+ }
+ const load=async()=>{try{const r=await api('chatList');render(r.items||[])}catch(e){if(!last)feed.textContent=e.message}}
+ await load()
+ form.onsubmit=e=>{e.preventDefault();task(async()=>{
+  const body=form.elements.body.value.trim();if(!body)return
+  await api('chatSend',{body});form.reset();await load()
+ })}
+ const refresh=()=>{if(!document.hidden&&!busy)load()}
+ const poll=setInterval(refresh,2800)
+ window.addEventListener('pagehide',()=>clearInterval(poll),{once:true})
+}
+async function showcasePage(){
+ main.innerHTML=`<section class="communityPage stack"><div class="communityHead"><div><small>TRISHAADAILY / PLAYER COLLECTIONS</small><h1>Pameran Kartu</h1><p>Pajang sampai tiga kartu favoritmu. Pemain lain bisa memberi like dan favorit.</p></div><a class="muted" href="/profil?dari=piko#gameMeta">Atur kartu saya ↗</a></div><div id="showcaseFeed" class="showcaseFeed"><p class="muted">Memuat pameran…</p></div></section>`
+ const feed=$('showcaseFeed')
+ const render=items=>{
+  if(!items.length){feed.innerHTML='<div class="void">Belum ada pemain yang memajang kartu. Jadilah yang pertama!</div>';return}
+  feed.innerHTML=items.map(player=>`<article class="showcasePlayer">
+   <div class="showcaseOwner">${face(player.username,player.photo)}<div><b>${esc(player.username)}</b><div>${titleChip(player.title)}${chips(player.roles||[])}</div><small>Oshi · ${esc(player.oshi||'Belum diisi')}</small></div></div>
+   <div class="showcaseCards">${player.cards.map(card=>`<div class="showcaseCard">${artCard(card)}<div class="showcaseReactions"><button data-react="like" data-owner="${player.viewer}" data-card="${card.id}" ${player.viewer===me.uid?'disabled':''} class="${card.liked?'picked':''}">♥ ${card.likes}</button><button data-react="favorite" data-owner="${player.viewer}" data-card="${card.id}" ${player.viewer===me.uid?'disabled':''} class="${card.favorited?'picked':''}">✦ ${card.favorites}</button></div></div>`).join('')}</div>
+  </article>`).join('')
+ }
+ const load=async()=>{const r=await api('showcaseList',{offset:0});render(r.items||[])}
+ try{await load()}catch(e){feed.textContent=e.message}
+ feed.onclick=e=>{const b=e.target.closest('[data-react]');if(!b||b.disabled)return;task(async()=>{
+  await api('showcaseReact',{owner:b.dataset.owner,card:Number(b.dataset.card),reaction:b.dataset.react});await load()
+ })}
+}
+async function cardNewsPage(){
+ main.innerHTML=`<section class="communityPage stack"><div class="communityHead"><div><small>TRISHAADAILY / GLOBAL DROPS</small><h1>Kabar Kartu</h1><p>Catatan kartu langka yang berhasil dimiliki pemain. Pengumuman ini tersimpan di sini dan tidak lagi memenuhi layar permainan.</p></div><span class="liveDot">GLOBAL FEED</span></div><div id="cardNewsFeed" class="cardNewsFeed"><p class="muted">Memuat kabar…</p></div></section>`
+ const feed=$('cardNewsFeed')
+ try{
+  const {items}=await api('cardNews')
+  feed.innerHTML=items.map(x=>`<article class="cardNewsItem">
+   <div class="cardNewsUser">${face(x.username,x.photo)}<div><b>${esc(x.username)}</b><div>${titleChip(x.title)}${chips(x.roles||[])}</div><small>${new Date(x.created_at).toLocaleString('id-ID')}</small></div><span class="band grade${x.rank}">${esc(ranks[x.rank]||'Kartu')}</span></div>
+   <div class="cardNewsCard">${artCard({member:x.member,rank:x.rank,custom:x.custom})}<div><small>BERHASIL MENDAPATKAN</small><h2>${esc(x.custom?.name||personFor(x.member).name)}</h2><b>${esc(x.custom?.label||ranks[x.rank])}</b><p>${x.rank===9?'Ultra':x.rank===8?'SS':x.rank===7?'Ayo Senyumlah':x.rank===6?'Secret':'Kartu langka'} · OshiRoll</p></div></div>
+  </article>`).join('')||'<div class="void">Belum ada kabar kartu langka. Semoga drop pertamamu segera muncul!</div>'
+ }catch(e){feed.textContent=e.message}
+}
+
 async function init(){
  try{
   me=await api('me')
+  profileMeta=me.u?await api('profileMeta').catch(()=>null):null
   if(page!=='piko'&&typeof window.dispatchEvent==='function'&&typeof CustomEvent==='function')window.dispatchEvent(new CustomEvent('td-account-updated'))
   $('out').hidden=!me.name
-  const avatar=page==='piko'&&$('tdAvatar')
+  const avatar=$('tdAvatar')
   if(avatar?.toggleAttribute){
    avatar.href=me.name?'/profil?dari=piko':'#account'
    avatar.title=me.name?'Profil @'+me.name:'Masuk'
@@ -2233,22 +2315,22 @@ async function init(){
   if(page==='rimba')return adventure()
  if(page==='leaderboard')return await board()
  if(page==='roll'){
-  loadStops();if(location.hash.startsWith('#index')){tab='album';catalog=true;book=location.hash==='#index-brewek'?'tear':'roll'}
+  loadStops();if(location.hash==='#ayo-event'){tab='album';catalog=true;book='roll';tier=7}else if(location.hash.startsWith('#index')){tab='album';catalog=true;book=location.hash==='#index-brewek'?'tear':'roll'}
   if(!me.u.games.studio||!s.indexes||time()-s.at>10000)await action({op:'resume'})
  }
   if(page==='roll'&&location.hash.includes('tasks'))tab='tasks'
-  if(page==='piko'){
-   lobby()
-   if(!localMode&&document.querySelector){
-    const pic=document.querySelector('.userline .who i')
-    if(pic)api('profile.get',{},'stream').then(v=>{
-     if(v.username===me.name&&v.td_photo){pic.style.background='center / cover url("'+v.td_photo+'")';pic.textContent=''
-      if(avatar?.toggleAttribute){avatar.style.backgroundImage='url("'+v.td_photo+'")';avatar.setAttribute('data-photo','')}}
-    }).catch(()=>{})
+  if(!localMode&&avatar)api('profile.get',{},'stream').then(v=>{
+   if(v.username===me.name&&v.td_photo){
+    avatar.style.backgroundImage='url("'+v.td_photo+'")';avatar.setAttribute('data-photo','')
+    const label=avatar.querySelector('span');if(label)label.textContent=''
    }
-  }
+  }).catch(()=>{})
+  if(page==='piko')lobby()
   else if(page==='sela')await sela()
   else if(page==='bintang')await shop()
+  else if(page==='chat')await communityChat()
+  else if(page==='showcase')await showcasePage()
+  else if(page==='cardnews')await cardNewsPage()
   else game()
  }catch(e){if(e.status===403&&e.message.startsWith('Akun streaming')){$('out').hidden=false;$('out').textContent='Keluar dari akun streaming'}main.innerHTML='<div class="box stack"><p>'+esc(e.message)+'</p><a href="/streaming">Ke Streaming</a><a href="'+location.pathname+'">Coba lagi</a></div>'}
 }

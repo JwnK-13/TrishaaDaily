@@ -109,9 +109,9 @@ async function manage(b){
   }else{
    const seen=new Set(Object.entries(state.indexes.roll).filter(([,n])=>(Number(n)||0)>0).map(([id])=>id))
    cards=pool.filter(c=>!seen.has(c.id)).map(meta=>({meta,level:1}))
-   if(!cards.length)return {granted:0,mode,complete:true,owned:state.owned.length,capacity:120}
+   if(!cards.length)return {granted:0,mode,complete:true,owned:state.owned.length,capacity:200}
   }
-  check(state.owned.length+cards.length<=120,'Koleksi akan melebihi batas 120 kartu. Hapus kartu duplikat terlebih dahulu, lalu coba lagi.',409)
+  check(state.owned.length+cards.length<=200,'Koleksi akan melebihi batas 200 kartu. Hapus kartu duplikat terlebih dahulu, lalu coba lagi.',409)
   for(const {meta,level,custom} of cards){
    state.serial++
    const card={id:state.serial,member:meta.id,rank:meta.rank,lv:level,bank:0}
@@ -123,9 +123,10 @@ async function manage(b){
    }
   }
   await rpc('studio',{v,game:'studio',rev,data:{state,rev:rev+1},award:0,msg:null})
+  await syncAchievements(v,state).catch(()=>{})
   cache=null
   const complete=pool.every(c=>(Number(state.indexes.roll[c.id])||0)>0)
-  return {granted:cards.length,mode,complete,owned:state.owned.length,capacity:120,missing:pool.filter(c=>!(Number(state.indexes.roll[c.id])||0)).length}
+  return {granted:cards.length,mode,complete,owned:state.owned.length,capacity:200,missing:pool.filter(c=>!(Number(state.indexes.roll[c.id])||0)).length}
  }
  if(op==='profile')return rpc(op,{target:user()})
 
@@ -153,7 +154,7 @@ async function manage(b){
 
   p.jpg=b.jpg
 
-  p.info={id:'c-'+randomBytes(12).toString('hex'),name:word(b.name,24),label:word(b.label,16),rank:num(b.rank,0,8),border:['admin','exclusive'].includes(b.border)?b.border:'rarity',income:num(b.income,1,Number.MAX_SAFE_INTEGER),price:num(b.price,0,1000000000),weight:b.mode==='roll'?num(b.weight,1,1000000):0}
+  p.info={id:'c-'+randomBytes(12).toString('hex'),name:word(b.name,24),label:word(b.label,16),rank:num(b.rank,0,9),border:['admin','exclusive'].includes(b.border)?b.border:'rarity',income:num(b.income,1,Number.MAX_SAFE_INTEGER),price:num(b.price,0,1000000000),weight:b.mode==='roll'?num(b.weight,1,1000000):0}
 
   p.empty=create(Date.now())
 
@@ -169,9 +170,9 @@ async function manage(b){
 
 import {createHash,randomBytes,randomInt} from 'node:crypto'
 
-import {fees,requirements,omnyxConsume,act as studio,baseRate,create,update as refreshStudio} from '../web/game/roll-engine.mjs'
+import {fees,requirements,omnyxConsume,act as studio,baseRate,create,rankName,update as refreshStudio} from '../web/game/roll-engine.mjs'
 
-import {ids,roster,pool} from '../web/game/collection.mjs'
+import {ids,roster,pool,ayoIds} from '../web/game/collection.mjs'
 
 const E=process.env,hash=s=>createHash('sha256').update(s).digest('hex')
 
@@ -185,16 +186,147 @@ async function allRows(path){
   if(part.length<500)return rows
  }
 }
-async function db(path,body,write){
+async function db(path,body,write,prefer='return=representation'){
 
  const k=E.SUPABASE_SERVICE_ROLE_KEY
 
- const r=await fetch(E.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+path,{method:write||(body?'POST':'GET'),headers:{...(write?{Prefer:'return=representation'}:{}),apikey:k,...(k.startsWith('eyJ')?{Authorization:'Bearer '+k}:{}),'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)})
+ const r=await fetch(E.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+path,{method:write||(body?'POST':'GET'),headers:{...(write?{Prefer:prefer}:{}),apikey:k,...(k.startsWith('eyJ')?{Authorization:'Bearer '+k}:{}),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(9000)})
 
  if(!r.ok){const err=await r.json().catch(()=>({}));if(write&&r.status===409)check(false,'Data Kios berubah. Klik Perbarui.',409);check(err.message!=='piko_limit','Jeda 4 detik dulu atau coba besok kalau kuota habis.',429);throw Error('db')}
 
- return r.json()
+ const text=await r.text();return text?JSON.parse(text):[]
 
+}
+
+
+const achievementCatalog=[
+ {id:'first-roll',name:'Tarikan Pertama',rarity:'Common',description:'Lakukan spin pertamamu.'},
+ {id:'first-plot',name:'Pajang Favorit',rarity:'Common',description:'Pasang kartu pertama ke plot.'},
+ {id:'collector-10',name:'Awal Kolektor',rarity:'Uncommon',description:'Temukan 10 kartu berbeda.'},
+ {id:'collector-30',name:'Kurator',rarity:'Rare',description:'Temukan 30 kartu berbeda.'},
+ {id:'mythic-hunter',name:'Mythic Hunter',rarity:'Epic',description:'Temukan setidaknya satu kartu Mythic.'},
+ {id:'secret-hunter',name:'Secret Keeper',rarity:'Epic',description:'Temukan setidaknya satu kartu Secret.'},
+ {id:'ss-hunter',name:'Stellar Signal',rarity:'Legendary',description:'Temukan setidaknya satu kartu SS.'},
+ {id:'ayo-collector',name:'Ayo Senyumlah',rarity:'Mythic',description:'Lengkapi seluruh 55 kartu Ayo Senyumlah.'},
+ {id:'omnyx',name:'The Absolute',rarity:'Mythic',description:'Capai rank Omnyx.'},
+ {id:'community-voice',name:'Suara Komunitas',rarity:'Rare',description:'Kirim 20 pesan di Community Chat.'},
+ {id:'gallery-star',name:'Pusat Perhatian',rarity:'Legendary',description:'Terima 25 like pada kartu pameran.'}
+]
+const achievementMap=new Map(achievementCatalog.map(x=>[x.id,x]))
+const q=encodeURIComponent
+const viewerMeta=async viewer=>{
+ const [rows]=await db('piko_profile_meta?viewer=eq.'+q(String(viewer))+'&select=selected_title,featured_cards')
+ return rows||{selected_title:null,featured_cards:[]}
+}
+async function syncAchievements(viewer,state){
+ if(!state)return []
+ const roll=state.indexes?.roll||state.index||{},tear=state.indexes?.tear||{}
+ const discovered=id=>(Number(roll[id])||0)>0||(Number(tear[id])||0)>0
+ const found=ids.filter(discovered)
+ const rankOf=id=>pool.find(x=>x.id===id)?.rank
+ const hasRank=n=>found.some(id=>rankOf(id)===n)
+ const checks=[
+  ['first-roll',(state.spins||state.draws||0)>=1],
+  ['first-plot',(state.stats?.placed||0)>=1],
+  ['collector-10',found.length>=10],
+  ['collector-30',found.length>=30],
+  ['mythic-hunter',hasRank(5)],
+  ['secret-hunter',hasRank(6)],
+  ['ss-hunter',hasRank(8)],
+  ['ayo-collector',ayoIds.length>0&&ayoIds.every(discovered)],
+  ['omnyx',state.ladder===22]
+ ]
+ try{
+  const [chat,likes]=await Promise.all([
+   db('piko_chat_messages?viewer=eq.'+q(String(viewer))+'&select=id&limit=20'),
+   db('piko_showcase_reactions?owner=eq.'+q(String(viewer))+'&reaction=eq.like&select=id&limit=25')
+  ])
+  checks.push(['community-voice',chat.length>=20],['gallery-star',likes.length>=25])
+ }catch{}
+ const existing=await db('piko_achievements?viewer=eq.'+q(String(viewer))+'&select=achievement_id')
+ const known=new Set(existing.map(x=>x.achievement_id))
+ const add=checks.filter(([id,ok])=>ok&&!known.has(id)).map(([achievement_id])=>({viewer,achievement_id}))
+ if(add.length)await db('piko_achievements',add,'POST','resolution=ignore-duplicates,return=minimal')
+ const rows=await db('piko_achievements?viewer=eq.'+q(String(viewer))+'&select=achievement_id,unlocked_at&order=unlocked_at.asc')
+ return rows.map(x=>({...achievementMap.get(x.achievement_id),unlocked_at:x.unlocked_at})).filter(x=>x.id)
+}
+async function profileMetaFor(viewer,state){
+ const [meta,unlocked]=await Promise.all([viewerMeta(viewer),syncAchievements(viewer,state)])
+ const ladder=Math.max(0,Math.min(22,Number(state?.ladder)||0))
+ const titles=Array.from({length:ladder},(_,i)=>rankName(i+1))
+ if(unlocked.some(x=>x.id==='ayo-collector'))titles.push('Ayo Senyumlah Collector')
+ const selectedTitle=titles.includes(meta.selected_title)?meta.selected_title:(titles.at(-1)||null)
+ const unlockedMap=new Map(unlocked.map(x=>[x.id,x]))
+ const achievements=achievementCatalog.map(x=>({...x,unlocked:unlockedMap.has(x.id),unlocked_at:unlockedMap.get(x.id)?.unlocked_at||null}))
+ const owned=(state?.owned||[]).map(c=>{
+  const item=pool.find(x=>x.id===c.member)
+  return {id:c.id,member:c.member,rank:c.rank,lv:c.lv||1,name:c.custom?.name||item?.name||'Kartu',version:item?.version||'',custom:c.custom||null}
+ })
+ return {selectedTitle,availableTitles:titles,achievements,featuredCards:meta.featured_cards||[],owned}
+}
+async function profileMetaSave(viewer,state,title){
+ const current=await profileMetaFor(viewer,state)
+ check(title===null||title===''||current.availableTitles.includes(title),'Title belum terbuka untuk akun ini.',403)
+ await db('piko_profile_meta?on_conflict=viewer',{viewer,selected_title:title||null},'POST','resolution=merge-duplicates,return=representation')
+ return profileMetaFor(viewer,state)
+}
+async function decorateProfiles(viewers){
+ const ids=[...new Set(viewers.map(String).filter(x=>/^[a-f0-9-]{36}$/i.test(x)))]
+ if(!ids.length)return new Map()
+ const list='('+ids.join(',')+')'
+ const [users,metas,tags]=await Promise.all([
+  db('td_viewers?select=id,username,td_photo,td_oshi,piko_tags&id=in.'+list),
+  db('piko_profile_meta?select=viewer,selected_title&viewer=in.'+list),
+  tagList()
+ ])
+ const mm=new Map(metas.map(x=>[String(x.viewer),x.selected_title]))
+ return new Map(users.map(x=>[String(x.id),{
+  username:x.username,photo:x.td_photo||'',oshi:x.td_oshi||'',
+  title:mm.get(String(x.id))||null,
+  roles:tags.filter(t=>(x.piko_tags||[]).includes(t.id))
+ }]))
+}
+async function chatList(viewer){
+ const rows=(await db('piko_chat_messages?deleted=is.false&select=id,viewer,body,created_at&order=created_at.desc&limit=80')).reverse()
+ const profiles=await decorateProfiles(rows.map(x=>x.viewer))
+ return {items:rows.map(x=>({...x,...(profiles.get(String(x.viewer))||{username:'Pemain',photo:'',roles:[],title:null})})),self:viewer}
+}
+async function showcaseList(viewer,offset=0){
+ const start=Number.isSafeInteger(offset)?Math.max(0,Math.min(offset,10000)):0
+ const metas=await db('piko_profile_meta?select=viewer,selected_title,featured_cards&order=updated_at.desc&limit=100&offset='+start)
+ const chosen=metas.filter(x=>Array.isArray(x.featured_cards)&&x.featured_cards.length).slice(0,24)
+ if(!chosen.length)return {items:[],more:false}
+ const viewers=chosen.map(x=>String(x.viewer)),list='('+viewers.join(',')+')'
+ const [profiles,players,reactions]=await Promise.all([
+  decorateProfiles(viewers),
+  db('piko_players?select=v,games&v=in.'+list),
+  db('piko_showcase_reactions?select=viewer,owner,card_id,reaction&owner=in.'+list+'&limit=1500')
+ ])
+ const gameMap=new Map(players.map(x=>[String(x.v),x.games?.studio?.state||{}]))
+ const items=[]
+ for(const m of chosen){
+  const id=String(m.viewer),profile=profiles.get(id),state=gameMap.get(id)
+  if(!profile||!state)continue
+  const cards=(m.featured_cards||[]).map(cid=>state.owned?.find(c=>c.id===cid)).filter(Boolean).slice(0,3)
+  if(!cards.length)continue
+  const own=items.length
+  items.push({
+   viewer:id,username:profile.username,photo:profile.photo,oshi:profile.oshi,
+   title:m.selected_title||(state.ladder?rankName(state.ladder):null),ladder:state.ladder||0,roles:profile.roles,
+   cards:cards.map(c=>{
+    const rs=reactions.filter(r=>String(r.owner)===id&&Number(r.card_id)===Number(c.id))
+    return {...c,likes:rs.filter(r=>r.reaction==='like').length,favorites:rs.filter(r=>r.reaction==='favorite').length,
+     liked:rs.some(r=>String(r.viewer)===String(viewer)&&r.reaction==='like'),
+     favorited:rs.some(r=>String(r.viewer)===String(viewer)&&r.reaction==='favorite')}
+   })
+  })
+ }
+ return {items,more:chosen.length===24}
+}
+async function cardNewsList(){
+ const rows=await db('piko_card_news?select=id,viewer,member,rank,custom,created_at&order=id.desc&limit=100')
+ const profiles=await decorateProfiles(rows.map(x=>x.viewer))
+ return {items:rows.map(x=>({...x,...(profiles.get(String(x.viewer))||{username:'Pemain',photo:'',roles:[],title:null})}))}
 }
 
 async function ai(path,body){
@@ -298,7 +430,7 @@ async function run(req){
 
   if(u&&u.day_key!==new Date(Date.now()+28800000).toISOString().slice(0,10))u.today=0
 
-  return {name,u,now:Date.now(),ready:!!E.OPENAI_API_KEY,album:photos.length>0}
+  return {name,uid:v,u,now:Date.now(),ready:!!E.OPENAI_API_KEY,album:photos.length>0}
 
  }
 
@@ -307,7 +439,7 @@ async function run(req){
  if(a==='rankQuote'){
   const raw=u.studio?.state||create(Date.now()),st=refreshStudio(raw,Date.now(),studioCfg||{}),target=(st.ladder||0)+1
   check(fees[target-1],'Peringkat tertinggi sudah tercapai.')
-  const consume=target===22?omnyxConsume(st).map(c=>({name:roster.find(x=>x.id===c.member)?.name||'Kartu',rarity:c.rank===8?'Ultra':'SS',lv:c.lv||1})):[]
+  const consume=target===22?omnyxConsume(st).map(c=>({name:roster.find(x=>x.id===c.member)?.name||'Kartu',rarity:c.rank===9?'Ultra':'SS',lv:c.lv||1})):[]
   return {target,rev:u.studio?.rev||0,fee:fees[target-1],cash:st.cash,req:requirements(st,target),consume}
  }
  if(a==='shop'){
@@ -344,6 +476,42 @@ async function run(req){
 
 
  if(a==='board')return leaderboard(name)
+ if(a==='profileMeta')return profileMetaFor(v,u.games?.studio?.state)
+ if(a==='profileMetaSave'){
+  const title=typeof b.title==='string'&&b.title.trim()?b.title.trim():null
+  const result=await profileMetaSave(v,u.games?.studio?.state,title);cache=null;return result
+ }
+ if(a==='showcaseSave'){
+  const state=u.games?.studio?.state||create(Date.now())
+  check(Array.isArray(b.cards)&&b.cards.length<=3&&new Set(b.cards).size===b.cards.length&&b.cards.every(x=>Number.isSafeInteger(x)&&x>0),'Pilih maksimal tiga kartu yang valid.')
+  check(b.cards.every(id=>state.owned?.some(c=>c.id===id)),'Kartu pilihan harus berasal dari koleksi akunmu.',403)
+  await db('piko_profile_meta?on_conflict=viewer',{viewer:v,featured_cards:b.cards},'POST','resolution=merge-duplicates,return=representation')
+  return {ok:true,featuredCards:b.cards}
+ }
+ if(a==='showcaseList')return showcaseList(v,b.offset||0)
+ if(a==='showcaseReact'){
+  check(uuid.test(String(b.owner))&&Number.isSafeInteger(b.card)&&b.card>0&&['like','favorite'].includes(b.reaction),'Reaksi pameran tidak valid.')
+  check(String(b.owner)!==String(v),'Kartu sendiri tidak bisa diberi reaksi.')
+  const [ownerMeta]=await db('piko_profile_meta?viewer=eq.'+q(String(b.owner))+'&select=featured_cards')
+  check(ownerMeta?.featured_cards?.includes(b.card),'Kartu tidak lagi dipajang.',404)
+  const filter='?viewer=eq.'+q(String(v))+'&owner=eq.'+q(String(b.owner))+'&card_id=eq.'+b.card+'&reaction=eq.'+b.reaction
+  const exists=await db('piko_showcase_reactions'+filter+'&select=viewer')
+  if(exists.length)await db('piko_showcase_reactions'+filter,undefined,'DELETE')
+  else await db('piko_showcase_reactions',{viewer:v,owner:b.owner,card_id:b.card,reaction:b.reaction},'POST','resolution=ignore-duplicates,return=minimal')
+  return {active:!exists.length}
+ }
+ if(a==='chatList')return chatList(v)
+ if(a==='chatSend'){
+  const body=typeof b.body==='string'?b.body.trim():''
+  check(body.length>0&&body.length<=400,'Pesan harus berisi 1–400 karakter.')
+  const since=new Date(Date.now()-10000).toISOString()
+  const recent=await db('piko_chat_messages?viewer=eq.'+q(String(v))+'&created_at=gte.'+q(since)+'&select=id&limit=5')
+  check(recent.length<4,'Tunggu sebentar sebelum mengirim pesan lagi.',429)
+  await db('piko_chat_messages',{viewer:v,body},'POST')
+  await syncAchievements(v,u.games?.studio?.state).catch(()=>{})
+  return {ok:true}
+ }
+ if(a==='cardNews')return cardNewsList()
  if(a==='config')return rpc('config')
 
  if(a==='rimba'){
@@ -380,14 +548,8 @@ async function run(req){
 
   const data={rev:rev+1,state:r.state}
 
-  const drawn=move.op==='roll'?r.frames.flat():[]
-  const c=drawn.reduce((a,c)=>!a||c.rank>a.rank?c:a,null)
-
-  const ultraCount=r.state.offers.filter(o=>o.rank===8).length
-  const msg=move.op==='promote'&&move.target===22?'✦ OMNYX ✦ @'+name+' · THE ABSOLUTE':move.op==='roll'&&c?.rank===8?'✦ ULTRA ✦ @'+name+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name||'Prismatic')+(ultraCount>1?' + '+(ultraCount-1)+' Ultra lainnya':''):move.op==='roll'&&c?.rank>=5?name+' baru saja mendapatkan '+(c.custom?.label||['Mythic','Secret','SS','Ultra'][c.rank-5])+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name)+'!':null
-
-  const more=drawn.filter(o=>o!==c&&o.rank>=5&&o.rank<8)
-  const payload={v,game:'studio',rev,data,award:r.award,msg:msg&&more.length?msg+' · '+more.map(o=>o.custom?.name||roster.find(x=>x.id===o.member)?.name||'Kartu langka').join(', '):msg}
+  const msg=move.op==='promote'&&move.target===22?'✦ OMNYX ✦ @'+name+' · THE ABSOLUTE':null
+  const payload={v,game:'studio',rev,data,award:r.award,msg}
   let added
   try{({added}=await rpc('studio',payload))}
   catch(e){
@@ -398,6 +560,12 @@ async function run(req){
   }
 
   if(move.op==='promote')cache=null
+  if(move.op==='buy'){
+   const before=new Set((old?.state?.owned||[]).map(x=>x.id))
+   const obtained=r.state.owned.filter(x=>!before.has(x.id)&&x.rank>=5)
+   if(obtained.length)await db('piko_card_news',obtained.map(x=>({viewer:v,member:x.member,rank:x.rank,custom:x.custom||null})),'POST').catch(()=>{})
+   await syncAchievements(v,r.state).catch(()=>{})
+  }
   if(move.op==='roll'&&b.compact===true&&old?.state?.indexes&&old.state.day===r.state.day){
    const {at,offers,lastRoll,draws,spins,stats,progress,weekly,hourly,owned}=r.state
    return {delta:{at,offers,offer:offers[0],lastRoll,draws,spins,stats,progress,weekly,hourly:hourly||null},banks:owned.map(c=>c.bank),frames:r.frames.slice(0,-1),rev:data.rev,now}
@@ -523,22 +691,28 @@ async function playerCards(users,name){
  const eligible=new Map(Object.values((await leaderboard(name)).result).flat().map(r=>[r.user,r.ladder]))
  const names=users.filter(n=>eligible.has(n))
  if(!names.length)return {items:[]}
- const [items,tags]=await Promise.all([db('td_viewers?select=username,td_photo,td_oshi,piko_tags&username=in.('+names.join(',')+')'),tagList()])
- return {items:items.map(r=>({username:r.username,ladder:eligible.get(r.username),photo:r.td_photo,oshi:r.td_oshi,roles:tags.filter(t=>r.piko_tags?.includes(t.id))}))}
+ const [items,tags]=await Promise.all([db('td_viewers?select=id,username,td_photo,td_oshi,piko_tags&username=in.('+names.join(',')+')'),tagList()])
+ const list='('+items.map(x=>x.id).join(',')+')'
+ const metas=items.length?await db('piko_profile_meta?select=viewer,selected_title&viewer=in.'+list):[]
+ const titles=new Map(metas.map(x=>[String(x.viewer),x.selected_title]))
+ return {items:items.map(r=>({username:r.username,ladder:eligible.get(r.username),photo:r.td_photo,oshi:r.td_oshi,title:titles.get(String(r.id))||(eligible.get(r.username)?rankName(eligible.get(r.username)):null),roles:tags.filter(t=>r.piko_tags?.includes(t.id))}))}
 }
 
 
 async function boardRows(){
  const rows=await allRows('piko_players?select=v,ladder:games->studio->state->ladder,cash:games->studio->state->cash,spins:games->studio->state->spins,draws:games->studio->state->draws,stats:games->studio->state->stats,owned:games->studio->state->owned&order=v.asc')
- const names=new Map()
+ const names=new Map(),viewers=[]
  const keys=rows.map(x=>x.v).filter(x=>/^[a-zA-Z0-9_-]+$/.test(x))
  for(let i=0;i<keys.length;i+=80){
   const users=await db('td_viewers?select=id,username&id=in.('+keys.slice(i,i+80).join(',')+')')
-  users.forEach(o=>names.set(String(o.id),o.username))
+  users.forEach(o=>{names.set(String(o.id),o.username);viewers.push(o.id)})
  }
- return rows.filter(o=>names.has(o.v)).map(o=>{
+ const metaRows=viewers.length?await db('piko_profile_meta?select=viewer,selected_title&viewer=in.('+viewers.join(',')+')'):[]
+ const titles=new Map(metaRows.map(x=>[String(x.viewer),x.selected_title]))
+ return rows.filter(o=>names.has(String(o.v))).map(o=>{
+  const ladder=o.ladder||0
   const best=(o.owned||[]).filter(c=>!c.custom&&ids.includes(c.member)).sort((a,b)=>b.rank-a.rank||b.lv-a.lv||baseRate(b)-baseRate(a))[0]
-  return {user:names.get(o.v),ladder:o.ladder||0,cash:o.cash||0,spins:o.spins??o.draws??0,tear:o.stats?.tear||0,puzzle:o.stats?.puzzle||0,guess:o.stats?.guess||0,
+  return {user:names.get(String(o.v)),ladder,title:titles.get(String(o.v))||(ladder?rankName(ladder):null),cash:o.cash||0,spins:o.spins??o.draws??0,tear:o.stats?.tear||0,puzzle:o.stats?.puzzle||0,guess:o.stats?.guess||0,
    best:best?(best.rank+1)*10000000+best.lv*100000+baseRate(best):0,card:best?{rank:best.rank,member:best.member,lv:best.lv}:null}
  })
 }
@@ -550,7 +724,7 @@ async function leaderboard(name){
  const result={}
  for(const key of ['cash','ladder','spins','best','guess','puzzle','tear']){
   const list=cache.rows.filter(o=>o[key]>0).sort((a,b)=>b[key]-a[key]||a.user.localeCompare(b.user))
-  result[key]=list.map((r,i)=>({pos:i+1,user:r.user,ladder:r.ladder,value:key==='best'?r.card:r[key]})).filter(r=>r.pos<=50||r.user===name)
+  result[key]=list.map((r,i)=>({pos:i+1,user:r.user,ladder:r.ladder,title:r.title,value:key==='best'?r.card:r[key]})).filter(r=>r.pos<=50||r.user===name)
  }
  return {result,at:cache.at}
 }
