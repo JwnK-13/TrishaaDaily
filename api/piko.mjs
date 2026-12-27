@@ -548,7 +548,15 @@ async function run(req){
 
   const data={rev:rev+1,state:r.state}
 
-  const msg=move.op==='promote'&&move.target===22?'✦ OMNYX ✦ @'+name+' · THE ABSOLUTE':null
+  // Only announce cards actually acquired in this transaction.
+  let obtained=[]
+  if(move.op==='buy'){
+   const before=new Set((old?.state?.owned||[]).map(x=>x.id))
+   obtained=r.state.owned.filter(x=>!before.has(x.id)&&x.rank>=5)
+  }
+  const ultra=obtained.find(x=>x.rank===9)
+  const msg=ultra?'✦ ULTRA ✦ @'+name+' · '+(ultra.custom?.name||roster.find(x=>x.id===ultra.member)?.name||'Ultra')
+   :move.op==='promote'&&move.target===22?'✦ OMNYX ✦ @'+name+' · THE ABSOLUTE':null
   const payload={v,game:'studio',rev,data,award:r.award,msg}
   let added
   try{({added}=await rpc('studio',payload))}
@@ -561,8 +569,6 @@ async function run(req){
 
   if(move.op==='promote')cache=null
   if(move.op==='buy'){
-   const before=new Set((old?.state?.owned||[]).map(x=>x.id))
-   const obtained=r.state.owned.filter(x=>!before.has(x.id)&&x.rank>=5)
    if(obtained.length)await db('piko_card_news',obtained.map(x=>({viewer:v,member:x.member,rank:x.rank,custom:x.custom||null})),'POST').catch(()=>{})
    await syncAchievements(v,r.state).catch(()=>{})
   }

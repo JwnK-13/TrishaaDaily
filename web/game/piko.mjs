@@ -545,7 +545,6 @@ setInterval(async()=>{
 function game(){
  if(page!=='roll')return mini()
  main.innerHTML=`<div class="line gamebar"><a href="/piko">← Playland</a>${banner()}</div>
- ${boostAt(cfg,time()).endms?`<p class="tag">Event · ${boostAt(cfg,time()).luck}× luck · ${boostAt(cfg,time()).income}× pendapatan · sampai ${new Date(boostAt(cfg,time()).endms).toLocaleTimeString('id-ID')}</p>`:''}
  <div class="tabs">${Object.keys(navs).map(k=>`<button data-do="${k}" class="${tab===k?'on':''}">${navs[k]}${k==='tasks'&&dayReady(s)?'<sup>●</sup>':''}</button>`).join('')}</div>
  <section class="studio">${({draw:offer,album,plot:plots,tree,path:rankPanel,tasks:missions})[tab]()}</section>
  <dialog id="panel"><button class="close" aria-label="Tutup" data-do="close">×</button><div class="panelbody"></div></dialog>`
@@ -1179,9 +1178,14 @@ async function dashboard(sb){
   }else if(view==='Event'){
    const x=boostAt(cfg,Date.now())
    desk.innerHTML=`<h2>Bonus global</h2><p>${x.luck}× luck · ${x.income}× pendapatan ${x.endms?'sampai '+new Date(x.endms).toLocaleString('id-ID'):''}</p>
-   <form id="bonus" class="stack">${num('luck','Pengali luck',2,1,10000)}${num('income','Pengali pendapatan',1,1,10000)}${num('minutes','Durasi (menit)',60,1,10080)}
+   <form id="bonus" class="stack">${num('luck','Pengali luck',2,1,10000)}${num('income','Pengali pendapatan',1,1,10000)}<div class="tdDuration"><div>${num('hours','Jam',1,0,168)}${num('minutes','Menit',0,0,59)}</div><div>${[1,2,6,12,24].map(h=>'<button type="button" class="muted" data-hour="'+h+'">'+h+' jam</button>').join('')}</div><small>Durasi maksimal 7 hari. Untuk 30 menit, isi 0 jam dan 30 menit.</small></div>
    <small>Event baru mengganti yang berjalan. Luck meningkatkan bobot rarity dan kartu khusus, bukan jaminan hasil.</small><button>Mulai event</button></form><button class="muted" id="stop">Hentikan event</button>`
-   bind('bonus','boost','Ganti bonus semua pemain sekarang?')
+   const form=$('bonus')
+   for(const b of form.querySelectorAll('[data-hour]'))b.onclick=()=>{
+    form.elements.hours.value=b.dataset.hour
+    form.elements.minutes.value=0
+   }
+   bind('bonus','boost',x=>'Mulai event Luck '+x.luck+'× dan pendapatan '+x.income+'× selama '+Math.floor(x.minutes/60)+' jam '+(x.minutes%60)+' menit? Event lama akan diganti.',durationMinutes)
    $('stop').onclick=()=>task(async()=>{await call('boost',{uid:crypto.randomUUID(),minutes:0,income:1,luck:1});await draw()})
   }else{
    desk.innerHTML=`<h2>Pesan global Playland</h2><form class="stack" id="post">${input('msg','Pengumuman','maxlength="240"') }${num('minutes','Durasi (menit)',30,1,10080)}<button>Siarkan</button></form><button class="muted" id="stop">Tarik pengumuman</button>`
@@ -1270,6 +1274,70 @@ const sound=(()=>{
 })()
 
 
+function durationMinutes({hours,minutes,...other}){
+ const value=hours*60+minutes
+ if(!Number.isInteger(hours)||!Number.isInteger(minutes)||hours<0||minutes<0||minutes>59||value<1||value>10080)throw Error('Pilih durasi dari 1 menit sampai 168 jam.')
+ return {...other,minutes:value}
+}
+function eventClock(ms){
+ const t=Math.max(0,Math.ceil(ms/1000))
+ return [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(x=>String(x).padStart(2,'0')).join(':')
+}
+function eventData(ev){
+ const luck=Number(ev.luck),income=Number(ev.income)
+ if(!ev.endms||!(luck>1||income>1))return null
+ const labels=[]
+ if(luck>1)labels.push('Luck '+money(luck)+'×')
+ if(income>1)labels.push('Pendapatan '+money(income)+'×')
+ return {id:[ev.startms,ev.endms,luck,income].join('/'),tone:labels.length===2?'dual':luck>1?'luck':'income',labels}
+}
+let activeEvent='',eventTimer,eventBar,eventToast
+function paintEvent(){
+ if(document.hidden||!me?.u)return
+ const now=time(),ev=boostAt(cfg,now),info=eventData(ev)
+ const id=info?.id||''
+ if(id!==activeEvent){
+  activeEvent=id
+  eventBar?.remove();eventToast?.remove()
+  eventBar=eventToast=null
+  if(!info)return
+  const symbol=info.tone==='income'?'<ellipse cx="20" cy="14" rx="14" ry="7"/><path d="M6 14v12a14 7 0 0 0 28 0V14M6 20a14 7 0 0 0 28 0"/>':'<path fill="currentColor" stroke="none" d="M19 18C-6 19 8-5 17 10Q24 0 28 9Q31 16 21 18Q36 7 37 20Q37 30 27 26Q29 39 19 34Q14 31 19 21Q8 37 3 26Q0 17 19 18"/><path d="M20 19Q20 32 9 37"/>'
+  function panel(toast){
+   const el=document.createElement('aside')
+   el.className='tdBoost '+info.tone+(toast?' tdBoostPop':'')
+   el.innerHTML='<svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" stroke="currentColor" stroke-width="2" fill="none">'+symbol+'</svg><div class="tdBoostCopy"><div class="tdBoostOver">'+(toast?'EVENT ADMIN · OSHIROLL':'EVENT AKTIF')+'</div><div class="tdBoostTitle">'+info.labels.map(x=>'<span>'+x+'</span>').join('')+'</div></div><div class="tdBoostClock">Sisa waktu<time></time></div><div class="tdBoostTrack"></div>'
+   if(toast){
+    el.setAttribute('role','status')
+    el.insertAdjacentHTML('beforeend','<button type="button" aria-label="Tutup pengumuman">×</button>')
+    const close=()=>{el.remove();if(eventToast===el)eventToast=null}
+    el.querySelector('button').onclick=close
+    document.body.append(el);setTimeout(close,8500)
+   }else main.before(el)
+   return el
+  }
+  if(['piko','roll','brewek'].includes(page))eventBar=panel(false)
+  const key='td-boost:'+me.name
+  let seen=false
+  try{seen=sessionStorage.getItem(key)===id}catch{}
+  if(!seen){
+   eventToast=panel(true)
+   try{sessionStorage.setItem(key,id)}catch{}
+  }
+ }
+ if(!info)return
+ for(const node of [eventBar,eventToast])if(node){
+  node.querySelector('time').textContent=eventClock(ev.endms-now)
+  node.querySelector('.tdBoostTrack').style.transform='scaleX('+Math.min(1,(ev.endms-now)/Math.max(1,ev.endms-ev.startms))+')'
+ }
+}
+function trackEvent(){
+ if(!eventTimer){
+  eventTimer=setInterval(paintEvent,1000)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pulse()})
+ }
+ paintEvent()
+}
+
 let synced=false,lastBoost;let cfg={cards:[],events:[]},version,after=0,polling=false
 const label=c=>esc(c.custom?.label||personFor(c.member).label||ranks[c.rank])
 const liveRate=(s,c)=>rate(s,c)*boostAt(cfg,time()).income
@@ -1307,11 +1375,14 @@ function drainRoll(){
  }
 }
 function showNews(rows){
- // Drop announcements are now collected in the dedicated Kabar Kartu page.
- // Existing historical roll rows are consumed silently so they do not flood gameplay.
+ // Pulse and bulletins can return the same record, even out of order.
  for(const item of rows){
-  after=Math.max(after,Number(item.id)||0)
-  received.set(item.id,Date.now())
+  const id=Number(item.id)
+  if(!Number.isSafeInteger(id)||id<=0||received.has(id))continue
+  after=Math.max(after,id)
+  received.set(id,Date.now())
+  if(item.kind && item.kind!=='roll')continue
+  if(typeof item.msg==='string' && (item.msg.startsWith('✦ ULTRA ✦ @')||item.msg.startsWith('✦ OMNYX ✦ @')))flash(item.msg,'roll')
  }
 }
 async function readNews(){
@@ -1372,11 +1443,14 @@ async function pulse(){
  try{
   const r=await api('pulse',{after})
   showNews(r.news||[])
-  if(lock||busy)return
-  const refresh=version!==r.version
-  if(synced&&refresh&&!localMode)flash('Pengaturan kartu atau event telah diperbarui.','admin')
-  synced=true
-  if(refresh){cfg=await api('config');catalogue();version=r.version}
+  const refresh=!synced||version!==r.version
+  if(refresh){
+   const next=await api('config')
+   const changed=synced&&JSON.stringify(cfg.cards)!==JSON.stringify(next.cards)
+   cfg=next;catalogue();version=r.version;synced=true
+   if(changed)flash('Pengaturan kartu telah diperbarui.','admin')
+  }
+  paintEvent()
   if(busy||lock)return
   const dirty=r.balance!==me.u.balance||lastBoost!==boostAt(cfg,time()).endms;lastBoost=boostAt(cfg,time()).endms
   me.u.balance=r.balance
@@ -2311,7 +2385,7 @@ async function init(){
   if(me.name&&!document.getElementById('pikoProfileLink')?.href&&$('out').insertAdjacentHTML)$('out').insertAdjacentHTML('beforebegin','<a id="pikoProfileLink" href="/profil?dari=piko">Profil</a>')
   if(!me.u)return gate()
   if(!localMode){cfg=await api('config');catalogue()}
-  applyData(me.u.games.studio,me.now);if(!localMode){if(document.head)startNews();setTimeout(pulse,500)}
+  applyData(me.u.games.studio,me.now);if(!localMode){trackEvent();if(document.head)startNews();setTimeout(pulse,500)}
   if(page==='rimba')return adventure()
  if(page==='leaderboard')return await board()
  if(page==='roll'){

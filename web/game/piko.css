@@ -583,3 +583,36 @@ header #tdAvatar[data-user] svg,header #tdAvatar[data-photo] span{display:none}
 
 .tdTitle.ayoCollector{position:relative;color:#553d5c;border-color:#f1c9e0;background:linear-gradient(105deg,#fff2d8,#f5d8ed 26%,#d7eaff 52%,#f3e1ff 76%,#fff1d5);box-shadow:0 0 12px #edc5e655,inset 0 1px #fff;letter-spacing:.07em}
 .tdTitle.ayoCollector:before{content:'✦';color:#b67caa;margin-right:2px;text-shadow:0 0 6px #fff}
+
+/* Bonus Playland */
+aside.tdBoost{--glint:#80ffca;--tint:#116754;position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;gap:16px;margin:0 auto 14px;padding:14px 22px 17px;width:min(1024px,92%);border-radius:18px;background:radial-gradient(ellipse at 0 0,var(--tint),transparent 70%),linear-gradient(115deg,#101e29,#14162b);border:1px solid var(--tint);color:white;text-align:left;box-shadow:0 6px 20px #0d143619;font:600 14px/1.3 system-ui}
+aside.tdBoost.income{--glint:#ffdc86;--tint:#814113}
+aside.tdBoost.dual{--glint:#97ffdf;--tint:#523497;background:radial-gradient(ellipse at 0 0,#116754,transparent 62%),linear-gradient(105deg,#112c36,#38255a 65%,#533022)}
+.tdBoost:before{content:"";position:absolute;z-index:-1;right:6%;top:-112px;width:230px;height:230px;border:1px solid #ffffff20;transform:rotate(38deg);box-shadow:0 0 0 14px #ffffff08,0 0 0 30px #ffffff07,0 0 0 50px #ffffff06}
+.tdBoost svg{flex:none;color:var(--glint);filter:drop-shadow(0 0 9px var(--tint))}
+.tdBoostOver{font:800 10px/1.3 system-ui;color:var(--glint);letter-spacing:1.7px;margin-bottom:4px}
+.tdBoostOver:before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;box-shadow:0 0 9px currentColor;margin-right:7px}
+.tdBoostTitle{display:flex;flex-wrap:wrap;gap:3px 18px;font:800 clamp(16px,2vw,22px)/1.18 system-ui;letter-spacing:-.4px}
+.tdBoostTitle span{overflow-wrap:anywhere}
+.tdBoost.dual .tdBoostTitle span+span{color:#ffdd91}
+.tdBoostClock{margin-left:auto;text-align:right;color:#ffffffce;font-size:11px;flex:none}
+.tdBoostClock time{display:block;color:white;font:750 18px/1.4 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.tdBoostTrack{position:absolute;bottom:0;left:0;width:100%;height:4px;transform-origin:left;background:var(--glint);box-shadow:0 0 12px var(--glint)}
+aside.tdBoostPop{position:fixed;z-index:2147483500;top:max(16px,env(safe-area-inset-top));left:0;right:0;width:min(530px,95%);border-color:var(--glint);box-shadow:0 12px 45px #04071b55;padding:18px 16px;gap:12px;pointer-events:none;animation:tdEventIn .38s ease-out}
+.tdBoostPop button{pointer-events:auto;display:grid;place-items:center;border:none;width:32px;height:32px;min-height:0;flex:none;border-radius:50%;background:#ffffff1f;color:white;font-size:20px;padding:0;cursor:pointer}
+body:has(.tdJackpot) .tdBoostPop,body:has(.tdCinema) .tdBoostPop{top:auto;bottom:12px}
+.tdDuration>div{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.tdDuration label{flex:1;min-width:0}
+.tdDuration input{width:100%;min-width:0}
+.tdDuration button.muted{padding:8px 12px;font-size:13px;min-height:36px;width:auto}
+@keyframes tdEventIn{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+@media(max-width:600px){
+ aside.tdBoost{gap:9px;padding:12px 10px 15px;border-radius:14px}
+ .tdBoost svg{width:28px;height:28px}
+ .tdBoostClock time{font-size:14px}
+ .tdBoostTitle{font-size:15px;display:grid}
+ .tdBoostOver{font-size:9px;letter-spacing:1px}
+ .tdBoostPop .tdBoostTitle{font-size:14px}
+ .tdBoostPop svg{display:none}
+}
+@media(prefers-reduced-motion:reduce){aside.tdBoostPop{animation:none}}
