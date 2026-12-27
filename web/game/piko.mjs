@@ -1111,7 +1111,7 @@ async function dashboard(sb){
    ${input('name','Nama kartu','maxlength="24"') }${input('label','Nama rarity','maxlength="16" placeholder="Misalnya Aurora"')}
    <label>Rarity kartu<select name="rank">${ranks.map((r,i)=>`<option value="${i}">${r}</option>`).join('')}</select></label>
    <label>Border khusus admin<select name="border"><option value="rarity">Border rarity bawaan</option><option value="admin">ADMIN · Obsidian Gold</option><option value="exclusive">EXCLUSIVE · Aurora Pearl</option></select></label>
-   ${num('income','Koin dasar/dtk (pendapatan turun 15%)',50,1,100000)}${num('price','Harga dasar (harga beli naik 25%)',500,0,1000000000)}
+   ${num('income','Koin dasar/dtk (bebas; pendapatan turun 15%)',50,1,Number.MAX_SAFE_INTEGER)}<small>Nominal tidak lagi dibatasi 100.000. Batas teknis angka aman sistem: 9.007.199.254.740.991 koin/detik.</small>${num('price','Harga dasar (harga beli naik 25%)',500,0,1000000000)}
    <label>Distribusi<select name="mode"><option value="roll">Masuk pool roll</option><option value="all">Hadiah semua pemain saat ini</option><option value="single">Hadiah satu username</option></select></label>
    ${input('target','Username','maxlength="80"') }${num('weight','Bobot roll per sejuta bobot normal',10000,1,1000000)}<small id="estimate"></small>
    <button>Terbitkan kartu</button></div></form><h3>Kartu khusus</h3>${cfg.cards.map((o,i)=>`<div class="line"><b>${esc(o.name)} · ${esc(o.label)}</b>${o.weight?`<button class="muted" data-tog="${i}">${o.active?'Tarik dari roll':'Aktifkan roll'}</button>`:'Hadiah'}</div>`).join('')}`

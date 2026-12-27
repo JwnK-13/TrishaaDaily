@@ -153,7 +153,7 @@ async function manage(b){
 
   p.jpg=b.jpg
 
-  p.info={id:'c-'+randomBytes(12).toString('hex'),name:word(b.name,24),label:word(b.label,16),rank:num(b.rank,0,8),border:['admin','exclusive'].includes(b.border)?b.border:'rarity',income:num(b.income,1,100000),price:num(b.price,0,1000000000),weight:b.mode==='roll'?num(b.weight,1,1000000):0}
+  p.info={id:'c-'+randomBytes(12).toString('hex'),name:word(b.name,24),label:word(b.label,16),rank:num(b.rank,0,8),border:['admin','exclusive'].includes(b.border)?b.border:'rarity',income:num(b.income,1,Number.MAX_SAFE_INTEGER),price:num(b.price,0,1000000000),weight:b.mode==='roll'?num(b.weight,1,1000000):0}
 
   p.empty=create(Date.now())
 
