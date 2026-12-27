@@ -99,3 +99,142 @@ span.tdTag[data-kind=admin]{--badge:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22
 span.tdTag[data-kind=developer]{--badge:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M8%204L0%2012L8%2020L10%2018L4%2012L10%206ZM16%204L24%2012L16%2020L14%2018L20%2012L14%206Z%22/%3E%3C/svg%3E")}
 span.tdTag[data-kind=moderator]{--badge:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M12%201L22%205V11Q21%2019%2012%2023Q3%2019%202%2011V5ZM5%2012L10%2017L19%208L17%206L10%2013L7%2010Z%22/%3E%3C/svg%3E")}
 span.tdTag[data-kind=tester]{--badge:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M7%202H17V5H16V10L22%2020L21%2022H3L2%2020L8%2010V5H7ZM11%205V11L9%2014H15L13%2011V5Z%22/%3E%3C/svg%3E")}
+
+.tdPath .tdSummit{min-height:270px;display:grid;place-items:center;align-content:center;gap:15px;background:radial-gradient(ellipse at 50% 32%,#51477b 0,#211d42 54%,#141329 95%)}
+.tdSummit h2,.tdSummit p{margin:0}.tdSummit p{font-size:14px}
+.orCrest{display:block;width:min(260px,65vw);margin:auto;overflow:visible;filter:drop-shadow(0 8px 8px #08091d77)}
+.orQuote{text-align:center}.orQuote .tdRank{font-size:18px}
+dialog.orShow{--hit:.46s;position:fixed;inset:0;width:100%;height:100%;max-height:none;max-width:none;margin:0;border:none;padding:0;border-radius:0;overflow:hidden;color:white;background:radial-gradient(ellipse at center,#302959,#0c0b22 57%,#060618);font-family:system-ui;text-align:center}
+dialog.orShow.orBig{--hit:1.03s}
+dialog.orShow[open]{display:grid;place-items:center}
+.orShow::backdrop{background:#07071aef}
+.orShow .orOld,.orShow .orNew,.orShow .orSky{grid-area:1/1}
+.orShow .orOld{animation:orFold var(--hit) ease-in both}
+.orShow .orNew{padding:0 12px;animation:orLift .56s cubic-bezier(.17,.78,.22,1.13) var(--hit) both;z-index:1}
+.orShow .orCrest{width:min(66vw,47vh,395px);filter:drop-shadow(0 0 20px color-mix(in srgb,var(--shine) 33%,transparent))}
+.orNew small{display:block;font-size:clamp(10px,2vh,14px);letter-spacing:.38em;font-weight:750;color:var(--shine);margin-bottom:2vh}
+.orNew strong{display:block;margin-top:1.5vh;font-size:clamp(22px,min(10vw,7vh),58px);letter-spacing:-.025em;line-height:1.1;color:var(--shine);text-shadow:0 2px 16px #101127}
+.orNew p{margin:1.5vh auto 0;color:#f0eaff;font-size:clamp(12px,2.2vh,17px)}
+.orSky{position:absolute;inset:0;pointer-events:none;display:grid;place-items:center}
+.orSky>div{position:absolute;width:105vmin;aspect-ratio:1;border-radius:50%;background:repeating-conic-gradient(var(--shine) 0deg,transparent 6deg,transparent 14deg);mask-image:radial-gradient(#000,transparent 70%);animation:orRays 2s ease-out var(--hit) both}
+.orBig .orSky>div{width:155vmin;animation-duration:3.1s}
+.orSky:before,.orSky:after{content:"";position:absolute;width:43vmin;aspect-ratio:1;border:2px solid var(--shine);border-radius:50%;box-shadow:0 0 42px var(--shine),inset 0 0 26px var(--shine);animation:orRing .88s ease-out var(--hit) both}
+.orSky:after{animation-delay:calc(var(--hit) + .14s);border-style:dashed}
+.orSky i{position:absolute;background:var(--shine);width:3px;height:16px;box-shadow:0 0 12px var(--shine);animation:orSpark 1.2s ease-out calc(var(--hit) + var(--lag)) both}
+.orSky i:nth-child(odd){background:white;height:5px}
+dialog.orShow button{position:absolute;bottom:max(4%,env(safe-area-inset-bottom));z-index:2;padding:10px 27px;font:650 14px system-ui;background:#16152cdd;color:#fff;border:1px solid #ffffff66;border-radius:999px;cursor:pointer}
+@keyframes orFold{0%,30%{opacity:.86;transform:scale(.94)}70%{transform:scale(1.09);filter:brightness(1.65)}100%{opacity:0;transform:scale(.05) rotateY(160deg)}}
+@keyframes orLift{0%{opacity:0;transform:scale(.24) perspective(700px) rotateY(-78deg);filter:brightness(3)}60%{opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes orRing{from{opacity:.96;transform:scale(.12)}to{transform:scale(2.8);opacity:0}}
+@keyframes orRays{from{opacity:.78;transform:rotate(-22deg) scale(.55)}to{opacity:.08;transform:rotate(18deg) scale(1.3)}}
+@keyframes orSpark{from{opacity:1;transform:rotate(var(--angle)) translateY(-3vmin)}to{opacity:0;transform:rotate(var(--angle)) translateY(calc(-1 * var(--reach))) scale(.3)}}
+@media(prefers-reduced-motion:reduce){.orShow .orOld,.orShow .orSky{display:none}.orShow .orNew{animation:none}}
+
+
+
+/* OshiRoll and Piko / compact screens */
+@media(max-width:760px){
+ body[data-page] > header{height:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:14px 0}
+ body[data-page] > header .logo{min-width:0;flex:1 1 0;gap:6px;font-size:clamp(14px,4.1vw,18px);line-height:1.22;overflow-wrap:anywhere}
+ body[data-page] > header .logo svg{flex:none;width:26px}
+ body[data-page] > header .logo em{display:block;font-size:12px}
+ body[data-page] > header nav{order:5;width:100%;flex-wrap:wrap;gap:4px;justify-content:space-evenly}
+ body[data-page] > header nav a{padding:9px 8px;line-height:1.4;white-space:normal}
+ body[data-page] > header :is(.audioBtn,#theme){margin:0;flex:none;padding:0;width:36px;height:36px}
+ body[data-page] main .gamebar{flex-wrap:wrap;gap:10px;margin:6px 0 12px}
+ body[data-page] .gamebar .balance{display:flex;flex:1 0 100%;flex-wrap:wrap;align-items:center;border-radius:16px;padding:10px 12px;line-height:1.45;gap:7px 14px;font-size:14px;font-variant-numeric:tabular-nums}
+ body[data-page] .balance>*{max-width:100%;overflow-wrap:anywhere}
+ body[data-page] .balance span:has(>.coin){color:var(--ink);font-size:14px}
+ body[data-page] .balance>a{border:0;padding:0;margin-left:auto}
+ body[data-page=roll] main .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0 0 12px;padding:4px;background:var(--paper);border-radius:16px;border:1px solid var(--edge)}
+ body[data-page=roll] .tabs button{white-space:normal;min-width:0;min-height:40px;line-height:1.3;font-size:14px;padding:8px 3px;border-radius:12px;overflow-wrap:anywhere}
+ body[data-page=roll] .tabs sup{vertical-align:top;line-height:1}
+ body[data-page=roll] .studio:not(:has(.drawzone)){padding:12px;border-radius:18px}
+ body[data-page=roll] .studio:has(.tdPath){padding:0}
+ .studio .tdPath{padding:0}
+ .tdPath section.tdSummit{padding:25px 14px;gap:14px;grid-template-columns:minmax(0,1fr)}
+ .tdPath .tdSummit .orCrest{width:min(63vw,222px);max-width:100%}
+ .tdPath .tdSummit h2 .tdRank{font-size:clamp(16px,5vw,21px);margin:0}
+ .tdPath .tdSummit p{max-width:30ch;line-height:1.6;text-wrap:balance}
+ .tdPath .tdSummit button,.orQuote button{max-width:100%;min-height:44px;white-space:normal;line-height:1.4;padding:11px 18px;overflow-wrap:anywhere}
+ body[data-page] main .spinBar{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between;align-items:center;line-height:1.5;padding:10px 12px;margin:6px 0;font-size:13px}
+ body[data-page=roll] .studio .drawzone{grid-template-columns:minmax(0,1fr)}
+ .studio .drawzone .expo{height:clamp(265px,39svh,360px)}
+ body[data-page=roll] .studio .expo>.print{width:min(51vw,24svh,209px)}
+ .studio .descrip{padding:16px;gap:12px;grid-template-columns:minmax(0,1fr)}
+ .studio .descrip .line,.studio .linehead,.studio .filters{flex-wrap:wrap;gap:8px}
+ .studio .descrip h1{font-size:clamp(24px,7vw,32px);line-height:1.18}
+ .studio :is(.descrip,.slot,.branch,.quest,.deals,.linehead,.rollDock,.spinBar,.spinHint,.stopList,.tdPath,.autoRow),.orQuote{min-width:0;overflow-wrap:anywhere}
+ .studio :is(.linehead,.descrip,.slot,.autoRow,.branch,.quest,.deals,.rollDock) button,.studio button.slot{height:auto;white-space:normal;line-height:1.4}
+ .studio :is(.deals,.plots){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 10px}
+ .studio .deals>div{grid-template-columns:minmax(0,1fr);gap:7px}
+ .studio .deals>div>small,.studio button.slot>small{font-size:12px;line-height:1.4;white-space:normal;font-variant-numeric:tabular-nums}
+ .studio button.slot{padding:9px 6px;gap:6px;min-height:175px}
+ .studio .slot>b{display:block;max-width:100%;font-size:13px;line-height:1.4}
+ .studio :is(.rollDock,.stopList,.autoRow){min-width:0;max-width:100%;margin-inline:auto;width:100%}
+ .studio .autoRow,.studio .stopList{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .studio .stopList{padding:10px}
+ .studio .stopList label{min-height:34px;gap:5px;line-height:1.4}
+ .studio .stopList input{flex:none;margin:0}
+ .studio .autoRow button,.studio .deals button{padding:10px 4px;font-size:13px;min-height:42px}
+ .studio .deals button{min-height:56px}
+ .studio .branches,.studio .quests{grid-template-columns:minmax(0,1fr)}
+ .studio .branch{padding:16px;grid-template-columns:minmax(0,1fr)}
+ .studio .branch .nodes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));justify-items:center;gap:7px}
+ .studio .branch .nodes:before{display:none}
+ .studio .quest{display:flex;flex-wrap:wrap;gap:10px}
+ .studio .quest>.grow{min-width:0;flex:1 1 160px}
+ body[data-page] .ranking>div{display:grid;grid-template-columns:42px minmax(0,1fr);align-items:start;gap:4px 10px;padding:14px 8px;font-size:14px}
+ body[data-page] .ranking>div>b{grid-column:1;grid-row:1;line-height:1.5}
+ body[data-page] .ranking .tdPerson{grid-column:2;grid-row:1;align-items:start;gap:9px;padding:0;width:100%;min-height:38px;line-height:1.5}
+ body[data-page] .ranking>div>strong{grid-column:2;max-width:100%;text-align:left;line-height:1.5;overflow-wrap:anywhere;padding-left:45px}
+ body[data-page] :is(.ranking,.tdPublic,.tdPeople) :is(.tdTag,.tdRank){max-width:100%;white-space:normal;line-height:1.4;overflow-wrap:anywhere;margin:4px 4px 0 0}
+ body[data-page] .filters{flex-wrap:wrap;gap:7px}
+ body[data-page] .filters button{padding:9px 12px;white-space:normal;line-height:1.4}
+ body[data-page] dialog:not(.tdCinema):not(.orShow){max-width:94vw;max-height:88dvh;overflow:auto;overflow-wrap:anywhere}
+ body[data-page] dialog .panelbody,body[data-page] .orQuote{grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%}
+ body[data-page] .slotpick{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:360px){
+ .studio .deals{gap:12px 8px}
+ .studio .descrip{padding:12px}
+ .studio .stopList{padding:8px}
+ .studio .stopList label{font-size:12px}
+ body[data-page] .ranking>div>strong{padding-left:0}
+ body[data-page] .ranking .tdPerson{grid-template-columns:30px minmax(0,1fr)}
+ body[data-page] .ranking .tdFace{width:30px;height:30px}
+}
+@media(max-width:760px),(max-height:530px){
+ dialog.orShow[open]{display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:16px;height:100dvh;overflow-y:auto;padding:max(12px,env(safe-area-inset-top)) 10px max(12px,env(safe-area-inset-bottom))}
+ dialog.orShow .orOld{position:absolute;inset:0;display:grid;place-items:center}
+ dialog.orShow .orNew{flex:none;width:100%;min-width:0;padding:0 6px}
+ dialog.orShow .orCrest{width:min(66vw,42dvh,320px)}
+ dialog.orShow .orNew strong{font-size:clamp(22px,min(9vw,6dvh),42px);line-height:1.18;margin-top:8px}
+ dialog.orShow .orNew p{line-height:1.5;max-width:32ch;margin:8px auto 0;text-wrap:balance}
+ dialog.orShow button{position:relative;bottom:auto;flex:none;min-height:42px;margin:0}
+ dialog.orShow .orSky{position:fixed;overflow:hidden}
+}
+@media(max-height:440px) and (orientation:landscape){
+ dialog.orShow .orNew{display:grid;grid-template-columns:40% minmax(0,1fr);align-items:center;max-width:600px}
+ dialog.orShow .orNew .orCrest{grid-row:1/4;grid-column:1;width:min(95%,53dvh)}
+ dialog.orShow .orNew>*:not(svg){grid-column:2}
+ dialog.orShow .orNew small{margin:0}
+}
+
+
+@media(max-width:760px){
+ body[data-page=roll] .studio .slot .print .byline b,body[data-page=roll] .deals .print .byline b{line-height:1.16;overflow-wrap:normal}
+ body[data-page=roll] .studio .slot .print .byline span,body[data-page=roll] .deals .print .byline span{font-size:5cqw;line-height:1.2}
+ body[data-page=roll] .studio .slot .print .byline small{font-size:5.2cqw}
+ body[data-page] .feed{width:min(92%,365px);right:4%;top:max(8px,env(safe-area-inset-top))}
+ body[data-page] .feed p{font-size:13px;line-height:1.45;padding:9px 12px}
+ body[data-page]:has(.tdJackpot) .feed{top:unset;bottom:max(12px,env(safe-area-inset-bottom))}
+ body[data-page] .tdJackpot{gap:10px;padding:11px 12px;font-size:13px}
+ body[data-page] .tdJackpot>div{min-width:0;overflow-wrap:anywhere}
+ body[data-page] .tdJackpot i{scale:.78;flex:none}
+ body[data-page] .tdJackpot small{letter-spacing:.12em}
+}
+
+#desk .orReset{margin-top:28px;border:1px solid #cc566a88;padding:14px;border-radius:14px}
+#desk .orReset summary{cursor:pointer;font-weight:700}
+#desk .orReset button,#desk .orResetButton{display:block;max-width:100%;margin-top:12px;white-space:normal;overflow-wrap:anywhere;background:#982b45;color:white;line-height:1.5;padding:10px 15px}

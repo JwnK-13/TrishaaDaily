@@ -17,6 +17,14 @@ async function manage(b){
  const user=()=>{const n=word(b.target,80);check(n!=='*');return n}
 
  if(!op)return {owner:true}
+ if(op==='resetRank'){
+  const one=b.scope==='one'&&typeof b.person==='string'&&uuid.test(b.person)&&b.confirmation==='RESET'
+  const all=b.scope==='all'&&b.person===null&&b.confirmation==='RESET SEMUA RANK'
+  check(one||all,'Pemain atau konfirmasi reset tidak cocok.')
+  const result=await db('rpc/td_rank_reset',{p_scope:b.scope,p_person:b.person,p_confirm:b.confirmation})
+  cache=null
+  return {affected:result.affected}
+ }
  if(['directory','newTag','setTags','playerDetail'].includes(op))return roleDesk(b)
  if(op==='storeList'){
   const [events,replays,offers]=await Promise.all(['td_events?select=id,title,state,free,starts&order=starts.asc,id','td_event_replays?select=event_id&active=eq.true&order=event_id','piko_store?select=event,cost,stock,active&order=event'].map(allRows))
@@ -107,7 +115,7 @@ async function manage(b){
 
 import {createHash,randomBytes,randomInt} from 'node:crypto'
 
-import {act as studio,baseRate,create,update as refreshStudio} from '../web/game/roll-engine.mjs'
+import {fees,requirements,act as studio,baseRate,create,update as refreshStudio} from '../web/game/roll-engine.mjs'
 
 import {ids,roster} from '../web/game/collection.mjs'
 
@@ -228,7 +236,7 @@ async function run(req){
   check(member,'Aktifkan profil dulu.')
   return playerCards(b.users,name)
  }
- const fields=a==='studio'?'studio:games->studio':a==='shop'?'balance':'games,balance,earned,day_key,today'
+ const fields=(a==='studio'||a==='rankQuote')?'studio:games->studio':a==='shop'?'balance':'games,balance,earned,day_key,today'
  const [[u],studioCfg]=await Promise.all([db('piko_players?v=eq.'+encodeURIComponent(v)+'&select='+fields),a==='studio'?rpc('config'):null])
  const photos=(E.SELA_PHOTOS||'').split(',').map(x=>x.trim()).filter(x=>/^[\w-]+\.(jpg|webp|png)$/.test(x))
 
@@ -242,6 +250,11 @@ async function run(req){
 
  check(u,'Aktifkan profil dulu.')
 
+ if(a==='rankQuote'){
+  const st=u.studio?.state||create(Date.now()),target=(st.ladder||0)+1
+  check(fees[target-1],'Peringkat tertinggi sudah tercapai.')
+  return {target,rev:u.studio?.rev||0,fee:fees[target-1],cash:st.cash,req:requirements(st,target)}
+ }
  if(a==='shop'){
   const [events,sale,claims,configured]=await Promise.all([
    allRows('td_events?select=id,title,state,starts,free&state=in.(scheduled,live)&order=starts.asc,id'),
