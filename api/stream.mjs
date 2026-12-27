@@ -8,7 +8,7 @@ const ensure=(cond,msg='Permintaan tidak valid.',status=400)=>{if(!cond)throw Ob
 const id=x=>{ensure(typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x));return x};
 const svc=()=>({apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{})});
 async function db(path,method='GET',body,prefer='return=representation'){
- const r=await fetch(base+'/rest/v1/'+path,{method,headers:{...svc(),'Content-Type':'application/json',Prefer:prefer},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)});
+ const r=await tdBoundedFetch(base+'/rest/v1/'+path,{method,headers:{...svc(),'Content-Type':'application/json',Prefer:prefer},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)});
  // Membership is an optional feature: a missing table, stale PostgREST schema cache,
  // or missing service_role grant must never make existing viewers appear logged out.
  if(!r.ok&&method==='GET'&&path.startsWith('td_memberships?')){
@@ -33,7 +33,7 @@ async function db(path,method='GET',body,prefer='return=representation'){
 async function admin(req){
  const auth=req.headers.authorization||'';
  ensure(E.ADMIN_USER_ID&&/^Bearer [\w.-]+$/.test(auth),'Login admin diperlukan.',403);
- const r=await fetch(base+'/auth/v1/user',{headers:{apikey:key,Authorization:auth}});
+ const r=await tdBoundedFetch(base+'/auth/v1/user',{headers:{apikey:key,Authorization:auth}});
  ensure(r.ok&&(await r.json()).id===E.ADMIN_USER_ID,'Akses khusus pemilik.',403);
 }
 const profileFields='username,td_uid,td_email,td_oshi,td_photo';
@@ -153,7 +153,7 @@ function youtubeId(raw){
 const bucket='td-card-v1';
 async function signed(path,upload=false){
  const route=upload?'upload/sign/':'sign/';
- const r=await fetch(base+'/storage/v1/object/'+route+bucket+'/'+path,{
+ const r=await tdBoundedFetch(base+'/storage/v1/object/'+route+bucket+'/'+path,{
   method:'POST',headers:{...svc(),'Content-Type':'application/json'},
   body:JSON.stringify(upload?{}:{expiresIn:900}),signal:AbortSignal.timeout(9000)
  });
@@ -190,7 +190,7 @@ async function partnerRequest(route,params){
   if(params)headers['Content-Type']='application/json';
   let r,raw;
   try{
-   r=await fetch(origin+path,{method,headers,body:body||undefined,signal:AbortSignal.timeout(14000),redirect:'manual',cache:'no-store'});
+   r=await tdBoundedFetch(origin+path,{method,headers,body:body||undefined,signal:AbortSignal.timeout(14000),redirect:'manual',cache:'no-store'});
    raw=await r.text();
   }catch(e){
    const c=e.cause?.code||e.code;
@@ -229,7 +229,7 @@ async function partnerShows(){
 }
 async function stageNotify(event){
  try{
-  const r=await fetch(base+'/realtime/v1/api/broadcast',{method:'POST',headers:{...svc(),'Content-Type':'application/json'},
+  const r=await tdBoundedFetch(base+'/realtime/v1/api/broadcast',{method:'POST',headers:{...svc(),'Content-Type':'application/json'},
    body:JSON.stringify({messages:[{topic:'td-stage-'+event,event:'refresh',payload:{refresh:true},private:false}]}),signal:AbortSignal.timeout(2500)});
   return r.ok
  }catch{return false}
@@ -281,7 +281,7 @@ async function relayAdminObs({payload,mac}){
  ensure(['status','open','close','scene','mute','unmute'].includes(cmd)&&Number.isSafeInteger(exp)&&exp>Date.now(),'Izin OBS kedaluwarsa atau tidak sesuai. Klik Perbarui.',403);
  let response,data;
  try{
-  response=await fetch(url+'/control',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8500),
+  response=await tdBoundedFetch(url+'/control',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8500),
    headers:{'Content-Type':'application/json',Origin:'https://trishaa-daily.vercel.app'},body:JSON.stringify({payload,mac})});
   data=await response.json().catch(()=>null);
  }catch(e){
@@ -320,7 +320,7 @@ async function signal(video){
  if(hit&&hit.until>Date.now())return hit.value;
  const check=(async()=>{
   try{
-   const r=await fetch('https://www.googleapis.com/youtube/v3/videos?part=snippet,status&id='+video+'&fields=items(snippet(liveBroadcastContent),status(embeddable,privacyStatus))',{headers:{'x-goog-api-key':E.YOUTUBE_API_KEY},signal:AbortSignal.timeout(5500)});
+   const r=await tdBoundedFetch('https://www.googleapis.com/youtube/v3/videos?part=snippet,status&id='+video+'&fields=items(snippet(liveBroadcastContent),status(embeddable,privacyStatus))',{headers:{'x-goog-api-key':E.YOUTUBE_API_KEY},signal:AbortSignal.timeout(5500)});
    if(!r.ok)return 'unknown';
    const item=(await r.json()).items?.[0];
    if(!item||!item.status?.embeddable||item.status.privacyStatus==='private')return 'unavailable';
@@ -465,7 +465,7 @@ async function recordMetric(req,res,ev,viewer,kind){
   }
   const input={p_event:ev.id,p_title:ev.title,p_phase:ev.state==='ended'?'replay':'live',p_kind:kind,
    p_actor:createHmac('sha256',key).update(ev.id+'|'+actor).digest('hex')};
-  const r=await fetch(base+'/rest/v1/rpc/td_stat_hit',{method:'POST',headers:{...svc(),'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(1200)});
+  const r=await tdBoundedFetch(base+'/rest/v1/rpc/td_stat_hit',{method:'POST',headers:{...svc(),'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(1200)});
   if(!r.ok)console.warn('Statistik tidak tersimpan',r.status);
   await r.text()
  }catch{console.warn('Statistik tidak tersedia')}
@@ -975,7 +975,7 @@ async function run(req,res){
  }
  ensure(false);
 }
-export default async function handler(req,res){
+async function tdOriginalHandler(req,res){
  try{const data=await run(req,res);if(data!==undefined)res.status(200).json(data)}
  catch(e){
   if(req.method==='GET'&&req.query?.action==='download'){
@@ -983,4 +983,42 @@ export default async function handler(req,res){
    return res.status(e.status||503).end(e.status?e.message:'Unduhan gagal. Perbarui halaman lalu coba lagi.')
   }
   res.status(e.status||503).json({error:e.status?e.message:'Layanan belum terhubung. Coba lagi sebentar.'})}
+}
+
+import {AsyncLocalStorage as TDStore} from 'node:async_hooks'
+const tdStreamDiagnostic=new TDStore()
+const tdActions=new Set('admin.profiles admin.membership.list admin.partnerShows admin.stage admin.stats visit login logout register profile.get profile.save me channel download events watch chat.fetch chat.send popup.read admin.list admin.chat.list'.split(' '))
+async function tdBoundedFetch(url,opts={}){
+ const state=tdStreamDiagnostic.getStore()
+ const path=new URL(url).pathname
+ const kind=path.startsWith('/auth/')?'auth':path.startsWith('/rest/v1/rpc/td_monitor_v1')?'monitor':path.startsWith('/rest/')?'database':path.startsWith('/storage/')?'storage':path.startsWith('/realtime/')?'broadcast':'external'
+ const start=Date.now()
+ if(state)state.last=kind
+ try{
+  const r=await fetch(url,{...opts,signal:opts.signal??AbortSignal.timeout(kind==='auth'?8000:15000)})
+  if(state&&(r.status>=500||r.status===429||Date.now()-start>4000))state.issue={kind,status:r.status,ms:Date.now()-start}
+  return r
+ }catch(e){
+  if(state)state.issue={kind,reason:e.name==='TimeoutError'||e.name==='AbortError'?'timeout':'network',ms:Date.now()-start}
+  throw e
+ }
+}
+export default async function handler(req,res){
+ const a=req.body?.action??req.query?.action
+ const state={action:tdActions.has(a)?a:'other',last:'start'}
+ return tdStreamDiagnostic.run(state,async()=>{
+  const start=Date.now()
+  const late=setTimeout(()=>console.warn('[TD-stream] pending',JSON.stringify(state)),12000)
+  late.unref?.()
+  try{
+   await tdOriginalHandler(req,res)
+   if(!res.headersSent&&!res.writableEnded&&!res.statusCode?.toString().startsWith('3')&&typeof res.headersSent==='boolean'){
+    res.status(503).json({error:'Respons layanan belum tersedia.'})
+   }
+  }finally{
+   clearTimeout(late)
+   const ms=Date.now()-start
+   if(state.issue||ms>4000||res.statusCode>=500)console.warn('[TD-stream]',JSON.stringify({...state,ms,status:res.statusCode}))
+  }
+ })
 }

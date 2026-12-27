@@ -928,6 +928,8 @@ async function pikoFetch(url,options){
  try{
   const res=await fetch(url,{...options,signal:ctrl.signal})
   if(res.status>=500||res.status===429){
+   const ayo=res.headers?.get?.('x-ayo-error')
+   if(ayo&&/^[A-Z0-9]{3,12}$/.test(ayo))throw Error('Klaim belum terkonfirmasi [AYO-'+ayo+']. Muat ulang halaman untuk cek hadiah.')
    const code=(res.headers?.get?.('x-vercel-error')||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60)
    throw Object.assign(Error('Layanan Piko belum tersedia (HTTP '+res.status+' '+code+'). Tunggu sebentar sebelum mencoba lagi.'),{status:res.status})
   }
@@ -2596,9 +2598,23 @@ async function ayoPage(){
   </div>
   <div class="ayoClaim">${reward?`<b>✓ Hadiah sudah diklaim</b><a href="/profil?dari=piko#gameMeta">Buka profil ↗</a><a href="/bintang">${reward.used_at?'Tiket sudah dipakai':'Pilih show di Kios'} ↗</a>`:`<button id="claimAyo" ${ready?'':'disabled'}>${ready?'Klaim semua hadiah':'Kumpulkan '+left+' kartu lagi'}</button>`}</div>`
   if($('claimAyo'))$('claimAyo').onclick=()=>task(async()=>{
-   const result=await api('ayoClaim')
+   const btn=$('claimAyo')
+   if(btn.disabled)return
+   btn.disabled=true
+   btn.textContent='Memeriksa hadiah…'
+   let result
+   try{result=await api('ayoClaim')}
+   catch(e){
+    const state=await api('ayoStatus').catch(()=>null)
+    if(!state?.reward?.claimed_at){
+     btn.disabled=false
+     btn.textContent='Klaim semua hadiah'
+     throw e
+    }
+    result={already:true}
+   }
    notice(result.already?'Hadiah sudah pernah diklaim.':'Hadiah terklaim! Title dan achievement ada di Profil. Tiket tersedia di Kios.')
-   wakeNews();await ayoPage()
+   wakeNews();await ayoPage().catch(()=>{btn.textContent='Hadiah sudah diklaim';notice('Klaim berhasil. Muat ulang untuk melihat hadiah.')})
   })
  }
  $('ayoTabs').onclick=e=>{if(e.target.dataset.tab)show(e.target.dataset.tab)}

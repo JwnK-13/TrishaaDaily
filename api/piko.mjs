@@ -213,7 +213,10 @@ async function db(path,body,write,prefer='return=representation'){
 
  const r=await fetch(E.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+path,{method:write||(body?'POST':'GET'),headers:{...(write?{Prefer:prefer}:{}),apikey:k,...(k.startsWith('eyJ')?{Authorization:'Bearer '+k}:{}),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(9000)})
 
- if(!r.ok){const err=await r.json().catch(()=>({}));if(write&&r.status===409)check(false,'Data Kios berubah. Klik Perbarui.',409);check(err.message!=='piko_limit','Jeda 4 detik dulu atau coba besok kalau kuota habis.',429);throw Error('db')}
+ if(!r.ok){const err=await r.json().catch(()=>({}));if(path==='rpc/piko_ayo_claim'){
+ const code=/^[A-Z0-9]{5,10}$/.test(err.code||'')?err.code:'HTTP'+r.status
+ throw Object.assign(Error('Klaim belum terkonfirmasi.'),{ayoCode:code})
+ }if(write&&r.status===409)check(false,'Data Kios berubah. Klik Perbarui.',409);check(err.message!=='piko_limit','Jeda 4 detik dulu atau coba besok kalau kuota habis.',429);throw Error('db')}
 
  const text=await r.text();return text?JSON.parse(text):[]
 
@@ -479,6 +482,20 @@ async function run(req){
  if(a==='ayoClaim'||a==='ayoRedeem'){
   const redeem=a==='ayoRedeem'
   if(redeem)check(uuid.test(String(b.event)))
+  if(!redeem){
+   try{
+    const result=await db('rpc/piko_ayo_claim',{p_viewer:v,p_cards:ayoIds})
+    check(!result.error,result.error,400)
+    return result
+   }catch(e){
+    if(e.status===400)throw e
+    const code=e.ayoCode||(e.name==='TimeoutError'?'TIMEOUT':'NETWORK')
+    console.warn('[AYO] claim',code)
+    const saved=await rewardFor(v).catch(()=>null)
+    if(saved?.claimed_at)return {already:true}
+    throw Object.assign(Error('Klaim belum terkonfirmasi.'),{ayoCode:code,status:503})
+   }
+  }
   const result=redeem?await db('rpc/piko_ayo_redeem',{p_viewer:v,p_event:b.event,p_digest:hash(randomBytes(32))}):await db('rpc/piko_ayo_claim',{p_viewer:v,p_cards:ayoIds})
   check(!result.error,result.error,400)
   return result
@@ -737,7 +754,8 @@ export default async function handler(req,res){
 
  try{res.status(200).json(await run(req))}
 
- catch(e){res.status(e.status||503).json({error:e.status?e.message:'Koneksi bermasalah. Cek konfigurasi dan coba muat ulang.'})}
+ catch(e){if(e.ayoCode)res.setHeader('X-Ayo-Error',e.ayoCode)
+ res.status(e.status||503).json({error:e.status?e.message:'Koneksi bermasalah. Cek konfigurasi dan coba muat ulang.'})}
 
 }
 
