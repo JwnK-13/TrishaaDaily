@@ -71,3 +71,19 @@ for (const name of ['index.html','streaming.html','admin/index.html','piko.html'
 }
 if (existsSync(join(out,'video/mv-01.mp4'))) copyFileSync(join(out,'video/mv-01.mp4'),join(out,'mv-01.mp4'))
 console.log('TrishaaDaily siap:', paths.size+1, 'file publik')
+
+// Ikon untuk semua halaman, termasuk rute bertingkat.
+const icons = '<link rel="icon" href="/favicon.ico?v=td1"><link rel="icon" type="image/png" sizes="32x32" href="/td-tab-32.png"><link rel="apple-touch-icon" sizes="180x180" href="/td-touch-180.png">'
+for (const file of paths) {
+  if (!file.endsWith('.html')) continue
+  const page = join(out, file)
+  let markup = readFileSync(page,'utf8')
+    .replace(/<link\b[^>]*\brel\s*=\s*["'](?:shortcut )?(?:icon|apple-touch-icon)["'][^>]*>/gi, '')
+    .replace(/<head\b[^>]*>/i, head => head + icons)
+  if (!markup.includes(icons)) {
+    // HTML dengan head implisit, termasuk halaman redirect.
+    const start = markup.match(/^\s*(?:<!doctype[^>]*>\s*)?(?:<html\b[^>]*>\s*)?/i)[0].length
+    markup = markup.slice(0,start) + icons + markup.slice(start)
+  }
+  writeFileSync(page, markup)
+}
