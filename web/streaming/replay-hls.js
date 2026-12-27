@@ -10,7 +10,7 @@ window.TDReplay=(()=>{
      const el=document.createElement('script')
      const timer=setTimeout(()=>{el.remove();resolve()},6500)
      el.onload=el.onerror=()=>{clearTimeout(timer);resolve()}
-     el.src=cdn+'hls.js@1.6.13/dist/hls.min.js';document.head.append(el)
+     el.src=cdn+'hls.js@1.7.5/dist/hls.min.js';document.head.append(el)
     })
     if(window.Hls)return window.Hls
    }
