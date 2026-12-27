@@ -724,7 +724,7 @@ function ultraScene(card,index,total){
  })
 }
 const ultraQueue=[]
-let celebrating=false
+let celebrating=false,waitingForReveal=false
 let omnyxQueue=[],omnyxShowing=false
 function omnyxBanner(msg){
  omnyxQueue.push(msg)
@@ -746,6 +746,11 @@ function ultraBanner(msg){
  function next(){
   if(!ultraQueue.length){celebrating=false;return}
   celebrating=true
+  // A modal cutscene hides the banner. Start its full timer only after reveal.
+  if(waitingForReveal||document.hidden||document.querySelector('dialog[open]')){
+   setTimeout(next,200)
+   return
+  }
   const [player,...parts]=ultraQueue.shift().split(' · ')
   const banner=document.createElement('aside')
   banner.className='tdJackpot';banner.setAttribute('role','status')
@@ -770,6 +775,7 @@ async function playMove(m){
    if(m.auto&&(!auto||document.hidden)){main.classList.remove('rolling');game();return}
    lastStart=performance.now()
    sound.play('roll')
+   waitingForReveal=true
    const frames=await action(m)
    main.classList.remove('rolling')
    if(!document.hidden){
@@ -787,6 +793,7 @@ async function playMove(m){
    if(ultras.length){
     for(const [i,c] of ultras.entries())await ultraScene(c,i+1,ultras.length)
    }else if(!m.auto||matchStop())sound.play('card',best)
+   waitingForReveal=false
    if(m.auto&&matchStop()){autoStop();notice('Auto Stop · '+ranks[offers().find(o=>stops.includes(o.rank)).rank])}
    }else if(m.op==='promote'){
    await action(m)
@@ -800,7 +807,7 @@ async function playMove(m){
   game();spinLoop()
 
  }catch(e){main.classList.remove('rolling');autoStop();notice(e.message);game();if([401,409].includes(e.status))setTimeout(()=>location.reload(),1100)}
- finally{lock=false}
+ finally{waitingForReveal=false;lock=false}
 }
 
 

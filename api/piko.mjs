@@ -574,14 +574,17 @@ async function run(req){
 
   const data={rev:rev+1,state:r.state}
 
-  // Only announce cards actually acquired in this transaction.
+  // Kabar Kartu records purchases. The global banner reports the roll itself.
   let obtained=[]
   if(move.op==='buy'){
    const before=new Set((old?.state?.owned||[]).map(x=>x.id))
    obtained=r.state.owned.filter(x=>!before.has(x.id)&&x.rank>=5)
   }
-  const ultra=obtained.find(x=>x.rank===9)
-  const msg=ultra?'✦ ULTRA ✦ @'+name+' · '+(ultra.custom?.name||roster.find(x=>x.id===ultra.member)?.name||'Ultra')
+  // Auto Roll stops on the first Ultra frame, which is also the final offer.
+  const ultras=move.op==='roll'?r.state.offers.filter(x=>x.rank===9):[]
+  const firstUltra=ultras[0]
+  const label=firstUltra&&(firstUltra.custom?.name||roster.find(x=>x.id===firstUltra.member)?.name||'Ultra')
+  const msg=firstUltra?'✦ ULTRA ✦ @'+name+' · '+label+(ultras.length>1?' + '+(ultras.length-1)+' Ultra lainnya':'')
    :move.op==='promote'&&move.target===22?'✦ OMNYX ✦ @'+name+' · THE ABSOLUTE':null
   const payload={v,game:'studio',rev,data,award:r.award,msg}
   let added
