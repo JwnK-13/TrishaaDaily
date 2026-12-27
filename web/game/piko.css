@@ -444,3 +444,18 @@ body[data-page=roll] main.rolling .studio .expo:before{display:none}
 .print.frame-exclusive .borderAura{position:absolute;inset:1.5%;border:1px solid #fff;border-radius:6%;box-shadow:inset 0 0 18px #fff,0 0 12px #e8c9f8;pointer-events:none}
 .print.frame-exclusive .borderPearl{position:absolute;top:3%;left:50%;transform:translateX(-50%);font:900 10cqw/1 Georgia;color:#fff;text-shadow:0 0 8px #fff,0 0 16px #d8aaf2;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.print.grade6 .frameBolt,.print.grade7 .frameOrbit,.print.grade7 .frameShard,.print.grade8 .framePrism,.print.frame-admin:before,.print.frame-exclusive:before{animation:none!important}}
+
+
+/* Admin Game — card grant tools */
+.adminGrant{margin:18px 0;padding:clamp(14px,2.5vw,22px);border:1px solid var(--line);border-radius:18px;background:var(--paper-2,var(--paper));}
+.adminGrant h3{margin:0 0 4px;font-size:1.12rem}
+.adminGrant small{display:block;color:var(--muted);line-height:1.5}
+.adminGrant label{display:grid;gap:6px;min-width:0;font-size:.9rem;font-weight:650}
+.adminGrant select,.adminGrant input{width:100%;min-width:0;max-width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--paper);color:var(--ink);font:inherit}
+.adminGrantFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.adminGrantAll{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--wash,rgba(127,127,127,.06))}
+.adminGrantAll>div{min-width:0;flex:1}
+.adminGrantAll b{display:block;margin-bottom:4px}
+.adminGrantAll button{flex:none;max-width:100%;white-space:normal}
+@media(max-width:560px){.adminGrantFields{grid-template-columns:1fr 1fr}.adminGrantAll{align-items:stretch;flex-direction:column}.adminGrantAll button{width:100%}}
+@media(max-width:360px){.adminGrantFields{grid-template-columns:1fr}}

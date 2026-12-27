@@ -73,6 +73,60 @@ async function manage(b){
   await rpc('studio',{v,game:'studio',rev,data:{state,rev:rev+1},award:0,msg:null})
   return {removed:id}
  }
+ if(op==='grantCards'){
+  const name=user(),mode=b.mode
+  check(mode==='single'||mode==='all','Mode hadiah kartu tidak valid.')
+  const [viewer]=await db('td_viewers?select=id,username&username=eq.'+encodeURIComponent(name))
+  check(viewer?.username===name,'Akun tidak ditemukan.',404)
+  const v=viewer.id
+  const [player]=await db('piko_players?select=studio:games->studio&v=eq.'+encodeURIComponent(v))
+  const current=player?.studio||{}
+  const now=Date.now(),cfg=await rpc('config')
+  const state=refreshStudio(current.state||create(now),now,cfg)
+  const rev=Number.isSafeInteger(current.rev)?current.rev:0
+  state.indexes??={roll:{},tear:{}}
+  state.indexes.roll??={}
+  state.index??={}
+  state.owned??=[]
+  state.serial??=state.owned.reduce((n,c)=>Math.max(n,Number(c.id)||0),0)
+  // Reconcile the index with official cards already in the collection before granting.
+  const ownedCounts={}
+  for(const c of state.owned){
+   if(!c.custom&&ids.includes(c.member))ownedCounts[c.member]=(ownedCounts[c.member]||0)+1
+  }
+  for(const [id,count] of Object.entries(ownedCounts)){
+   state.indexes.roll[id]=Math.max(Number(state.indexes.roll[id])||0,count)
+   state.index[id]=Math.max(Number(state.index[id])||0,count)
+  }
+  let cards=[]
+  if(mode==='single'){
+   const member=String(b.member||'')
+   const meta=pool.find(c=>c.id===member)
+   const custom=(cfg.cards||[]).find(c=>c.id===member&&c.active&&Number(c.weight)>0)
+   check(meta||custom,'Kartu tidak ditemukan di katalog roll aktif.',404)
+   const level=num(b.level??1,1,20),quantity=num(b.quantity??1,1,10)
+   cards=Array.from({length:quantity},()=>({meta:meta||custom,level,custom:!meta}))
+  }else{
+   const seen=new Set(Object.entries(state.indexes.roll).filter(([,n])=>(Number(n)||0)>0).map(([id])=>id))
+   cards=pool.filter(c=>!seen.has(c.id)).map(meta=>({meta,level:1}))
+   if(!cards.length)return {granted:0,mode,complete:true,owned:state.owned.length,capacity:120}
+  }
+  check(state.owned.length+cards.length<=120,'Koleksi akan melebihi batas 120 kartu. Hapus kartu duplikat terlebih dahulu, lalu coba lagi.',409)
+  for(const {meta,level,custom} of cards){
+   state.serial++
+   const card={id:state.serial,member:meta.id,rank:meta.rank,lv:level,bank:0}
+   if(custom)card.custom={id:meta.id,name:meta.name,label:meta.label,border:meta.border||'rarity',income:meta.income,price:meta.price}
+   state.owned.push(card)
+   if(!custom){
+    state.indexes.roll[meta.id]=(Number(state.indexes.roll[meta.id])||0)+1
+    state.index[meta.id]=(Number(state.index[meta.id])||0)+1
+   }
+  }
+  await rpc('studio',{v,game:'studio',rev,data:{state,rev:rev+1},award:0,msg:null})
+  cache=null
+  const complete=pool.every(c=>(Number(state.indexes.roll[c.id])||0)>0)
+  return {granted:cards.length,mode,complete,owned:state.owned.length,capacity:120,missing:pool.filter(c=>!(Number(state.indexes.roll[c.id])||0)).length}
+ }
  if(op==='profile')return rpc(op,{target:user()})
 
  if(op==='config')return rpc(op)
@@ -117,7 +171,7 @@ import {createHash,randomBytes,randomInt} from 'node:crypto'
 
 import {fees,requirements,omnyxConsume,act as studio,baseRate,create,update as refreshStudio} from '../web/game/roll-engine.mjs'
 
-import {ids,roster} from '../web/game/collection.mjs'
+import {ids,roster,pool} from '../web/game/collection.mjs'
 
 const E=process.env,hash=s=>createHash('sha256').update(s).digest('hex')
 

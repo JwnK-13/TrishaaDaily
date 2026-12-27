@@ -1,5 +1,5 @@
 import {inStrike,outer,tileID,region,entrance,tierName,migrate,heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,objective,camps,stones,altars,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
-import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=omnyx1'
+import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=omnyx2'
 import {roster,pool,ids} from './collection.mjs'
 const embedded={}
 const coverURL='oshitalk-cover.jpg'
@@ -1011,8 +1011,44 @@ async function dashboard(sb){
  async function profile(){
   const account=chosen,p=await call('profile',{target:account}),s=p.state
   if(account!==chosen||!$('info'))return
-  $('info').innerHTML=`<h2>${esc(chosen)} · ${money(p.balance)} ★</h2><p>${money(s?.cash||0)} koin tersimpan · ${s?.owned.length||0} kartu · ${s?.draws||0} roll</p>
-  <form id="stars" class="row">${num('delta','Perubahan bintang (+/−)',1,-100000,100000)}<button>Ubah saldo</button></form><p>Hapus satu kartu dari plot atau koleksi. Riwayat indeks tetap ada.</p><div class="plots catalog">${[...(s?.owned||[])].sort((a,b)=>(s.slots.includes(a.id)?s.slots.indexOf(a.id):999)-(s.slots.includes(b.id)?s.slots.indexOf(b.id):999)).map(c=>`<div class="slot full">${artCard(c)}<small>Lv. ${c.lv} · ${s.slots.includes(c.id)?'Plot '+(1+s.slots.indexOf(c.id)):'Koleksi'}</small><button type="button" class="removeCard" data-remove="${c.id}">Hapus kartu</button></div>`).join('')}</div>`
+  const owned=s?.owned||[],rollIndex=s?.indexes?.roll||{},known=new Set([...Object.keys(rollIndex).filter(id=>(Number(rollIndex[id])||0)>0),...owned.filter(c=>!c.custom&&ids.includes(c.member)).map(c=>c.member)])
+  const discovered=pool.filter(c=>known.has(c.id)).length,missing=pool.length-discovered
+  const optionLabel=c=>`${ranks[c.rank]} · ${c.name}${c.version?' — '+c.version:''}`
+  const customRoll=(cfg?.cards||[]).filter(c=>c.active&&Number(c.weight)>0)
+  $('info').innerHTML=`<h2>${esc(chosen)} · ${money(p.balance)} ★</h2><p>${money(s?.cash||0)} koin tersimpan · ${owned.length} kartu · ${s?.draws||0} roll</p>
+  <form id="stars" class="row">${num('delta','Perubahan bintang (+/−)',1,-100000,100000)}<button>Ubah saldo</button></form>
+  <section class="adminGrant box stack">
+   <div class="line" style="flex-wrap:wrap;align-items:center"><div><h3>Hadiah kartu OshiRoll</h3><small>${discovered}/${pool.length} indeks OshiRoll ditemukan · ${Math.max(0,120-owned.length)} slot koleksi tersedia</small></div><span class="tag">Admin only</span></div>
+   <form id="grantCardForm" class="stack">
+    <label>Kartu dari katalog roll<select name="member" required><optgroup label="Kartu resmi OshiRoll">${pool.map(c=>`<option value="${c.id}">${esc(optionLabel(c))}</option>`).join('')}</optgroup>${customRoll.length?`<optgroup label="Kartu custom yang aktif di Roll">${customRoll.map(c=>`<option value="${c.id}">${esc(optionLabel(c))} · Custom</option>`).join('')}</optgroup>`:''}</select></label>
+    <div class="adminGrantFields">
+     <label>Level kartu<input name="level" type="number" min="1" max="20" value="1" required></label>
+     <label>Jumlah kartu<input name="quantity" type="number" min="1" max="10" value="1" required></label>
+    </div>
+    <button class="hot">Berikan kartu pilihan</button>
+   </form>
+   <div class="adminGrantAll">
+    <div><b>Lengkapi seluruh indeks</b><small>Berikan semua kartu katalog yang belum tercatat. Kartu yang sudah dimiliki tidak digandakan. Kartu tambahan masuk koleksi pada Lv. 1.</small></div>
+    <button type="button" id="grantAllCards" ${missing===0?'disabled':''}>${missing?`Berikan ${missing} kartu tersisa`:'Indeks sudah lengkap ✓'}</button>
+   </div>
+  </section>
+  <p>Hapus satu kartu dari plot atau koleksi. Riwayat indeks tetap ada.</p><div class="plots catalog">${[...owned].sort((a,b)=>(s.slots.includes(a.id)?s.slots.indexOf(a.id):999)-(s.slots.includes(b.id)?s.slots.indexOf(b.id):999)).map(c=>`<div class="slot full">${artCard(c)}<small>Lv. ${c.lv} · ${s.slots.includes(c.id)?'Plot '+(1+s.slots.indexOf(c.id)):'Koleksi'}</small><button type="button" class="removeCard" data-remove="${c.id}">Hapus kartu</button></div>`).join('')}</div>`
+  $('grantCardForm').onsubmit=e=>{e.preventDefault();task(async()=>{
+   const f=e.currentTarget.elements,member=f.member.value,level=f.level.valueAsNumber,quantity=f.quantity.valueAsNumber
+   const meta=pool.find(c=>c.id===member)||customRoll.find(c=>c.id===member)
+   if(!meta)throw Error('Kartu tidak ditemukan atau sudah tidak aktif di Roll.')
+   if(!confirm(`Berikan ${quantity}× ${optionLabel(meta)} kepada @${account}, Lv. ${level}? Kartu akan masuk koleksi dan indeks OshiRoll.`))return
+   const result=await call('grantCards',{target:account,mode:'single',member,level,quantity})
+   notice(`${result.granted} kartu berhasil diberikan kepada @${account}.`)
+   if(chosen===account)await profile()
+  })}
+  $('grantAllCards').onclick=()=>task(async()=>{
+   if(!missing)return
+   if(!confirm(`Lengkapi indeks OshiRoll @${account}? ${missing} kartu resmi yang belum tercatat akan diberikan ke koleksi pada Lv. 1. Kartu yang sudah dimiliki tidak dihapus atau digandakan.`))return
+   const result=await call('grantCards',{target:account,mode:'all'})
+   notice(result.granted?`${result.granted} kartu diberikan. Indeks ${result.complete?'sudah lengkap':'berhasil diperbarui'}.`:'Indeks sudah lengkap.')
+   if(chosen===account)await profile()
+  })
   $('info').querySelectorAll('[data-remove]').forEach(button=>button.onclick=()=>task(async()=>{
    const c=s.owned.find(o=>o.id===Number(button.dataset.remove)),slot=s.slots.indexOf(c.id)
    if(chosen!==account||!confirm('Hapus '+(c.custom?.name||personFor(c.member).name)+' #'+c.id+' dari '+account+' ('+(slot<0?'Koleksi':'Plot '+(slot+1))+')? Koin yang belum diklaim pada kartu ini hilang. Indeks tetap tersimpan.'))return
