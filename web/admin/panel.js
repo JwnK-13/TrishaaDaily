@@ -262,7 +262,84 @@ submit('#create',async d=>{
   $(archive?'#rpBox':'#pick').scrollIntoView({block:'center'})
  }finally{lock.forEach(x=>x.disabled=false);asset.disabled=!["video","photo"].includes(source.value)}
 });
-function clearCodes(){$('#codes').value='';$('#newCodes').hidden=true}
+function ticketMessage(title,token){
+ return `Terima kasih sudah ikut meramaikan nobar ${title} bersama TrishaaDaily! 🥳
+
+🎟️ DETAIL AKSES
+* Nama acara: ${title}
+* Website: https://trishaadaily.web.id/streaming
+* Token akses: ${token}
+
+📌 Ketentuan & Informasi
+Disarankan untuk mengakses token terlebih dahulu di website agar tersambung dengan akun yang akan di gunakan nanti.
+
+𝟭. Satu tiket berlaku untuk satu orang dan satu akun.
+
+𝟮. Mohon untuk tidak membagikan token, akun, maupun link sumber livestream kepada siapa pun, yaa.
+
+𝟯. Simpan token akses dengan baik. Jika token hilang, kamu hanya bisa meminta pengiriman ulang kepada admin sebanyak satu kali dengan menyertakan bukti pembayaran.
+
+𝟰. Pastikan kamu mengingat username dan password akun streaming yang digunakan.
+
+𝟱. Dilarang menyiarkan ulang atau mendistribusikan rekaman livestream tanpa izin.
+
+𝟲. Apabila terdapat kendala pada token, website, atau sistem streaming dari pihak kami, hal tersebut menjadi tanggung jawab admin dan akan kami bantu selesaikan.
+
+𝟳. Pastikan koneksi internet dan perangkat kamu dalam kondisi baik. Kendala jaringan pribadi berada di luar tanggung jawab admin.
+
+𝟴. Disarankan untuk login dan mengecek akses minimal 15 menit sebelum acara dimulai agar tidak ketinggalan keseruannya.
+
+𝟵. Jika terjadi perubahan jadwal atau kendala teknis, informasi terbaru akan disampaikan melalui saluran WhatsApp TrishaaDaily.
+
+𝟭𝟬. Apabila acara gagal ditayangkan sepenuhnya akibat kendala dari pihak kami, admin akan menginformasikan solusi atau mekanisme pengembalian dana.
+
+💌 Butuh bantuan?
+Jangan ragu untuk menghubungi admin apabila mengalami kesulitan atau memiliki pertanyaan, yaa!
+
+Terima kasih sudah mempercayai TrishaaDaily. Siapkan camilan, koneksi internet, dan tentunya senyuman terbaik kalian! Jangan lupa untuk bantu share ke teman teman kalian juga ya 💗`;
+}
+let chatBatch=null;
+function clearManualCopy(){
+ const box=$('#ticketManual');box.value='';box.hidden=true;
+ $('#ticketStatus').textContent='';
+}
+function clearCodes(){
+ chatBatch=null;clearManualCopy();$('#ticketChoice').replaceChildren();
+ $('#codes').value='';$('#newCodes').hidden=true;
+}
+function bindTicketBatch(ev,codes){
+ clearManualCopy();
+ chatBatch={event:ev.id,title:ev.title,codes:[...codes]};
+ const select=$('#ticketChoice');
+ select.replaceChildren(...codes.map((code,i)=>{
+  const option=el('option',(i+1)+' · '+code);
+  option.value=String(i);return option
+ }));
+ select.selectedIndex=0;
+ $('#ticketLabel').hidden=codes.length<=1;
+}
+$('#ticketChoice').onchange=clearManualCopy;
+$('#copyTicket').onclick=async()=>{
+ const batch=chatBatch,select=$('#ticketChoice'),i=select.selectedIndex,button=$('#copyTicket');
+ clearManualCopy();
+ const status=$('#ticketStatus');
+ if(!batch||batch.event!==pick.value||!batch.codes[i]){
+  status.textContent='Pilih acara dan token yang sesuai dulu.';return
+ }
+ const message=ticketMessage(batch.title,batch.codes[i]);
+ button.disabled=select.disabled=true;
+ try{
+  await navigator.clipboard.writeText(message);
+  if(chatBatch!==batch||batch.event!==pick.value)return;
+  select.options[i].textContent='✓ '+(i+1)+' · '+batch.codes[i];
+  status.textContent='Pesan untuk token '+(i+1)+' disalin. Tinggal tempel di WhatsApp.';
+ }catch{
+  if(chatBatch!==batch||batch.event!==pick.value)return;
+  const box=$('#ticketManual');box.value=message;box.hidden=false;
+  status.textContent='Browser tidak mengizinkan salin otomatis. Salin teks di bawah secara manual.';
+  box.focus();box.select();box.setSelectionRange(0,message.length);
+ }finally{button.disabled=select.disabled=false}
+};
 const obsButtons=all('[data-obs]'),obsInfo=$('#obsInfo');
 let obsToken,checking=false,lastGood=0,obsBusy=false;
 async function controller(t){
@@ -486,7 +563,7 @@ submit('#issue',async d=>{
  const ev=selected();pick.disabled=true;
  try{
  const {codes}=await api('issue',{event:ev.id,count:Number(d.count)});
- $('#batchTitle').textContent=ev.title+' · '+codes.length+' token';$('#codes').value=codes.join('\n');$('#newCodes').hidden=false;offset=0;await passes()
+ $('#batchTitle').textContent=ev.title+' · '+codes.length+' token';$('#codes').value=codes.join('\n');bindTicketBatch(ev,codes);$('#newCodes').hidden=false;offset=0;await passes()
  }finally{pick.disabled=false}
 });
 $('#copy').onclick=()=>task(async()=>{await navigator.clipboard.writeText($('#codes').value);msg('Token disalin.')});
