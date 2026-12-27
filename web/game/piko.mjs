@@ -1,5 +1,5 @@
 import {inStrike,outer,tileID,region,entrance,tierName,migrate,heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,objective,camps,stones,altars,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
-import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=ayo-community1'
+import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=private-luck1'
 import {roster,pool,ids,ayoIds} from './collection.mjs?v=ayo-community1'
 const embedded={}
 const coverURL='oshitalk-cover.jpg'
@@ -350,7 +350,7 @@ function priceRange(i){
 }
 function oddsTable(){
  const {probs,extra}=oddsFor(s.skill[0],cfg,time())
- return `<h2>Peluang roll</h2><p>Lucky Star Lv. ${s.skill[0]} · Global ${boostAt(cfg,time()).luck}×</p><div class="tablewrap"><table><thead><tr><th>Jenis</th><th>Peluang</th><th>Harga</th><th>Dasar/dtk</th></tr></thead><tbody>${probs.map((v,i)=>{
+ return `<h2>Peluang roll</h2><p>Lucky Star Lv. ${s.skill[0]} · Luck aktif ${Math.max(boostAt(cfg,time()).luck,cfg.personal?.startms<=time()&&time()<cfg.personal.endms?cfg.personal.luck:1)}×</p><div class="tablewrap"><table><thead><tr><th>Jenis</th><th>Peluang</th><th>Harga</th><th>Dasar/dtk</th></tr></thead><tbody>${probs.map((v,i)=>{
  const o=extra[i-ranks.length]
  return `<tr><td>${o?esc(o.label+' · '+o.name):ranks[i]}</td><td>${+(100*v).toPrecision(4)}%</td><td>${o?money(Math.ceil(o.price*1.25)):priceRange(i)}</td><td>${o?money(Math.round(o.income*85)/100):rangeFor(i)}</td></tr>`
  }).join('')}</tbody></table></div>`
@@ -1045,6 +1045,17 @@ async function dashboard(sb){
   const optionLabel=c=>`${ranks[c.rank]} · ${c.name}${c.version?' — '+c.version:''}`
   const customRoll=(cfg?.cards||[]).filter(c=>c.active&&Number(c.weight)>0)
   $('info').innerHTML=`<h2>${esc(chosen)} · ${money(p.balance)} ★</h2><p>${money(s?.cash||0)} koin tersimpan · ${owned.length} kartu · ${s?.draws||0} roll</p>
+  <section class="adminGrant box stack">
+   <h3>Luck pribadi · OshiRoll</h3>
+   <p id="privateStatus">Memeriksa bonus…</p>
+   <form class="stack" id="privateForm">
+    ${num('luck','Pengali Luck (2–10.000×)',2,2,10000)}
+    <div class="tdDuration"><div>${num('hours','Jam',1,0,168)}${num('minutes','Menit',0,0,59)}</div><div>${[1,2,6,12,24].map(x=>'<button type="button" class="muted" data-h="'+x+'">'+x+' jam</button>').join('')}</div></div>
+    <small>Maksimal 7 hari. Hanya @${esc(account)} yang menerima notifikasi. Pengali tertinggi antara Luck pribadi dan global yang berlaku.</small>
+    <button class="hot" id="privateGive" disabled>Berikan Luck</button>
+    <button class="muted" type="button" id="privateStop" hidden>Cabut Luck pribadi</button>
+   </form>
+  </section>
   <form id="stars" class="row">${num('delta','Perubahan bintang (+/−)',1,-100000,100000)}<button>Ubah saldo</button></form>
   <section class="adminGrant box stack">
    <div class="line" style="flex-wrap:wrap;align-items:center"><div><h3>Hadiah kartu OshiRoll</h3><small>${discovered}/${pool.length} indeks OshiRoll ditemukan · ${Math.max(0,200-owned.length)} slot koleksi tersedia</small></div><span class="tag">Admin only</span></div>
@@ -1062,6 +1073,26 @@ async function dashboard(sb){
    </div>
   </section>
   <p>Hapus satu kartu dari plot atau koleksi. Riwayat indeks tetap ada.</p><div class="plots catalog">${[...owned].sort((a,b)=>(s.slots.includes(a.id)?s.slots.indexOf(a.id):999)-(s.slots.includes(b.id)?s.slots.indexOf(b.id):999)).map(c=>`<div class="slot full">${artCard(c)}<small>Lv. ${c.lv} · ${s.slots.includes(c.id)?'Plot '+(1+s.slots.indexOf(c.id)):'Koleksi'}</small><button type="button" class="removeCard" data-remove="${c.id}">Hapus kartu</button></div>`).join('')}</div>`
+  const fLuck=$('privateForm')
+  function showLuck({bonus}){
+   if(!fLuck.isConnected)return
+   $('privateGive').disabled=false
+   $('privateGive').textContent=bonus?'Ganti Luck':'Berikan Luck'
+   $('privateStop').hidden=!bonus
+   $('privateStatus').textContent=bonus?'Luck '+money(bonus.luck)+'× sampai '+new Date(bonus.endms).toLocaleString('id-ID'):'Belum ada Luck pribadi yang aktif.'
+  }
+  const changeLuck=(mode,data={})=>call('privateLuck',{mode,target:account,...data})
+  changeLuck('status').then(showLuck).catch(()=>{if(fLuck.isConnected)$('privateStatus').textContent='Luck belum tersedia. Cek SQL Luck pribadi dan koneksi.'})
+  for(const b of fLuck.querySelectorAll('[data-h]'))b.onclick=()=>{fLuck.elements.hours.value=b.dataset.h;fLuck.elements.minutes.value=0}
+  fLuck.onsubmit=e=>{e.preventDefault();task(async()=>{
+   const {hours,minutes,luck}=fLuck.elements
+   const data=durationMinutes({hours:hours.valueAsNumber,minutes:minutes.valueAsNumber,luck:luck.valueAsNumber})
+   if(!confirm('Berikan Luck '+data.luck+'× kepada @'+account+' selama '+hours.value+' jam '+minutes.value+' menit? Bonus pribadi sebelumnya akan diganti.'))return
+   showLuck(await changeLuck('give',data));notice('Luck pribadi aktif untuk @'+account)
+  })}
+  $('privateStop').onclick=()=>task(async()=>{
+   if(confirm('Cabut Luck pribadi @'+account+'?')){showLuck(await changeLuck('stop'));notice('Luck pribadi dicabut.')}
+  })
   $('grantCardForm').onsubmit=e=>{e.preventDefault();task(async()=>{
    const f=e.currentTarget.elements,member=f.member.value,level=f.level.valueAsNumber,quantity=f.quantity.valueAsNumber
    const meta=pool.find(c=>c.id===member)||customRoll.find(c=>c.id===member)
@@ -1292,9 +1323,35 @@ function eventData(ev){
  return {id:[ev.startms,ev.endms,luck,income].join('/'),tone:labels.length===2?'dual':luck>1?'luck':'income',labels}
 }
 let activeEvent='',eventTimer,eventBar,eventToast
+let lastPersonal='',personalBar
+function paintPersonal(now){
+ const b=cfg.personal
+ if(!b||now<b.startms||now>=b.endms){
+  if(lastPersonal){personalBar?.remove();personalBar=null;lastPersonal='';notice('Luck pribadi sudah berakhir.')}
+  return
+ }
+ const id=[b.startms,b.endms,b.luck].join('/')
+ if(lastPersonal!==id){
+  lastPersonal=id
+  personalBar?.remove()
+  personalBar=document.createElement('aside')
+  personalBar.className='tdBoost luck'
+  personalBar.innerHTML='<div class="tdBoostCopy"><div class="tdBoostOver">KHUSUS UNTUKMU · OSHIROLL</div><div class="tdBoostTitle">Luck pribadi '+money(b.luck)+'×</div><small></small></div><div class="tdBoostClock">Sisa waktu<time></time></div><div class="tdBoostTrack"></div>'
+  if(['roll','piko'].includes(page))main.before(personalBar)
+  const key='td-private-luck:'+me.name
+  let seen=false
+  try{seen=sessionStorage.getItem(key)===id;sessionStorage.setItem(key,id)}catch{}
+  if(!seen)notice('Admin memberi kamu Luck '+money(b.luck)+'× di OshiRoll!')
+ }
+ const globalLuck=boostAt(cfg,now).luck
+ personalBar.querySelector('small').textContent=globalLuck>b.luck?'Luck global '+money(globalLuck)+'× lebih tinggi dan sedang dipakai.':'Aktif untuk roll manual dan Auto Roll.'
+ personalBar.querySelector('time').textContent=eventClock(b.endms-now)
+ personalBar.querySelector('.tdBoostTrack').style.transform='scaleX('+((b.endms-now)/(b.endms-b.startms))+')'
+}
 function paintEvent(){
  if(document.hidden||!me?.u)return
  const now=time(),ev=boostAt(cfg,now),info=eventData(ev)
+ paintPersonal(now)
  const id=info?.id||''
  if(id!==activeEvent){
   activeEvent=id
@@ -1450,6 +1507,7 @@ async function pulse(){
    cfg=next;catalogue();version=r.version;synced=true
    if(changed)flash('Pengaturan kartu telah diperbarui.','admin')
   }
+  if(!refresh&&r.personal!==undefined)cfg.personal=r.personal
   paintEvent()
   if(busy||lock)return
   const dirty=r.balance!==me.u.balance||lastBoost!==boostAt(cfg,time()).endms;lastBoost=boostAt(cfg,time()).endms

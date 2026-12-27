@@ -108,7 +108,8 @@ export function boostAt(cfg,now){
  return cfg?.events?.find(e=>e.startms<=now&&now<e.endms)||{luck:1,income:1}
 }
 export function oddsFor(lv,cfg,now,pack=false){
- const luck=boostAt(cfg,now).luck
+ const personal=cfg?.personal
+ const luck=Math.max(boostAt(cfg,now).luck,!pack&&personal?.startms<=now&&now<personal.endms?personal.luck:1)
  const basis=chances(lv,pack).map((p,i)=>p*(i<2?1:luck**(.35+(i-2)*.17)))
  const extra=(cfg?.cards||[]).filter(o=>o.weight&&o.active)
  const weights=basis.concat(extra.map(o=>o.weight/1000000*luck))

@@ -6,6 +6,10 @@ const rpc=async(op,p={})=>{
 
 }
 
+async function privateLuck(v){
+ const [row]=await db('piko_private_luck?select=luck,startms,endms&viewer=eq.'+encodeURIComponent(v)+'&endms=gt.'+Date.now())
+ return row||null
+}
 async function manage(b){
 
  const {op,uid}=b
@@ -17,6 +21,22 @@ async function manage(b){
  const user=()=>{const n=word(b.target,80);check(n!=='*');return n}
 
  if(!op)return {owner:true}
+ if(op==='privateLuck'){
+  const target=user()
+  const [viewer]=await db('td_viewers?select=id,username&username=eq.'+encodeURIComponent(target))
+  check(viewer?.username===target,'Akun tidak ditemukan.',404)
+  const v=viewer.id
+  if(b.mode==='status')return {bonus:await privateLuck(v)}
+  if(b.mode==='stop'){
+   await db('piko_private_luck?viewer=eq.'+encodeURIComponent(v),undefined,'DELETE')
+   return {bonus:null}
+  }
+  check(b.mode==='give')
+  const luck=num(b.luck,2,10000),minutes=num(b.minutes,1,10080),startms=Date.now()
+  const bonus={luck,startms,endms:startms+minutes*60000}
+  await db('piko_private_luck?on_conflict=viewer',{viewer:v,...bonus},'POST','resolution=merge-duplicates,return=representation')
+  return {bonus}
+ }
  if(op==='resetRank'){
   const one=b.scope==='one'&&typeof b.person==='string'&&uuid.test(b.person)&&b.confirmation==='RESET'
   const all=b.scope==='all'&&b.person===null&&b.confirmation==='RESET SEMUA RANK'
@@ -408,7 +428,10 @@ async function run(req){
   const [items,[admin]]=await Promise.all([db(q+'&kind=eq.roll&id=gt.'+from+'&order=id.asc&limit=100'),db(q+'&kind=eq.admin&order=id.desc&limit=1')])
   return {items,admin:admin||null}
  }
- if(a==='pulse')return rpc('pulse',{v,after:Number.isSafeInteger(b.after)?b.after:0})
+ if(a==='pulse'){
+  const [result,bonus]=await Promise.all([rpc('pulse',{v,after:Number.isSafeInteger(b.after)?b.after:0}),privateLuck(v).catch(()=>undefined)])
+  return {...result,personal:bonus}
+ }
 
  if(a==='join')return act('join')
 
@@ -423,7 +446,7 @@ async function run(req){
   return playerCards(b.users,name)
  }
  const fields=(a==='studio'||a==='rankQuote')?'studio:games->studio':a==='shop'?'balance':'games,balance,earned,day_key,today'
- const [[u],studioCfg]=await Promise.all([db('piko_players?v=eq.'+encodeURIComponent(v)+'&select='+fields),a==='studio'?rpc('config'):null])
+ const [[u],studioCfg,personal]=await Promise.all([db('piko_players?v=eq.'+encodeURIComponent(v)+'&select='+fields),a==='studio'?rpc('config'):null,a==='studio'&&b.move?.op==='roll'?privateLuck(v):null])
  const photos=(E.SELA_PHOTOS||'').split(',').map(x=>x.trim()).filter(x=>/^[\w-]+\.(jpg|webp|png)$/.test(x))
 
  if(a==='me'){
@@ -512,7 +535,10 @@ async function run(req){
   return {ok:true}
  }
  if(a==='cardNews')return cardNewsList()
- if(a==='config')return rpc('config')
+ if(a==='config'){
+  const [config,personal]=await Promise.all([rpc('config'),privateLuck(v).catch(()=>undefined)])
+  return {...config,personal}
+ }
 
  if(a==='rimba'){
 
@@ -540,7 +566,7 @@ async function run(req){
 
   let r
 
-  const cfg=studioCfg
+  const cfg={...studioCfg,personal}
 
   try{r=studio(old?.state||create(now),move,now,randomInt,ids,cfg)}
 
