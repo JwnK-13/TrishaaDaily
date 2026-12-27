@@ -135,9 +135,17 @@ async function db(path,body,write){
 
  const k=E.SUPABASE_SERVICE_ROLE_KEY
 
- const r=await fetch(E.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+path,{method:write||(body?'POST':'GET'),headers:{...(write?{Prefer:'return=representation'}:{}),apikey:k,...(k.startsWith('eyJ')?{Authorization:'Bearer '+k}:{}),'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)})
+ const method=write||(body?'POST':'GET')
+ const r=await fetch(E.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+path,{method,headers:{...(write?{Prefer:'return=representation'}:{}),apikey:k,...(k.startsWith('eyJ')?{Authorization:'Bearer '+k}:{}),'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)})
 
- if(!r.ok){const err=await r.json().catch(()=>({}));if(write&&r.status===409)check(false,'Data Kios berubah. Klik Perbarui.',409);check(err.message!=='piko_limit','Jeda 4 detik dulu atau coba besok kalau kuota habis.',429);throw Error('db')}
+ if(!r.ok){
+  const err=await r.json().catch(()=>({}));
+  if(method==='GET'&&path.startsWith('td_memberships?')&&['PGRST205','PGRST200','42P01','42501'].includes(err.code)){
+   console.error('[TrishaaDaily Piko] membership read unavailable:',err.code,err.message||'');
+   return []
+  }
+  if(write&&r.status===409)check(false,'Data Kios berubah. Klik Perbarui.',409);check(err.message!=='piko_limit','Jeda 4 detik dulu atau coba besok kalau kuota habis.',429);throw Error('db')
+ }
 
  return r.json()
 

@@ -9,6 +9,15 @@ const id=x=>{ensure(typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x));return x};
 const svc=()=>({apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{})});
 async function db(path,method='GET',body,prefer='return=representation'){
  const r=await fetch(base+'/rest/v1/'+path,{method,headers:{...svc(),'Content-Type':'application/json',Prefer:prefer},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)});
+ // Membership is an optional feature: a missing table, stale PostgREST schema cache,
+ // or missing service_role grant must never make existing viewers appear logged out.
+ if(!r.ok&&method==='GET'&&path.startsWith('td_memberships?')){
+  const error=await r.clone().json().catch(()=>({}));
+  if(['PGRST205','PGRST200','42P01','42501'].includes(error.code)){
+   console.error('[TrishaaDaily] membership read unavailable:',error.code,error.message||'');
+   return [];
+  }
+ }
  if(!r.ok&&(path.startsWith('td_event_replays')||path.startsWith('td_stream_feedback'))){
   const error=await r.clone().json().catch(()=>({}));
   if(['PGRST205','PGRST200','42P01'].includes(error.code)){

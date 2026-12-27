@@ -1,5 +1,5 @@
 'use strict';
-const $=s=>document.querySelector(s),room=$('#room'),form=$('#account'),gate=$('#gate'),dlg=$('#redeem');
+const $=s=>document.querySelector(s),room=$('#room'),form=$('#account'),gate=$('#gate'),dlg=$('#redeem'),unavailable=$('#serviceUnavailable');
 const archive=document.body.dataset.archive==='yes';
 const search=$('#findReplay');
 if(search)search.oninput=()=>render();
@@ -46,8 +46,22 @@ async function api(action,extra={}){
  const r=await fetch('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action,...extra}),cache:'no-store'});
  const d=await r.json().catch(()=>({error:'API streaming belum siap.'}));
  if(r.status===401&&action!=='login')signout();
- if(!r.ok||d.error)throw Error(d.error||'Coba lagi sebentar.');return d
+ if(!r.ok||d.error){const error=new Error(d.error||'Coba lagi sebentar.');error.status=r.status;throw error}return d
 }
+function showUnavailable(message){
+ gate.hidden=true;room.hidden=true;if(unavailable){unavailable.hidden=false;$('#serviceError').textContent=message||'Database sedang tidak merespons.'}
+ $('#loading').hidden=true;
+}
+async function retryInitial(){
+ if(unavailable)unavailable.hidden=true;
+ $('#loading').hidden=false;
+ try{await list(true)}catch(e){
+  if(e.status>=500)showUnavailable(e.message);
+  else{if(unavailable)unavailable.hidden=true;gate.hidden=false;note(e.message)}
+ }finally{$('#loading').hidden=true;if(room.hidden&&unavailable?.hidden)gate.hidden=false}
+}
+if($('#retryService'))$('#retryService').onclick=retryInitial;
+
 async function task(fn,b){if(b)b.disabled=true;note();try{await fn()}catch(e){note(e.message)}finally{if(b)b.disabled=false}}
 for(const m of ['register','login'])$('#'+m).onclick=()=>{
  mode=m;emailField.hidden=form.elements.email.disabled=m==='login';recovery.hidden=m!=='login';note();$('#hint').hidden=m==='login';$('#heading').textContent=m==='login'?'Selamat datang!':'Yuk, gabung!';
@@ -55,7 +69,10 @@ for(const m of ['register','login'])$('#'+m).onclick=()=>{
  form.elements.password.autocomplete=m==='login'?'current-password':'new-password';
  for(const x of ['login','register'])$('#'+x).classList.toggle('active',m===x)
 };
-form.onsubmit=e=>{e.preventDefault();task(async()=>{await api(mode,Object.fromEntries(new FormData(form)));window.dispatchEvent(new Event('td:login'));form.reset();await list(true)},e.submitter)};
+form.onsubmit=e=>{e.preventDefault();task(async()=>{
+ try{await api(mode,Object.fromEntries(new FormData(form)));window.dispatchEvent(new Event('td:login'));form.reset();await list(true)}
+ catch(error){if(error.status>=500)showUnavailable(error.message);else note(error.message);throw error}
+ },e.submitter)};
 $('#logout').onclick=()=>task(async()=>{if(!guest)await api('logout');version++;guest=false;signout();$('#login').click()},$('#logout'));
 function openToken(ev){
  if(needsEmail)return needMail();
@@ -134,6 +151,7 @@ function render(){
 for(const btn of document.querySelectorAll('[data-filter]'))btn.onclick=()=>{filter=btn.dataset.filter;render()};
 async function list(first=false){
  const revision=++version;const result=await api('list');if(revision!==version)return;
+ if(unavailable)unavailable.hidden=true;
  guest=!result.username;loadAvatar(result.username);if(guest)$('#initial').style.color='';
  membership=result.membership||null;
  const memberBadge=$('#memberBadge'),memberText=$('#membershipText'),memberLink=$('#membershipLink');
@@ -160,4 +178,4 @@ $('#refresh').onclick=()=>task(()=>list(),$('#refresh'));
 const poll=()=>{if(!document.hidden&&!room.hidden&&!dlg.open)list().catch(e=>note(e.message))};
 setInterval(poll,20000);document.addEventListener('visibilitychange',poll);
 window.addEventListener('pageshow',e=>{if(e.persisted)task(()=>list())});
-task(()=>list(true)).finally(()=>{$('#loading').hidden=true;if(room.hidden)gate.hidden=false});
+retryInitial();
