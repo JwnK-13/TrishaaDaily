@@ -4,12 +4,23 @@ export const ranks=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Secr
 export const prices=[60,250,900,4500,22000,115000,690000,4900000,20000000].map(v=>Math.ceil(v*1.25))
 export const output=[1,5,15,55,200,760,2850,12600,30000]
 export const first=[4,18,74,390,1850,8600,51000,315000,950000]
+export const tiers=['Silver','Gold','Nebula','Vortex','Proxy','Master']
+export const fees=[5,7.5,12,18,30,48,80,115,170,240,360,540,780,1080,1500,2100,2880,3960].map(n=>n*1000000)
+export const rankName=n=>n?tiers[Math.floor((n-1)/3)]+' '+(1+(n-1)%3):'Belum berperingkat'
+export const rankBonus=n=>Math.floor((n||0)/3)*10
+export const skillCap=(s,i)=>i<2?5+Math.max(0,Math.floor(((s.ladder||0)-1)/3)):i===3?1:4+Number(s.ladder>=13)
+export const needs={4:[[5,1]],7:[[5,2]],10:[[6,1],[5,2]],13:[[7,1],[6,1]],16:[[7,2],[6,2]]}
+export function requirements(s,n){
+ return (needs[n]||[]).map(([k,count])=>({label:ranks[k],count,have:s.owned.filter(o=>!o.custom&&o.rank===k).length}))
+}
+
+
 export const skills=[
- ['Lucky Star','Naikkan bobot kartu Rare ke atas.',[400,2200,10500,75000,350000]],
- ['Royalties','Tambah 15% penghasilan semua plot per level.',[300,1900,9900,63000,310000]],
- ['Ekspansi','Buka 1 plot tambahan per level.',[3500,18000,98000,480000]],
+ ['Lucky Star','Naikkan bobot kartu Rare ke atas.',[2500,12500,62500,312500,1562500,7500000,30000000,120000000,480000000,1200000000]],
+ ['Royalties','Tambah 15% penghasilan semua plot per level.',[2500,12500,62500,312500,1562500,7500000,30000000,120000000,480000000,1200000000]],
+ ['Ekspansi','Buka 1 plot tambahan per level.',[3500,18000,98000,480000,750000000]],
  ['Auto Roll','Sekali beli. Atur sendiri rarity yang menghentikan putaran.',[100000]],
- ['Multi Spin','Tambah satu kartu tiap spin, maksimal lima kartu.',[15000,45000,135000,405000]]
+ ['Multi Spin','Tambah satu kartu tiap spin, maksimal enam kartu di Proxy.',[15000,45000,135000,405000,500000000]]
 ]
 export const quests=[
  ['placed',1,2,'Pasang kartu di plot'],
@@ -57,12 +68,15 @@ function periods(s,t){
 }
 
 export function create(now){
- return {at:now,cash:500,offer:null,lastRoll:0,serial:0,owned:[],slots:Array(8).fill(null),skill:[0,0,0,0,0],index:{},indexes:{roll:{},tear:{}},spins:0,day:dayAt(now),progress:{},claimed:[],games:{},stats:{},draws:0}
+ return {ladder:0,at:now,cash:500,offer:null,lastRoll:0,serial:0,owned:[],slots:Array(8).fill(null),skill:[0,0,0,0,0],index:{},indexes:{roll:{},tear:{}},spins:0,day:dayAt(now),progress:{},claimed:[],games:{},stats:{},draws:0}
 }
-export function chances(luck){
+export function chances(luck,pack=false){
+ luck=Math.min(luck,5)+Math.max(luck-5,0)*.15
  const w=[51999,28000,13000,5000,1500,400,90,10,1].map((n,i)=>n*(1+Math.max(0,i-1)*.16*luck))
  const total=w.reduce((a,b)=>a+b,0)
- return w.map(n=>n/total)
+ const probs=w.map(n=>n/total)
+ if(!pack)for(const k of [5,6,7]){probs[0]+=probs[k]*.2;probs[k]*=.8}
+ return probs
 }
 export const cost=c=>Math.ceil(first[c.rank]*1.42**(c.lv-1))
 export function baseRate(c){
@@ -76,9 +90,9 @@ export const cardPrice=c=>c.custom?Math.ceil(c.custom.price*1.25):(roster.find(o
 export function boostAt(cfg,now){
  return cfg?.events?.find(e=>e.startms<=now&&now<e.endms)||{luck:1,income:1}
 }
-export function oddsFor(lv,cfg,now){
+export function oddsFor(lv,cfg,now,pack=false){
  const luck=boostAt(cfg,now).luck
- const basis=chances(lv).map((p,i)=>p*(i<2?1:luck**(.35+(i-2)*.17)))
+ const basis=chances(lv,pack).map((p,i)=>p*(i<2?1:luck**(.35+(i-2)*.17)))
  const extra=(cfg?.cards||[]).filter(o=>o.weight&&o.active)
  const weights=basis.concat(extra.map(o=>o.weight/1000000*luck))
  const sum=weights.reduce((a,b)=>a+b,0)
@@ -92,7 +106,7 @@ function elapsed(start,end,cfg){
 
 
 
-export const rate=(s,c)=>Math.round(baseRate(c)*.85*(1+(c.lv-1)*.3)*(1+s.skill[1]*.15)*100)/100
+export const rate=(s,c)=>Math.round(baseRate(c)*.85*(1+(c.lv-1)*.3)*(1+s.skill[1]*.15)*(1+rankBonus(s.ladder)/100)*100)/100
 export const inSlot=(s,i)=>s.owned.find(c=>c.id===s.slots[i])
 export const totalRate=s=>s.slots.reduce((n,id,i)=>n+(id?rate(s,inSlot(s,i)):0),0)
 export const skillOpen=(s,k)=>k!==2||s.skill[1]>0
@@ -100,7 +114,7 @@ function check(v,t='Aksi tidak tersedia.'){if(!v)throw Error(t)}
 export function update(original,now,cfg){
  const s=structuredClone(original)
  const t=Math.max(now,s.at)
- s.stats??={};s.skill[3]??=0;s.skill[4]??=0;s.spins??=s.draws||0
+ s.ladder??=0;s.stats??={};s.skill[3]??=0;s.skill[4]??=0;s.spins??=s.draws||0
  s.offers??=s.offer?[s.offer]:[]
  if(!s.index){
   s.index={}
@@ -154,7 +168,7 @@ export function act(original,m,now,random,ids,cfg){
   if(won)count(k)
  }
  function pick(pack=false){
-  const {probs,extra}=oddsFor(s.skill[0],pack?{events:cfg?.events}:cfg,s.at)
+  const {probs,extra}=oddsFor(s.skill[0],pack?{events:cfg?.events}:cfg,s.at,pack)
   let x=random(10000000)/10000000,r=0
   while(r<probs.length-1&&x>=probs[r])x-=probs[r++]
   if(r>=ranks.length){const custom=extra[r-ranks.length];return {member:custom.id,custom,rank:custom.rank,lv:1}}
@@ -203,7 +217,14 @@ export function act(original,m,now,random,ids,cfg){
  case 'level':
   check(c&&c.lv<20,'Level maksimal 20.')
   pay(cost(c));c.lv++;count('level');msg='Level '+c.lv+' tercapai.';break
+ case 'promote':{
+  const n=s.ladder+1
+  check(n<=fees.length&&m.target===n,'Cek ulang peringkat tujuan.')
+  check(requirements(s,n).every(r=>r.have>=r.count),'Kartu syarat belum lengkap.')
+  pay(fees[n-1]);s.ladder=n;msg='Peringkat baru · '+rankName(n);break
+ }
  case 'skill':
+  check(Number.isInteger(i)&&i>=0&&i<skills.length&&s.skill[i]<skillCap(s,i),'Batas skill tercapai. Naik rank dulu.')
   check(Number.isInteger(i)&&skills[i]&&skillOpen(s,i))
   check(skills[i][2][s.skill[i]],'Level maksimal.');pay(skills[i][2][s.skill[i]]);s.skill[i]++
   if(i===2)s.slots.push(null)

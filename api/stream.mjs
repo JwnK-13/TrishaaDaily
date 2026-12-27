@@ -296,6 +296,14 @@ async function chatAccess(viewer,eid){
  }
  return ev;
 }
+async function chatPhotos(eid,b){
+ ensure(Array.isArray(b.ids)&&b.ids.length>0&&b.ids.length<=12&&b.ids.every(n=>Number.isSafeInteger(n)&&n>0),'Pesan tidak valid.')
+ const rows=await db('td_chat?select=viewer&event_id=eq.'+eid+'&deleted=is.false&is_admin=is.false&id=in.('+b.ids.join(',')+')')
+ const viewers=[...new Set(rows.map(r=>r.viewer).filter(v=>v&&/^[a-zA-Z0-9_-]+$/.test(v)))]
+ if(!viewers.length)return {photos:{}}
+ const users=await db('td_viewers?select=id,td_photo&td_photo=not.is.null&td_email=not.is.null&td_email=neq.&id=in.('+viewers.join(',')+')')
+ return {photos:Object.fromEntries(users.map(u=>[uid(u.id),u.td_photo]))}
+}
 async function chatFetch(eid,b,admin){
  const after=Number.isInteger(b.after)&&b.after>0?b.after:0,floor=Number.isInteger(b.floor)&&b.floor>0?b.floor:0;
  const sel='&select=id,viewer,username,is_admin,body,deleted,created_at',hide=admin?'':'&deleted=is.false';
@@ -587,6 +595,7 @@ async function run(req,res){
    const active=new Set(replays.map(r=>r.event_id));
    return {events:events.map(e=>({...e,replayActive:e.state==='ended'&&active.has(e.id)})),channel:settings[0]?.channel||''}
   }
+  if(a==='admin.chat.photos')return chatPhotos(id(b.event),b);
   if(a==='admin.chat.list'){
    const eid=id(b.event);
    const [data,tos,rl]=await Promise.all([chatFetch(eid,b,true),db('td_timeouts?until=gt.'+enc(iso())+'&select=until,td_viewers(username)&limit=100'),db('td_roles?select=kind,label,color,td_viewers(username)&limit=200')]);
@@ -756,7 +765,7 @@ async function run(req,res){
   return monitor({...v,op:'visit',page,title:String(b.title||'').replace(/[\u0000-\u001f]/g,'').slice(0,100)})
  }
  if(['profile.get','profile.save','profile.code'].includes(a))return viewerProfile(a,b,s,limit);
- if(s&&(download||['watch','redeem','chat.list','chat.send'].includes(a)))ensure(s.td_viewers.td_email,'Lengkapi email di Profil dulu untuk mengakses acara.',428);
+ if(s&&(download||['watch','redeem','chat.list','chat.send','chat.photos'].includes(a)))ensure(s.td_viewers.td_email,'Lengkapi email di Profil dulu untuk mengakses acara.',428);
  if(a==='watch'&&old&&!s)ensure(false,'Sesi telah diputus. Silakan masuk kembali.',401);
  if(download||a==='redeem'||a==='chat.send'){
   const v=visitor(req,res,s,old,ip);
@@ -800,10 +809,11 @@ async function run(req,res){
   return {ok:true}
  }
 
- if(a==='chat.list'||a==='chat.send'){
+ if(a==='chat.list'||a==='chat.send'||a==='chat.photos'){
   const eid=id(b.event);
   ensure(viewer,'Silakan masuk lagi.',401);
   const ev=await chatAccess(viewer,eid);
+  if(a==='chat.photos')return chatPhotos(eid,b);
   if(a==='chat.list'){
    const [data,[to]]=await Promise.all([chatFetch(eid,b,false),db('td_timeouts?viewer=eq.'+viewer+'&until=gt.'+enc(iso())+'&select=until&limit=1')]);
    return {...data,me:{to:to?.until||null,n:s.td_viewers.username},ended:ev.state==='ended'};

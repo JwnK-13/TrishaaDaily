@@ -38,9 +38,9 @@ publish('assets')
 for(const f of paths){
  if(!f.endsWith('.html')||f==='index.html')continue
  const path=join(out,f)
- const html=readFileSync(path,'utf8').replace(/\/piko\.mjs(?:\?v=avatar1)?"/g,'/piko.mjs?v=cinema2"').replace('/profil.js','/profil.js?v=cinema2')
+ const html=readFileSync(path,'utf8').replace(/chat(-admin)?\.js\?v=\d+/g,'chat$1.js?v=rank3').replace(/\/piko\.mjs(?:\?v=avatar1)?"/g,'/piko.mjs?v=rank4"').replace('/profil.js','/profil.js?v=rank3')
  if(!/<title/i.test(html))continue
- writeFileSync(path,html.replace(/<title/i,'<link rel="stylesheet" href="/styles-tags.css?v=cinema2"><script defer src="/avatar-nav.js?v=1"></script><title'))
+ writeFileSync(path,html.replace(/<title/i,'<link rel="stylesheet" href="/styles-tags.css?v=rank3"><script defer src="/avatar-nav.js?v=1"></script><title'))
 }
 for(const file of paths){
  if(!file.endsWith('.html')||/^admin[\\/]/.test(file)||privateFiles.has(file))continue

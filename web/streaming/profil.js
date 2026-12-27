@@ -15,6 +15,14 @@ function avatar(url){
 function recovery(until){
  by('active').textContent=Date.parse(until)>Date.now()?'Kode aktif sampai '+new Date(until).toLocaleDateString('id-ID')+'.':'Belum ada kode aktif. Buat kode sebelum lupa password.'
 }
+function addRank(n){
+  by('myRank')?.remove()
+  if(!n||n>18)return
+  const i=Math.floor((n-1)/3),tag=document.createElement('span'),icon=document.createElement('i')
+  tag.id='myRank';tag.className='tdRank tier'+i;icon.textContent=['◆','♛','✧','♨','◈','✵'][i]
+  tag.append(icon,['Silver','Gold','Nebula','Vortex','Proxy','Master'][i]+' '+(1+(n-1)%3))
+  by('name').after(tag)
+}
 async function init(){
  if(location.hash==='#lupa'){by('forgot').hidden=false;say('');return}
  user=await request('profile.get');
@@ -24,9 +32,16 @@ async function init(){
  by('email').value=user.td_email||'';by('oshi').value=user.td_oshi||'';
  say(user.td_email?'':'Isi email untuk mengaktifkan akses acara dan tiket.');recovery(user.td_recovery_until);
  if(!user.td_recovery_until)by('safe').open=true;
+ if(!game){
+  try{
+   const player=await request('me',{},'piko')
+   if(player.name===user.username)addRank(player.u?.games?.studio?.state?.ladder)
+  }catch{}
+ }
  if(game){
   const {u,name}=await request('me',{},'piko').catch(()=>({}));if(!u||name!==user.username)return;
 
+  addRank(u.games?.studio?.state?.ladder)
   const {roles}=await request('myTags',{account:name},'piko').catch(()=>({roles:[]}))
   if(roles.length){
    const strip=document.createElement('div')

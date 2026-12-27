@@ -36,10 +36,42 @@ function retag(li){
  const t=tagEl(roles[li.dataset.u]);if(t)li.querySelector('.nm').before(t);
  li.classList.toggle('own',li.dataset.u==='admin'||roles[li.dataset.u]?.k==='owner');
 }
+const pics=new Map(),waiting=new Map()
+let photoTimer
+function applyPic(el,photo){
+ if(!photo?.startsWith('data:image/jpeg;base64,'))return
+ const img=document.createElement('img');img.alt=''
+ img.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover;display:block'
+ img.onload=()=>el.replaceChildren(img);img.src=photo
+}
+function loadPic(m,el){
+ if(!m.u||m.u==='admin'||m.x)return
+ const old=pics.get(m.u)
+ if(old&&old.until>Date.now())return applyPic(el,old.url)
+ if(!waiting.has(m.u))waiting.set(m.u,{id:m.id,nodes:[]})
+ waiting.get(m.u).nodes.push(el)
+ if(!photoTimer)photoTimer=setTimeout(fetchPics,60)
+}
+async function fetchPics(){
+ const batch=Array.from(waiting).slice(0,12)
+ for(const [key] of batch)waiting.delete(key)
+ try{
+  const {photos}=await api('chat.photos',{event:EID,ids:batch.map(([,v])=>v.id)})
+  for(const [key,{nodes}] of batch){
+   const url=photos[key]
+   if(pics.size>150)pics.delete(pics.keys().next().value)
+   pics.set(key,{url,until:Date.now()+90000})
+   nodes.forEach(el=>applyPic(el,url))
+  }
+ }catch{}finally{photoTimer=waiting.size?setTimeout(fetchPics,80):null}
+}
+
+
 function row(m){
  const li=el('li');li.dataset.id=m.id;li.dataset.u=m.u;
  if(m.n===me)li.classList.add('mine');
  const h=hue(m.n),av=el('div','av',(m.n[0]||'?').toUpperCase());av.style.background=`hsl(${h} 75% 91%)`;av.style.color=`hsl(${h} 50% 32%)`;
+ loadPic(m,av);
  const body=el('div'),nm=el('b','nm',m.n),tx=el('span','tx',m.t),tm=el('span','tm',clock(m.at));
  body.append(nm,tx,tm);li.append(av,body);retag(li);return li;
 }

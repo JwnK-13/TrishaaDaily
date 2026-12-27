@@ -208,6 +208,12 @@ async function run(req){
 
  if(a!=='me')check(b.account===name,'Akun berubah. Muat ulang halaman.',401)
 
+ if(a==='bulletins'){
+  const from=Number.isSafeInteger(b.after)&&b.after>=0?b.after:0
+  const q='p5_news?select=id,kind,msg&until_at=gt.'+encodeURIComponent(new Date().toISOString())
+  const [items,[admin]]=await Promise.all([db(q+'&kind=eq.roll&id=gt.'+from+'&order=id.asc&limit=100'),db(q+'&kind=eq.admin&order=id.desc&limit=1')])
+  return {items,admin:admin||null}
+ }
  if(a==='pulse')return rpc('pulse',{v,after:Number.isSafeInteger(b.after)?b.after:0})
 
  if(a==='join')return act('join')
@@ -306,12 +312,14 @@ async function run(req){
 
   const data={rev:rev+1,state:r.state}
 
-  const c=r.state.offers.reduce((a,c)=>!a||c.rank>a.rank?c:a,null)
+  const drawn=move.op==='roll'?r.frames.flat():[]
+  const c=drawn.reduce((a,c)=>!a||c.rank>a.rank?c:a,null)
 
   const ultraCount=r.state.offers.filter(o=>o.rank===8).length
   const msg=move.op==='roll'&&c?.rank===8?'✦ ULTRA ✦ @'+name+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name||'Prismatic')+(ultraCount>1?' + '+(ultraCount-1)+' Ultra lainnya':''):move.op==='roll'&&c?.rank>=5?name+' baru saja mendapatkan '+(c.custom?.label||['Mythic','Secret','SS','Ultra'][c.rank-5])+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name)+'!':null
 
-  const payload={v,game:'studio',rev,data,award:r.award,msg}
+  const more=drawn.filter(o=>o!==c&&o.rank>=5&&o.rank<8)
+  const payload={v,game:'studio',rev,data,award:r.award,msg:msg&&more.length?msg+' · '+more.map(o=>o.custom?.name||roster.find(x=>x.id===o.member)?.name||'Kartu langka').join(', '):msg}
   let added
   try{({added}=await rpc('studio',payload))}
   catch(e){
@@ -321,6 +329,7 @@ async function run(req){
    ;({added}=await rpc('studio',{...payload,award:0}))
   }
 
+  if(move.op==='promote')cache=null
   if(move.op==='roll'&&b.compact===true&&old?.state?.indexes&&old.state.day===r.state.day){
    const {at,offers,lastRoll,draws,spins,stats,progress,weekly,hourly,owned}=r.state
    return {delta:{at,offers,offer:offers[0],lastRoll,draws,spins,stats,progress,weekly,hourly:hourly||null},banks:owned.map(c=>c.bank),frames:r.frames.slice(0,-1),rev:data.rev,now}
@@ -443,16 +452,16 @@ async function roleDesk(b){
 }
 async function playerCards(users,name){
  check(Array.isArray(users)&&users.length>0&&users.length<=8&&users.every(s=>typeof s==='string'&&/^[a-z0-9_]{3,24}$/.test(s)))
- const eligible=new Set(Object.values((await leaderboard(name)).result).flat().map(r=>r.user))
+ const eligible=new Map(Object.values((await leaderboard(name)).result).flat().map(r=>[r.user,r.ladder]))
  const names=users.filter(n=>eligible.has(n))
  if(!names.length)return {items:[]}
  const [items,tags]=await Promise.all([db('td_viewers?select=username,td_photo,td_oshi,piko_tags&username=in.('+names.join(',')+')'),tagList()])
- return {items:items.map(r=>({username:r.username,photo:r.td_photo,oshi:r.td_oshi,roles:tags.filter(t=>r.piko_tags?.includes(t.id))}))}
+ return {items:items.map(r=>({username:r.username,ladder:eligible.get(r.username),photo:r.td_photo,oshi:r.td_oshi,roles:tags.filter(t=>r.piko_tags?.includes(t.id))}))}
 }
 
 
 async function boardRows(){
- const rows=await allRows('piko_players?select=v,cash:games->studio->state->cash,spins:games->studio->state->spins,draws:games->studio->state->draws,stats:games->studio->state->stats,owned:games->studio->state->owned&order=v.asc')
+ const rows=await allRows('piko_players?select=v,ladder:games->studio->state->ladder,cash:games->studio->state->cash,spins:games->studio->state->spins,draws:games->studio->state->draws,stats:games->studio->state->stats,owned:games->studio->state->owned&order=v.asc')
  const names=new Map()
  const keys=rows.map(x=>x.v).filter(x=>/^[a-zA-Z0-9_-]+$/.test(x))
  for(let i=0;i<keys.length;i+=80){
@@ -461,7 +470,7 @@ async function boardRows(){
  }
  return rows.filter(o=>names.has(o.v)).map(o=>{
   const best=(o.owned||[]).filter(c=>!c.custom&&ids.includes(c.member)).sort((a,b)=>b.rank-a.rank||b.lv-a.lv||baseRate(b)-baseRate(a))[0]
-  return {user:names.get(o.v),cash:o.cash||0,spins:o.spins??o.draws??0,tear:o.stats?.tear||0,puzzle:o.stats?.puzzle||0,guess:o.stats?.guess||0,
+  return {user:names.get(o.v),ladder:o.ladder||0,cash:o.cash||0,spins:o.spins??o.draws??0,tear:o.stats?.tear||0,puzzle:o.stats?.puzzle||0,guess:o.stats?.guess||0,
    best:best?(best.rank+1)*10000000+best.lv*100000+baseRate(best):0,card:best?{rank:best.rank,member:best.member,lv:best.lv}:null}
  })
 }
@@ -471,9 +480,9 @@ async function leaderboard(name){
   await loading
  }
  const result={}
- for(const key of ['cash','spins','best','guess','puzzle','tear']){
+ for(const key of ['cash','ladder','spins','best','guess','puzzle','tear']){
   const list=cache.rows.filter(o=>o[key]>0).sort((a,b)=>b[key]-a[key]||a.user.localeCompare(b.user))
-  result[key]=list.map((r,i)=>({pos:i+1,user:r.user,value:key==='best'?r.card:r[key]})).filter(r=>r.pos<=50||r.user===name)
+  result[key]=list.map((r,i)=>({pos:i+1,user:r.user,ladder:r.ladder,value:key==='best'?r.card:r[key]})).filter(r=>r.pos<=50||r.user===name)
  }
  return {result,at:cache.at}
 }
