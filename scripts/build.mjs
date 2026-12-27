@@ -38,7 +38,7 @@ if (existsSync(join(root,'assets'))) publish('assets')
 else console.warn('Folder assets tidak disertakan dalam arsip sumber; gunakan folder assets produksi milikmu.')
 // Only the API uses the full promotion rules. Never send their tables to the player.
 const rollPath=join(out,'roll-engine.mjs')
-const publicRoll=readFileSync(rollPath,'utf8')
+const publicRoll=readFileSync(rollPath,'utf8').replace(/\r\n/g,'\n')
  .replace(/^export const fees=.*$/m,'export const fees=[]')
  .replace(/^export const needs=.*$/m,'export const needs={}')
  // Keep promotion requirements and card-consumption rules exclusively in the API source.
@@ -51,7 +51,7 @@ writeFileSync(rollPath,publicRoll)
 for(const f of paths){
  if(!f.endsWith('.html')||f==='index.html')continue
  const path=join(out,f)
- const html=readFileSync(path,'utf8').replace(/chat(-admin)?\.js\?v=\d+/g,'chat$1.js?v=rank3').replace(/\/piko\.mjs(?:\?v=[^\"]*)?"/g,'/piko.mjs?v=ayo-community1"').replace(/\/piko\.css(?:\?v=[^\"]*)?"/g,'/piko.css?v=ayo-community1"').replace('/profil.js','/profil.js?v=rank3')
+ const html=readFileSync(path,'utf8').replace(/chat(-admin)?\.js\?v=\d+/g,'chat$1.js?v=rank3').replace(/\/piko\.mjs(?:\?v=[^\"]*)?"/g,'/piko.mjs?v=festival2"').replace(/\/piko\.css(?:\?v=[^\"]*)?"/g,'/piko.css?v=festival2"').replace('/profil.js','/profil.js?v=rank3')
  if(!/<title/i.test(html))continue
  writeFileSync(path,html.replace(/<title/i,'<link rel="stylesheet" href="/styles-tags.css?v=omnyx1"><script defer src="/avatar-nav.js?v=1"></script><title'))
 }

@@ -194,7 +194,7 @@ export function act(original,m,now,random,ids,cfg){
   check(list.length,'Rarity ini belum tersedia.')
   return {rank:r,member:list[random(list.length)].id,lv:1}
  }
- const index=(id,bucket)=>{const a=s.indexes[bucket];a[id]=(a[id]||0)+1}
+ const index=(id,bucket)=>{const a=s.indexes[bucket];if(!a[id]&&ids.includes(id)){s.discoveryOrder??={};(s.discoveryOrder[bucket]??=[]).push(id)}a[id]=(a[id]||0)+1}
  switch(m.op){
  case 'resume':break
  case 'roll':{

@@ -45,7 +45,7 @@ async function manage(b){
   cache=null
   return {affected:result.affected}
  }
- if(['directory','newTag','setTags','playerDetail'].includes(op))return roleDesk(b)
+ if(['directory','newTag','setTags','playerDetail','visibility'].includes(op))return roleDesk(b)
  if(op==='storeList'){
   const [events,replays,offers]=await Promise.all(['td_events?select=id,title,state,free,starts&order=starts.asc,id','td_event_replays?select=event_id&active=eq.true&order=event_id','piko_store?select=event,cost,stock,active&order=event'].map(allRows))
   const active=new Set(replays.map(x=>x.event_id)),byId=new Map(offers.map(x=>[x.event,x]))
@@ -138,6 +138,7 @@ async function manage(b){
    if(custom)card.custom={id:meta.id,name:meta.name,label:meta.label,border:meta.border||'rarity',income:meta.income,price:meta.price}
    state.owned.push(card)
    if(!custom){
+    if(!state.indexes.roll[meta.id]){state.discoveryOrder??={};(state.discoveryOrder.roll??=[]).push(meta.id)}
     state.indexes.roll[meta.id]=(Number(state.indexes.roll[meta.id])||0)+1
     state.index[meta.id]=(Number(state.index[meta.id])||0)+1
    }
@@ -253,7 +254,7 @@ async function syncAchievements(viewer,state){
   ['mythic-hunter',hasRank(5)],
   ['secret-hunter',hasRank(6)],
   ['ss-hunter',hasRank(8)],
-  ['ayo-collector',ayoIds.length>0&&ayoIds.every(discovered)],
+
   ['omnyx',state.ladder===22]
  ]
  try{
@@ -306,9 +307,17 @@ async function decorateProfiles(viewers){
   roles:tags.filter(t=>(x.piko_tags||[]).includes(t.id))
  }]))
 }
+async function rewardFor(v){
+ const [row]=await db('piko_ayo_rewards?viewer=eq.'+q(v)+'&select=claimed_at,used_at,show_id,show_title')
+ return row||null
+}
 async function chatList(viewer){
- const rows=(await db('piko_chat_messages?deleted=is.false&select=id,viewer,body,created_at&order=created_at.desc&limit=80')).reverse()
- const profiles=await decorateProfiles(rows.map(x=>x.viewer))
+ const rows=(await db('piko_chat_messages?deleted=is.false&select=id,viewer,body,created_at,reply_to&order=id.desc&limit=80')).reverse()
+ const refs=[...new Set(rows.map(x=>x.reply_to).filter(Number.isSafeInteger))]
+ const parents=refs.length?await db('piko_chat_messages?deleted=is.false&select=id,body,viewer&id=in.('+refs.join(',')+')'):[]
+ const profiles=await decorateProfiles([...rows,...parents].map(x=>x.viewer))
+ const quotes=new Map(parents.map(x=>[x.id,{id:x.id,body:x.body.slice(0,120),username:profiles.get(String(x.viewer))?.username||'Pemain'}]))
+ for(const x of rows)x.quote=quotes.get(x.reply_to)||null
  return {items:rows.map(x=>({...x,...(profiles.get(String(x.viewer))||{username:'Pemain',photo:'',roles:[],title:null})})),self:viewer}
 }
 async function showcaseList(viewer,offset=0){
@@ -343,8 +352,9 @@ async function showcaseList(viewer,offset=0){
  }
  return {items,more:chosen.length===24}
 }
-async function cardNewsList(){
- const rows=await db('piko_card_news?select=id,viewer,member,rank,custom,created_at&order=id.desc&limit=100')
+async function cardNewsList(latest){
+ const rows=await db('piko_card_news?select=id,viewer,member,rank,custom,created_at&order=id.desc&limit=25')
+ if(latest&&rows[0]?.id===latest)return {unchanged:true}
  const profiles=await decorateProfiles(rows.map(x=>x.viewer))
  return {items:rows.map(x=>({...x,...(profiles.get(String(x.viewer))||{username:'Pemain',photo:'',roles:[],title:null})}))}
 }
@@ -426,7 +436,8 @@ async function run(req){
   const from=Number.isSafeInteger(b.after)&&b.after>=0?b.after:0
   const q='p5_news?select=id,kind,msg&until_at=gt.'+encodeURIComponent(new Date().toISOString())
   const [items,[admin]]=await Promise.all([db(q+'&kind=eq.roll&id=gt.'+from+'&order=id.asc&limit=100'),db(q+'&kind=eq.admin&order=id.desc&limit=1')])
-  return {items,admin:admin||null}
+  const winners=await db('piko_ayo_rewards?select=claimed_at,td_viewers(username)&claimed_at=gt.'+encodeURIComponent(new Date(Date.now()-30000).toISOString())+'&order=claimed_at.asc&limit=50').catch(()=>[])
+  return {items,admin:admin||null,winners:winners.map(x=>({at:x.claimed_at,name:x.td_viewers?.username}))}
  }
  if(a==='pulse'){
   const [result,bonus]=await Promise.all([rpc('pulse',{v,after:Number.isSafeInteger(b.after)?b.after:0}),privateLuck(v).catch(()=>undefined)])
@@ -444,6 +455,19 @@ async function run(req){
   const [member]=await db('piko_players?select=v&v=eq.'+encodeURIComponent(v))
   check(member,'Aktifkan profil dulu.')
   return playerCards(b.users,name)
+ }
+ if(a==='cardNews')return cardNewsList(b.latest)
+ if(a==='ayoClaim'||a==='ayoRedeem'){
+  const redeem=a==='ayoRedeem'
+  if(redeem)check(uuid.test(String(b.event)))
+  const result=redeem?await db('rpc/piko_ayo_redeem',{p_viewer:v,p_event:b.event,p_digest:hash(randomBytes(32))}):await db('rpc/piko_ayo_claim',{p_viewer:v,p_cards:ayoIds})
+  check(!result.error,result.error,400)
+  return result
+ }
+ if(a==='ayoStatus'){
+  const [reward,[row]]=await Promise.all([rewardFor(v),db('piko_players?v=eq.'+q(v)+'&select=state:games->studio->state')])
+  const st=row?.state,roll=st?.indexes?.roll||st?.index||{},tear=st?.indexes?.tear||{}
+  return {reward,found:ayoIds.filter(id=>roll[id]>0||tear[id]>0)}
  }
  const fields=(a==='studio'||a==='rankQuote')?'studio:games->studio':a==='shop'?'balance':'games,balance,earned,day_key,today'
  const [[u],studioCfg,personal]=await Promise.all([db('piko_players?v=eq.'+encodeURIComponent(v)+'&select='+fields),a==='studio'?rpc('config'):null,a==='studio'&&b.move?.op==='roll'?privateLuck(v):null])
@@ -466,11 +490,11 @@ async function run(req){
   return {target,rev:u.studio?.rev||0,fee:fees[target-1],cash:st.cash,req:requirements(st,target),consume}
  }
  if(a==='shop'){
-  const [events,sale,claims,configured]=await Promise.all([
-   allRows('td_events?select=id,title,state,starts,free&state=in.(scheduled,live)&order=starts.asc,id'),
+  const [events,sale,claims,configured,reward]=await Promise.all([
+   allRows('td_events?select=id,title,state,starts,free,cover_path&state=in.(scheduled,live)&order=starts.asc,id'),
    db('rpc/piko_shop',{p_v:v}),
    db('piko_claims?v=eq.'+encodeURIComponent(v)+'&select=title,event,cost,at_time&order=at_time.desc&limit=50'),
-   allRows('piko_store?select=event,active&order=event')
+   allRows('piko_store?select=event,active&order=event'),rewardFor(v)
   ])
   const offers=new Map(sale.map(t=>[t.id,t])),known=new Set(configured.map(x=>x.event))
   const items=[]
@@ -481,7 +505,16 @@ async function run(req){
    else if(!known.has(e.id))items.push({...e,mode:'pending'})
   }
   for(const t of offers.values())items.push({...t,state:'replay',mode:'sale'})
-  return {items,claims,balance:u.balance}
+  const replayIds=items.filter(x=>x.state==='replay').map(x=>x.id)
+  const posters=new Map()
+  for(let i=0;i<replayIds.length;i+=60){
+   for(const row of await db('td_events?select=id,cover_path&id=in.('+replayIds.slice(i,i+60).join(',')+')'))posters.set(row.id,row.cover_path)
+  }
+  for(const x of items){
+   const path=x.cover_path||posters.get(x.id)
+   x.cover=path?E.SUPABASE_URL.replace(/\/$/,'')+'/storage/v1/object/public/photos/'+path:null
+  }
+  return {items,claims,balance:u.balance,reward}
  }
  if(a==='buy'){
   const [profile]=await db('td_viewers?id=eq.'+encodeURIComponent(v)+'&select=td_email')
@@ -530,11 +563,16 @@ async function run(req){
   const since=new Date(Date.now()-10000).toISOString()
   const recent=await db('piko_chat_messages?viewer=eq.'+q(String(v))+'&created_at=gte.'+q(since)+'&select=id&limit=5')
   check(recent.length<4,'Tunggu sebentar sebelum mengirim pesan lagi.',429)
-  await db('piko_chat_messages',{viewer:v,body},'POST')
+  const reply_to=b.replyTo??null
+  if(reply_to!==null){
+   check(Number.isSafeInteger(reply_to)&&reply_to>0)
+   check((await db('piko_chat_messages?select=id&deleted=is.false&id=eq.'+reply_to)).length,'Pesan asal sudah tidak tersedia.')
+  }
+  await db('piko_chat_messages',{viewer:v,body,reply_to},'POST')
   await syncAchievements(v,u.games?.studio?.state).catch(()=>{})
   return {ok:true}
  }
- if(a==='cardNews')return cardNewsList()
+
  if(a==='config'){
   const [config,personal]=await Promise.all([rpc('config'),privateLuck(v).catch(()=>undefined)])
   return {...config,personal}
@@ -708,6 +746,13 @@ async function roleDesk(b){
  }
  check(uuid.test(String(b.person)))
  const path='td_viewers?td_uid=eq.'+b.person
+ if(op==='visibility'){
+  check(typeof b.hidden==='boolean')
+  const rows=await db(path+'&select=td_uid',{piko_hidden:b.hidden},'PATCH')
+  check(rows.length===1,'Profil tidak ditemukan.',404)
+  cache=null
+  return {ok:true}
+ }
  if(op==='setTags'){
   const tags=await tagList()
   check(Array.isArray(b.tags)&&b.tags.every(id=>tags.some(t=>t.id===id))&&Number.isSafeInteger(b.version)&&b.version>=0,'Pilihan role tidak valid.')
@@ -715,7 +760,7 @@ async function roleDesk(b){
   check(rows.length===1,'Profil berubah. Buka ulang sebelum menyimpan.',409)
   return {ok:true}
  }
- const [row]=await db(path+'&select=id,td_photo,'+tagFields)
+ const [row]=await db(path+'&select=id,td_photo,piko_hidden,'+tagFields)
  check(row,'Akun tidak ditemukan.',404)
  const {id,...account}=row,filter='&v=eq.'+encodeURIComponent(id)
  const [[game],claims,tags]=await Promise.all([db('piko_players?select=games,balance,earned,day_key,today'+filter),allRows('piko_claims?select=title,event,cost,at_time'+filter+'&order=at_time.desc,event.asc'),tagList()])
@@ -756,9 +801,10 @@ async function leaderboard(name){
   loading??=boardRows().then(rows=>cache={rows,at:Date.now()}).finally(()=>loading=null)
   await loading
  }
+ const hidden=new Set((await allRows('td_viewers?select=username&piko_hidden=is.true&order=username.asc')).map(x=>x.username))
  const result={}
  for(const key of ['cash','ladder','spins','best','guess','puzzle','tear']){
-  const list=cache.rows.filter(o=>o[key]>0).sort((a,b)=>b[key]-a[key]||a.user.localeCompare(b.user))
+  const list=cache.rows.filter(o=>!hidden.has(o.user)&&o[key]>0).sort((a,b)=>b[key]-a[key]||a.user.localeCompare(b.user))
   result[key]=list.map((r,i)=>({pos:i+1,user:r.user,ladder:r.ladder,title:r.title,value:key==='best'?r.card:r[key]})).filter(r=>r.pos<=50||r.user===name)
  }
  return {result,at:cache.at}

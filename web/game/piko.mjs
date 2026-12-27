@@ -1,5 +1,5 @@
 import {inStrike,outer,tileID,region,entrance,tierName,migrate,heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,objective,camps,stones,altars,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
-import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=private-luck1'
+import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=festival2'
 import {roster,pool,ids,ayoIds} from './collection.mjs?v=ayo-community1'
 const embedded={}
 const coverURL='oshitalk-cover.jpg'
@@ -98,7 +98,8 @@ function inBook(id){
  return idx[id]||0
 }
 function shelf(){
- const list=pool.filter(o=>tier<0||tier===o.rank)
+ const order=new Map((s.discoveryOrder?.[book]||[]).map((id,i)=>[id,i]))
+ const list=pool.filter(o=>tier<0||tier===o.rank).sort((a,b)=>a.rank-b.rank||Number(!inBook(a.id))-Number(!inBook(b.id))||(order.get(a.id)??-1)-(order.get(b.id)??-1))
  const books={roll:'OshiRoll',tear:'Brewek'}
  if(Object.keys(s.indexes?.legacy||{}).length)books.legacy='Arsip lama'
  return `<div class="line linehead"><div><h2>Indeks kartu</h2><p>${pool.filter(o=>inBook(o.id)).length} dari ${pool.length} kartu · ${book==='roll'?'Beli kartu melalui Roll':book==='tear'?'Buka paket di Brewek':'Temuan lama yang asalnya tidak tercatat'}</p></div><a class="muted" href="/brewek">Brewek ↗</a></div>
@@ -122,9 +123,9 @@ function gameLogo(key){
  return `<svg viewBox="0 0 64 64" aria-hidden="true" class="gameLogo"><defs><linearGradient id="g${key}" x2="1" y2="1"><stop stop-color="#f8c6e0"/><stop offset="1" stop-color="#8e77df"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="18" fill="url(#g${key})" opacity=".24"/><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${paths[key]}</g></svg>`
 }
 function ayoEvent(){
- const found=ayoIds.filter(id=>(s.indexes?.roll?.[id]||s.index?.[id]||s.indexes?.tear?.[id]||0)>0).length
+ const found=ayoIds.filter(id=>((s.indexes?.roll||s.index||{})[id]||s.indexes?.tear?.[id]||0)>0).length
  const done=found===ayoIds.length
- return `<a class="ayoEvent ${done?'complete':''}" href="/roll#ayo-event"><div><small>EVENT KOLEKSI · SERIES 02</small><h2>Ayo Senyumlah Collection</h2><p>${done?'Koleksi lengkap! Hadiah title dan achievement telah terbuka.':'Lengkapi semua kartu Ayo Senyumlah untuk membuka title Collector dan achievement eksklusif.'}</p><div class="eventMeter"><i style="width:${found/Math.max(1,ayoIds.length)*100}%"></i></div><small>${found} / ${ayoIds.length} kartu ditemukan</small></div><div class="eventSeal"><b>✦</b><span>${done?'COLLECTOR':'COLLECT'}</span></div></a>`
+ return `<a class="ayoEvent ${done?'complete':''}" href="/ayo-senyumlah"><div><small>EVENT KOLEKSI · SERIES 02</small><h2>Ayo Senyumlah Collection</h2><p>${done?'Koleksi lengkap! Lihat hadiahmu di halaman event.':'Lengkapi semua kartu Ayo Senyumlah untuk meraih title, achievement, dan satu tiket show.'}</p><div class="eventMeter"><i style="width:${found/Math.max(1,ayoIds.length)*100}%"></i></div><small>${found} / ${ayoIds.length} kartu ditemukan</small></div><div class="eventSeal"><b>✦</b><span>${done?'COLLECTOR':'COLLECT'}</span></div></a>`
 }
 function lobby(){
  const u=me.u
@@ -254,6 +255,14 @@ function roleDirectory(desk,call){
    '<section class="box stack"><h3>Role Piko</h3><small>Centang beberapa tag. Lepas centang untuk mencabut. Tag tampil di leaderboard dan tidak memberi akses admin.</small><div id="tagChoices" class="tdFlex"></div><div class="tdFlex"><button id="saveTags">Simpan role</button><button class="muted" id="clearTags">Kosongkan pilihan</button></div>'+
    '<form id="makeTag" class="tdFlex"><input name="label" placeholder="Nama role baru" aria-label="Nama role" maxlength="28" required><input type="color" value="#7550cd" name="color" aria-label="Warna role"><button class="muted">Buat role</button></form></section>'+
    (g?'<h3>Statistik game</h3><div class="tdPeople">'+Object.entries(metrics).map(([k,v])=>'<div class="box"><small>'+k+'</small><h3>'+money(v||0)+'</h3></div>').join('')+'</div>':'<p>Belum mengaktifkan Piko.</p>')+'<div id="rawP"></div>'
+  const toggle=document.createElement('button')
+  toggle.className='muted'
+  toggle.textContent=a.piko_hidden?'Tampilkan lagi di leaderboard':'Sembunyikan dari leaderboard'
+  toggle.onclick=()=>task(async()=>{
+   if(!confirm(toggle.textContent+' · @'+a.username+'? Skor dan rank tetap tersimpan.'))return
+   await call('visibility',{person:a.td_uid,hidden:!a.piko_hidden});await detail();notice('Tampilan leaderboard diperbarui.')
+  })
+  desk.querySelector('.tdBio').append(toggle)
   if(s.ladder){
    const reset=document.createElement('button')
    reset.className='orResetButton';reset.type='button';reset.textContent='Reset rank @'+a.username
@@ -327,6 +336,16 @@ async function board(){
   hydrate();$('refreshBoard').onclick=async()=>{try{Object.assign(b,await api('board'));profiles.clear();render()}catch(e){notice(e.message)}}
  }
  render()
+ let loadingBoard=false
+ const monitor=setInterval(async()=>{
+  if(loadingBoard||document.hidden||document.querySelector('dialog[open]'))return
+  loadingBoard=true
+  try{
+   const next=await api('board')
+   if(JSON.stringify(next.result)!==JSON.stringify(b.result)){Object.assign(b,next);render()}
+  }catch{}finally{loadingBoard=false}
+ },15000)
+ window.addEventListener('pagehide',()=>clearInterval(monitor),{once:true})
 }
 
 
@@ -362,11 +381,28 @@ function plots(){
  return `<button class="slot ${id?'full':''}" data-do="${c?'open':'vacant'}" data-num="${id||i}"><span class="slotname">PLOT ${String(i+1).padStart(2,'0')}</span>${c?artCard(c)+`<b>${coin} <span data-bank="${c.id}"></span></b><small>Lv.${c.lv} · +${money(liveRate(s,c))}/dtk</small>`:'<span class="plus">＋</span><small>Pasang kartu</small>'}</button>`
  }).join('')}</div><p class="tip">Koin terus menumpuk saat kamu pergi. Kartu di koleksi berhenti menghasilkan. Sisa koin lama tetap bisa diklaim.</p>`
 }
+let albumFilter='',albumQuery=''
+function filterAlbum(){
+ let total=0
+ for(const el of main.querySelectorAll('[data-find]')){
+  const ok=(!albumFilter||el.dataset.rarity===albumFilter)&&el.dataset.find.includes(albumQuery.trim().toLowerCase())
+  el.hidden=!ok
+  if(ok)total++
+ }
+ if($('albumCount'))$('albumCount').textContent=total?total+' kartu':'Tidak ada kartu yang cocok.'
+}
+document.getElementById('main').addEventListener('input',e=>{
+ if(e.target.id==='findCard')albumQuery=e.target.value
+ else if(e.target.id==='rarePick')albumFilter=e.target.value
+ else return
+ filterAlbum()
+})
 function album(){
  if(catalog&&fixedSet)return shelf()
 
  return `<div class="line linehead"><div><h2>${focusSlot===null?'Koleksi':'Pilih kartu untuk plot '+(focusSlot+1)}</h2><p>${s.owned.length} / 200 kartu · ${new Set(s.owned.map(o=>o.member)).size} potret berbeda</p></div><div class="book">${fixedSet?'<button data-do="shelf">Indeks kartu</button>':''}<button class="muted" data-do="draw">Roll gratis</button></div></div>
- <div class="plots">${[...s.owned].reverse().map(c=>`<button class="slot full" data-do="open" data-num="${c.id}">${artCard(c)}<b>Lv.${c.lv} · +${money(liveRate(s,c))}/dtk</b><small>${s.slots.includes(c.id)?'Plot '+(s.slots.indexOf(c.id)+1):'Cadangan'}</small></button>`).join('')}</div>
+ <div class="albumTools"><input type="search" id="findCard" aria-label="Cari kartu" value="${esc(albumQuery)}" placeholder="Cari nama atau seri kartu"><select id="rarePick" aria-label="Filter rarity"><option value="">Semua rarity</option>${ranks.map((v,i)=>`<option value="${i}" ${String(i)===albumFilter?'selected':''}>${esc(v)}</option>`).join('')}</select><small id="albumCount"></small></div>
+ <div class="plots">${[...s.owned].sort((a,b)=>a.rank-b.rank||a.id-b.id).map(c=>`<button data-rarity="${c.rank}" data-find="${esc([c.custom?.name,personFor(c.member).name,personFor(c.member).version,c.custom?.label,ranks[c.rank]].join(' ').toLowerCase())}" class="slot full" data-do="open" data-num="${c.id}">${artCard(c)}<b>Lv.${c.lv} · +${money(liveRate(s,c))}/dtk</b><small>${s.slots.includes(c.id)?'Plot '+(s.slots.indexOf(c.id)+1):'Cadangan'}</small></button>`).join('')}</div>
  ${!s.owned.length?'<div class="void">Belum ada kartu. Roll gratis dulu, lalu beli kartu dengan koin.</div>':''}`
 }
 function details(c){
@@ -548,6 +584,7 @@ function game(){
  <div class="tabs">${Object.keys(navs).map(k=>`<button data-do="${k}" class="${tab===k?'on':''}">${navs[k]}${k==='tasks'&&dayReady(s)?'<sup>●</sup>':''}</button>`).join('')}</div>
  <section class="studio">${({draw:offer,album,plot:plots,tree,path:rankPanel,tasks:missions})[tab]()}</section>
  <dialog id="panel"><button class="close" aria-label="Tutup" data-do="close">×</button><div class="panelbody"></div></dialog>`
+ if($('findCard'))filterAlbum()
  const d=$('panel')
  d.onclose=()=>{if(d.isConnected){choosing=opened=null;preview=null;odds=false}}
  if(choosing||opened||odds||preview){
@@ -943,16 +980,23 @@ function gate(){
 let lastShop=0
 async function shop(){
  lastShop=Date.now()
- const {items,claims,balance}=await api('shop');me.u.balance=balance
+ const {items,claims,balance,reward}=await api('shop');me.u.balance=balance
  main.innerHTML=`<section class="stack narrow"><div class="hero">${skyline()}<small class="tag">Kios Bintang</small><h1>★ ${me.u.balance}</h1></div>
  <button id="reloadKios" class="muted">Perbarui Kios</button><p>Tiket langsung membuka show untuk akun ini. Penukaran berlaku sekali per show dan tidak bisa dipindahkan.</p>
+ ${reward?reward.used_at?`<a class="voucher" href="/streaming/${esc(reward.show_id)}">Tiket Ayo Senyumlah · ${esc(reward.show_title)} ↗</a>`:'<div class="voucher"><b>1 tiket Ayo Senyumlah</b><br>Pilih show berbayar terjadwal atau live yang masih punya stok. Saldo Bintang tetap utuh.</div>':''}
  ${items.map((x,i)=>{
  const when=x.starts?new Date(x.starts).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Makassar'})+' WITA':'Replay'
  const button=x.mode==='free'||x.owned?`<a href="/streaming/${esc(x.id)}">${x.owned?'Tiket saya':'Gratis'} ↗</a>`:x.mode==='pending'?'<span class="tag">Menunggu harga</span>':`<button data-offer="${i}" ${!x.stock||x.cost>me.u.balance?'disabled':''}>${x.stock?'Tukar '+x.cost+' ★':'Habis'}</button>`
- return `<div class="box line kiosk"><div><small>${x.state==='live'?'● LIVE · ':''}${when}</small><h3>${esc(x.title)}</h3>${x.mode==='sale'?'<small>Sisa '+x.stock+' tiket</small>':''}</div>${button}</div>`
+ const redeem=reward&&!reward.used_at&&!x.owned&&x.mode==='sale'&&x.stock>0&&['live','scheduled'].includes(x.state)
+ return `<article class="showPass">${x.cover?`<img alt="" loading="lazy" src="${esc(x.cover)}">`:'<div class="passStar">✦</div>'}<div><small>${x.state==='live'?'● LIVE · ':''}${when}</small><h3>${esc(x.title)}</h3>${x.mode==='sale'?'<small>Sisa '+x.stock+' tiket</small>':''}<div class="passActions">${button}${redeem?`<button class="muted" data-voucher="${i}">Pakai tiket event</button>`:''}</div></div></article>`
  }).join('')||'<div class="box">Belum ada jadwal streaming.</div>'}
 
  <h2>Riwayat penukaran</h2>${claims.map(x=>`<a class="box line" href="/streaming/${esc(x.event)}">${esc(x.title)} · −${x.cost} ★ <small>${new Date(x.at_time).toLocaleDateString('id-ID')} →</small></a>`).join('')||'<small>Belum ada tiket yang ditukar.</small>'}<a href="/piko">← Main lagi</a></section>`
+ for(const b of main.querySelectorAll('[data-voucher]'))b.onclick=()=>task(async()=>{
+  const x=items[b.dataset.voucher]
+  if(!confirm('Gunakan 1 tiket Ayo Senyumlah untuk '+x.title+'? Pilihan ini tidak bisa diubah.'))return
+  await api('ayoRedeem',{event:x.id});await shop();notice('Akses show sudah aktif!')
+ })
  $('reloadKios').onclick=()=>task(init)
  main.querySelectorAll('[data-offer]').forEach(el=>el.onclick=()=>task(async()=>{
   const x=items[el.dataset.offer]
@@ -1456,7 +1500,7 @@ async function readNews(){
  try{
   let cursor=Math.max(0,newsCursor-16)
   for(;;){
-   const {items,admin}=await api('bulletins',{after:cursor})
+   const {items,admin,winners=[]}=await api('bulletins',{after:cursor});festivalNews(winners)
    const prev=feed.querySelector('[data-broadcast]')
    if(prev&&prev.dataset.broadcast!==String(admin?.id))prev.remove()
    if(admin&&prev?.dataset.broadcast!==String(admin.id)){
@@ -1489,6 +1533,7 @@ function startNews(){
   try{
    const client=window.supabase.createClient(window.SB_URL,window.SB_ANON,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
    client.channel('piko-notices-v1').on('postgres_changes',{event:'UPDATE',schema:'public',table:'td_piko_signal'},wakeNews)
+   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'piko_feed_tick'},()=>{window.dispatchEvent(new Event('pikoTick'));wakeNews()})
    .subscribe(status=>{liveNews=status==='SUBSCRIBED';if(liveNews)wakeNews()})
   }catch{liveNews=false}
  }
@@ -1527,7 +1572,7 @@ async function pulse(){
    if(page==='brewek'&&!$('envelope'))mini()
   }else if(!dirty&&!refresh)return
   if(page==='roll'){
-   if(auto)return
+   if(auto||document.activeElement?.id==='findCard')return
    if(!$('panel')?.open)game()
    else $('panel').addEventListener('close',()=>{if(!lock&&!busy)game()},{once:true})
   }
@@ -2383,21 +2428,47 @@ function titleChip(title){
 async function communityChat(){
  main.innerHTML=`<section class="communityPage stack"><div class="communityHead"><div><small>TRISHAADAILY / PLAYLAND</small><h1>Community Chat</h1><p>Ngobrol bareng pemain Playland. Tetap santun dan jangan bagikan data pribadi.</p></div><span class="liveDot">● ONLINE</span></div>
  <div id="communityFeed" class="communityFeed"><p class="muted">Memuat percakapan…</p></div>
- <form id="communityForm" class="communityComposer"><textarea name="body" rows="2" maxlength="400" placeholder="Tulis pesan untuk komunitas…" required></textarea><div class="line"><small>400 karakter · Gunakan akun TrishaaDaily yang sama</small><button>Kirim</button></div></form></section>`
+ <form id="communityForm" class="communityComposer"><div id="replyBox" hidden></div><textarea name="body" rows="2" maxlength="400" placeholder="Tulis pesan untuk komunitas…" required></textarea><div class="line"><small>400 karakter · Gunakan akun TrishaaDaily yang sama</small><button>Kirim</button></div></form></section>`
  const feed=$('communityFeed'),form=$('communityForm')
- let last=''
+ let last='',replyTo=null,messages=[],touch
+ const quote=x=>`<blockquote><b>${esc(x.username)}</b><div>${esc(x.body.slice(0,120))}</div></blockquote>`
+ function reply(row){
+  const x=messages.find(m=>m.id===Number(row?.dataset.msg))
+  replyTo=x?.id??null
+  const box=$('replyBox');box.hidden=!x
+  box.innerHTML=x?quote(x)+'<button type="button" aria-label="Batalkan balasan">×</button>':''
+  if(x)form.elements.body.focus()
+ }
+ $('replyBox').onclick=e=>{if(e.target.closest('button'))reply(null)}
+ feed.onclick=e=>{
+  if(e.target.closest('[data-reply]'))reply(e.target.closest('[data-msg]'))
+  const link=e.target.closest('[data-jump]')
+  if(link){
+   const el=$('msg'+link.dataset.jump)
+   if(!el)return notice('Pesan lama berada di luar percakapan yang dimuat.')
+   el.scrollIntoView({block:'center',behavior:'smooth'});el.animate([{opacity:.4},{opacity:1}],600)
+  }
+ }
+ feed.addEventListener('touchstart',e=>{touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,row:e.target.closest('[data-msg]')}:null},{passive:true})
+ feed.addEventListener('touchend',e=>{
+  const t=e.changedTouches[0]
+  if(touch?.row&&Math.abs(t.clientX-touch.x)>60&&Math.abs(t.clientY-touch.y)<32)reply(touch.row)
+  touch=null
+ })
  const render=items=>{
-  const html=items.map(x=>`<article class="communityMessage ${x.viewer===me.uid?'mine':''}">
+  messages=items
+  const html=items.map(x=>`<article id="msg${x.id}" data-msg="${x.id}" class="communityMessage ${x.viewer===me.uid?'mine':''}">
    ${face(x.username,x.photo)}
    <div class="communityMessageBody"><div class="communityBy"><b>${esc(x.username)}</b>${titleChip(x.title)}${chips(x.roles||[])}<time>${new Date(x.created_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</time></div>
-   <p>${esc(x.body)}</p></div></article>`).join('')
+   ${x.quote?`<button type="button" class="quoteLink" data-jump="${x.quote.id}">${quote(x.quote)}</button>`:x.reply_to?'<small>Pesan asal sudah dihapus</small>':''}
+   <p>${esc(x.body)}</p><button class="replyBtn" data-reply>↩ Balas</button></div></article>`).join('')
   if(html!==last){const near=feed.scrollHeight-feed.scrollTop-feed.clientHeight<100;feed.innerHTML=html||'<p class="muted">Belum ada pesan. Jadilah yang pertama menyapa!</p>';if(near)feed.scrollTop=feed.scrollHeight;last=html}
  }
  const load=async()=>{try{const r=await api('chatList');render(r.items||[])}catch(e){if(!last)feed.textContent=e.message}}
  await load()
  form.onsubmit=e=>{e.preventDefault();task(async()=>{
   const body=form.elements.body.value.trim();if(!body)return
-  await api('chatSend',{body});form.reset();await load()
+  await api('chatSend',{body,replyTo});reply(null);form.reset();await load();feed.scrollTop=feed.scrollHeight
  })}
  const refresh=()=>{if(!document.hidden&&!busy)load()}
  const poll=setInterval(refresh,2800)
@@ -2420,16 +2491,90 @@ async function showcasePage(){
  })}
 }
 async function cardNewsPage(){
- main.innerHTML=`<section class="communityPage stack"><div class="communityHead"><div><small>TRISHAADAILY / GLOBAL DROPS</small><h1>Kabar Kartu</h1><p>Catatan kartu langka yang berhasil dimiliki pemain. Pengumuman ini tersimpan di sini dan tidak lagi memenuhi layar permainan.</p></div><span class="liveDot">GLOBAL FEED</span></div><div id="cardNewsFeed" class="cardNewsFeed"><p class="muted">Memuat kabar…</p></div></section>`
+ main.innerHTML=`<section class="communityPage stack"><div class="communityHead"><div><small>TRISHAADAILY / GLOBAL DROPS</small><h1>Kabar Kartu</h1><p>25 kartu langka terbaru dari seluruh pemain. Diperbarui otomatis.</p></div><span class="liveDot">GLOBAL FEED</span></div><div id="cardNewsFeed" class="cardNewsFeed"><p class="muted">Memuat kabar…</p></div></section>`
  const feed=$('cardNewsFeed')
+ let latest=0,loading=false,again=false
+ async function updateFeed(){
+ if(!feed.isConnected||document.hidden)return
+ if(loading){again=true;return}
+ loading=true
  try{
-  const {items}=await api('cardNews')
-  feed.innerHTML=items.map(x=>`<article class="cardNewsItem">
+  const {items,unchanged}=await api('cardNews',{latest})
+  if(unchanged)return
+  feed.innerHTML=items.slice(0,25).map(x=>`<article class="cardNewsItem">
    <div class="cardNewsUser">${face(x.username,x.photo)}<div><b>${esc(x.username)}</b><div>${titleChip(x.title)}${chips(x.roles||[])}</div><small>${new Date(x.created_at).toLocaleString('id-ID')}</small></div><span class="band grade${x.rank}">${esc(ranks[x.rank]||'Kartu')}</span></div>
    <div class="cardNewsCard">${artCard({member:x.member,rank:x.rank,custom:x.custom})}<div><small>BERHASIL MENDAPATKAN</small><h2>${esc(x.custom?.name||personFor(x.member).name)}</h2><b>${esc(x.custom?.label||ranks[x.rank])}</b><p>${x.rank===9?'Ultra':x.rank===8?'SS':x.rank===7?'Ayo Senyumlah':x.rank===6?'Secret':'Kartu langka'} · OshiRoll</p></div></div>
   </article>`).join('')||'<div class="void">Belum ada kabar kartu langka. Semoga drop pertamamu segera muncul!</div>'
- }catch(e){feed.textContent=e.message}
+  latest=items[0]?.id||0;watchPhotos()
+ }catch(e){if(!latest)feed.textContent=e.message}finally{loading=false;if(again){again=false;setTimeout(updateFeed,500)}}
+ }
+ window.addEventListener('pikoTick',updateFeed)
+ document.addEventListener('visibilitychange',updateFeed)
+ const tick=setInterval(updateFeed,4000)
+ window.addEventListener('pagehide',()=>clearInterval(tick),{once:true})
+ await updateFeed()
 }
+
+const festivalSeen=new Set(),festivalQueue=[]
+let showingFestival=false
+function festivalNews(rows){
+ for(const row of rows){
+  if(!row.name||festivalSeen.has(row.at))continue
+  festivalSeen.add(row.at)
+  const key='ayoReward:'+row.at
+  try{if(sessionStorage.getItem(key))continue;sessionStorage.setItem(key,'1')}catch{}
+  festivalQueue.push(row.name)
+ }
+ if(showingFestival)return
+ function next(){
+  if(!festivalQueue.length){showingFestival=false;return}
+  showingFestival=true
+  if(document.hidden||document.querySelector('dialog[open],.tdJackpot,.tdBoostPop')){setTimeout(next,350);return}
+  const el=document.createElement('aside')
+  el.className='ayoNotice';el.setAttribute('role','status')
+  el.innerHTML='<span aria-hidden="true">☀</span><div><small>AYO SENYUMLAH  /  KOLEKSI LENGKAP</small><strong></strong>berhasil mengklaim hadiah Collector!</div>'
+  el.querySelector('strong').textContent='@'+festivalQueue.shift()
+  document.body.append(el)
+  setTimeout(()=>{el.remove();next()},6500)
+ }
+ next()
+}
+async function ayoPage(){
+ const {found,reward}=await api('ayoStatus')
+ const got=new Set(found),total=ayoIds.length,left=total-got.size
+ const ready=total>0&&left===0
+ main.innerHTML=`<div class="line gamebar"><a href="/piko">← Playland</a><a href="/roll">OshiRoll ↗</a></div>
+ <section class="ayoSky"><div><small>PIKO　 /　 EVENT KOLEKSI　 02</small>
+ <h1>Ayo Senyumlah!</h1><p>Kumpulkan kartu berbeda lewat OshiRoll dan Brewek. Duplikat dihitung sekali.</p>
+ <div class="ayoNumbers"><b>${got.size} / ${total}</b><span>${left?'Kurang '+left+' kartu':'Koleksi lengkap!'}</span></div>
+ <progress value="${got.size}" max="${total}" aria-label="Progres koleksi"></progress></div>
+ <div class="ayoFan" aria-hidden="true">${[0,Math.floor(total/2),total-1].map(i=>imageTag(ayoIds[i])).join('')}</div></section>
+ <div class="filters" id="ayoTabs"><button data-tab="rewards">Hadiah</button><button data-tab="book">Indeks Ayo Senyumlah</button><button data-tab="missing">Belum punya (${left})</button></div>
+ <section id="ayoPane"></section>`
+ function show(tab){
+  for(const b of $('ayoTabs').children){b.className=b.dataset.tab===tab?'picked':'muted';b.setAttribute('aria-pressed',String(b.dataset.tab===tab))}
+  const pane=$('ayoPane')
+  if(tab!=='rewards'){
+   pane.innerHTML='<div class="plots catalog">'+ayoIds.filter(id=>tab==='book'||!got.has(id)).map(id=>`<div class="slot full">${got.has(id)?artCard({rank:7,member:id}):'<div class="unknown">?</div>'}<b>${fullName(id)}</b><small>${got.has(id)?'Terkumpul':'Belum ditemukan'}</small></div>`).join('')+'</div>'
+   if(tab==='missing'&&!left)pane.textContent='Semua kartu sudah terkumpul!'
+   return
+  }
+  pane.innerHTML=`<div class="ayoPrizes">
+   <div><i>✦</i><small>TITLE EKSKLUSIF</small><b>Ayo Senyumlah Collector</b><p>Pilih di profil untuk memakainya.</p></div>
+   <div><i>✺</i><small>ACHIEVEMENT · MYTHIC</small><b>Ayo Senyumlah</b><p>Terpajang di daftar pencapaianmu.</p></div>
+   <div><i>★</i><small>TIKET SHOW</small><b>1 tiket pilihan</b><p>Tukar di Kios untuk show terjadwal atau live yang tersedia.</p></div>
+  </div>
+  <div class="ayoClaim">${reward?`<b>✓ Hadiah sudah diklaim</b><a href="/profil?dari=piko#gameMeta">Buka profil ↗</a><a href="/bintang">${reward.used_at?'Tiket sudah dipakai':'Pilih show di Kios'} ↗</a>`:`<button id="claimAyo" ${ready?'':'disabled'}>${ready?'Klaim semua hadiah':'Kumpulkan '+left+' kartu lagi'}</button>`}</div>`
+  if($('claimAyo'))$('claimAyo').onclick=()=>task(async()=>{
+   const result=await api('ayoClaim')
+   notice(result.already?'Hadiah sudah pernah diklaim.':'Hadiah terklaim! Title dan achievement ada di Profil. Tiket tersedia di Kios.')
+   wakeNews();await ayoPage()
+  })
+ }
+ $('ayoTabs').onclick=e=>{if(e.target.dataset.tab)show(e.target.dataset.tab)}
+ show('rewards')
+}
+
 
 async function init(){
  try{
@@ -2454,7 +2599,7 @@ async function init(){
   if(page==='rimba')return adventure()
  if(page==='leaderboard')return await board()
  if(page==='roll'){
-  loadStops();if(location.hash==='#ayo-event'){tab='album';catalog=true;book='roll';tier=7}else if(location.hash.startsWith('#index')){tab='album';catalog=true;book=location.hash==='#index-brewek'?'tear':'roll'}
+  loadStops();if(location.hash==='#ayo-event'){location.replace('/ayo-senyumlah');return}else if(location.hash.startsWith('#index')){tab='album';catalog=true;book=location.hash==='#index-brewek'?'tear':'roll'}
   if(!me.u.games.studio||!s.indexes||time()-s.at>10000)await action({op:'resume'})
  }
   if(page==='roll'&&location.hash.includes('tasks'))tab='tasks'
@@ -2470,6 +2615,7 @@ async function init(){
   else if(page==='chat')await communityChat()
   else if(page==='showcase')await showcasePage()
   else if(page==='cardnews')await cardNewsPage()
+  else if(page==='ayo')await ayoPage()
   else game()
  }catch(e){if(e.status===403&&e.message.startsWith('Akun streaming')){$('out').hidden=false;$('out').textContent='Keluar dari akun streaming'}main.innerHTML='<div class="box stack"><p>'+esc(e.message)+'</p><a href="/streaming">Ke Streaming</a><a href="'+location.pathname+'">Coba lagi</a></div>'}
 }
