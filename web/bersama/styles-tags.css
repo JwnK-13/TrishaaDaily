@@ -33,6 +33,11 @@ span.tdRank.tier3{color:#fff3ca;background:radial-gradient(ellipse at bottom,#fa
 .tier3 i{filter:drop-shadow(0 -2px 2px #ffce53)}
 span.tdRank.tier4{color:#fff;background:repeating-linear-gradient(0deg,#142234 0 2px,#182d42 2px 4px);border-color:#59f2ec;text-shadow:1px 0 #fc2999,-1px 0 #28f7ff;box-shadow:2px 1px #e557a5,-2px -1px #57e5ff}
 span.tdRank.tier5{color:#fff3bf;border-color:#ffd779;background:linear-gradient(115deg,#190f27,#793464,#251635,#ad7536,#1e1334);background-size:220%;box-shadow:0 0 13px #e5ac43a6,inset 0 0 0 2px #352037}
+span.tdRank.tier6{color:#eafff1;border-color:#a5ffd0;background:radial-gradient(circle at 18% 0,#aaffce88,transparent 45%),linear-gradient(115deg,#032c20,#08794d,#0d4b36,#04251e);box-shadow:0 0 14px #39e99a66,inset 0 0 0 1px #e5fff244;text-shadow:0 0 8px #73ffb7}
+span.tdRank.tier7{color:#f5eaff;border-color:#d3b2ff;background:radial-gradient(circle at 80% 0,#9e65ff77,transparent 48%),linear-gradient(115deg,#10051e,#35105f,#17082e,#070510);box-shadow:0 0 18px #9a54ff99,inset 0 0 0 1px #e9d5ff55;text-shadow:0 0 9px #c18aff}
+span.tdRank.tier7 i{font-size:1.55em;text-shadow:0 0 10px #d9b6ff;animation:omnyxSigil 3.2s ease-in-out infinite}
+@keyframes omnyxSigil{50%{transform:rotate(180deg) scale(1.18);filter:drop-shadow(0 0 7px #d4aaff)}}
+
 @media(prefers-reduced-motion:no-preference){.tdRank.tier5,.tdRank.tier3{animation:tdFoil 3s infinite alternate}.tdRank.tier4 i{animation:tdShift 3s steps(1) infinite}}
 @keyframes tdShift{94%{transform:translateX(-2px)}97%{transform:translateX(2px)}}
 .tdPath{padding:clamp(10px,3vw,32px)}
@@ -129,6 +134,28 @@ dialog.orShow button{position:absolute;bottom:max(4%,env(safe-area-inset-bottom)
 @keyframes orRays{from{opacity:.78;transform:rotate(-22deg) scale(.55)}to{opacity:.08;transform:rotate(18deg) scale(1.3)}}
 @keyframes orSpark{from{opacity:1;transform:rotate(var(--angle)) translateY(-3vmin)}to{opacity:0;transform:rotate(var(--angle)) translateY(calc(-1 * var(--reach))) scale(.3)}}
 @media(prefers-reduced-motion:reduce){.orShow .orOld,.orShow .orSky{display:none}.orShow .orNew{animation:none}}
+
+dialog.orShow.orOmnyx{background:radial-gradient(ellipse at 50% 45%,#4b237c 0,#21103e 34%,#090414 76%,#030208);--shine:#c9a2ff}
+.orOmnyx .orSky>div{width:180vmin;background:repeating-conic-gradient(#e4c8ff 0deg,transparent 3deg,transparent 9deg);animation-duration:5s}
+.orOmnyx .orSky:before,.orOmnyx .orSky:after{width:58vmin;border-width:3px;box-shadow:0 0 70px #a65bff,inset 0 0 44px #7d3ccf}
+.orOmnyx .orNew .orCrest{width:min(75vw,55vh,470px);filter:drop-shadow(0 0 28px #a86cff) drop-shadow(0 0 58px #6e36b9)}
+.orOmnyx .orNew strong{letter-spacing:.12em;background:linear-gradient(100deg,#f6eaff,#bb8bff,#fff,#9e6be9,#f3ddff);color:transparent;background-clip:text;-webkit-background-clip:text;text-shadow:none;filter:drop-shadow(0 0 18px #9c5cff)}
+.orOmnyx .orNew small{color:#e1c6ff;letter-spacing:.55em}
+.orOmnyx .orSky i{width:4px;height:24px;box-shadow:0 0 20px #c69aff}
+@keyframes omnyxArrival{0%{opacity:0;transform:scale(.08) rotate(-35deg);filter:brightness(4)}55%{opacity:1;transform:scale(1.12) rotate(7deg)}100%{opacity:1;transform:scale(1)}}
+.orOmnyx .orNew .orCrest{animation:omnyxArrival 2.1s cubic-bezier(.16,.8,.2,1) both}
+.omnyxSacrifice{margin:16px auto;padding:14px 16px;text-align:left;max-width:520px;border:1px solid #bd8cff88;border-radius:14px;background:linear-gradient(135deg,#28103e,#13091f);color:#f4e8ff;box-shadow:0 0 18px #8e4ed333}
+.omnyxSacrifice>b{color:#ffd6a4;letter-spacing:.08em}.omnyxSacrifice ul{margin:8px 0;padding-left:22px}.omnyxSacrifice small{color:#d6c1ee}
+.orQuoteOmnyx .tdRank{box-shadow:0 0 16px #9e65ff99}
+@media(prefers-reduced-motion:reduce){.orOmnyx .orNew .orCrest{animation:none}}
+
+aside.tdOmnyxJackpot{position:fixed;z-index:2147483640;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(94vw,560px);padding:17px 19px;display:flex;align-items:center;gap:16px;box-sizing:border-box;border:2px solid transparent;border-radius:22px;color:#f6eaff;background:radial-gradient(ellipse at 10% 0,#683c9a,#211035 54%,#090510) padding-box,linear-gradient(115deg,#f4ddff,#8f56d5,#d6b7ff,#4b287a,#f4ddff) border-box;box-shadow:0 12px 48px #120521bb,0 0 28px #a86cff99;animation:omnyxBannerIn 9.8s both;pointer-events:none;font:500 14px/1.45 system-ui;overflow-wrap:anywhere}
+.omnyxSigil{flex:none;width:62px;height:62px;display:grid;place-items:center;border:1px solid #e1c4ff;border-radius:50%;font:44px/1 Georgia;color:#f3e2ff;text-shadow:0 0 18px #c18bff;box-shadow:inset 0 0 18px #b477ff66,0 0 20px #a76bff99;animation:omnyxSigil 4s ease-in-out infinite}
+.tdOmnyxJackpot small{display:block;font:800 9px/1.3 system-ui;letter-spacing:.22em;color:#d9b9ff}.tdOmnyxJackpot strong{display:block;margin:4px 0;font:900 clamp(20px,5vw,30px)/1 system-ui;letter-spacing:.08em;color:#e7d3ff;text-shadow:0 0 16px #a36cff}.tdOmnyxJackpot p{margin:0;color:#fff}.tdOmnyxJackpot b{color:#f3d5ff}.tdOmnyxJackpot em{display:block;margin-top:3px;color:#c6a2ed;font-style:normal;font-size:11px;letter-spacing:.12em}
+@keyframes omnyxBannerIn{0%,100%{opacity:0;transform:translate(-50%,-125%) scale(.94)}7%,91%{opacity:1;transform:translate(-50%,0) scale(1)}}
+@media(max-width:540px){aside.tdOmnyxJackpot{padding:12px;gap:10px}.omnyxSigil{width:48px;height:48px;font-size:34px}.tdOmnyxJackpot small{letter-spacing:.12em}}
+@media(prefers-reduced-motion:reduce){aside.tdOmnyxJackpot,.omnyxSigil{animation:none!important}}
+
 
 
 
@@ -238,5 +265,3 @@ dialog.orShow button{position:absolute;bottom:max(4%,env(safe-area-inset-bottom)
 #desk .orReset{margin-top:28px;border:1px solid #cc566a88;padding:14px;border-radius:14px}
 #desk .orReset summary{cursor:pointer;font-weight:700}
 #desk .orReset button,#desk .orResetButton{display:block;max-width:100%;margin-top:12px;white-space:normal;overflow-wrap:anywhere;background:#982b45;color:white;line-height:1.5;padding:10px 15px}
-
-.tdTag.tdMember{--shade:#c15b91;color:#71324f;background:linear-gradient(110deg,#fff1f8,#f4c6df 48%,#fff8fc);border-color:#df9cbe;box-shadow:0 1px 6px #d88dbd55;font-weight:900;letter-spacing:.06em}

@@ -1,17 +1,34 @@
-import {roster} from './collection.mjs'
+import {roster,ids} from './collection.mjs'
 // No client-provided timestamps, balances, prizes or card IDs in random draws.
 export const ranks=['Common','Uncommon','Rare','Epic','Legendary','Mythic','Secret','SS','Ultra']
 export const prices=[60,250,900,4500,22000,115000,690000,4900000,20000000].map(v=>Math.ceil(v*1.25))
 export const output=[1,5,15,55,200,760,2850,12600,30000]
 export const first=[4,18,74,390,1850,8600,51000,315000,950000]
-export const tiers=['Silver','Gold','Nebula','Vortex','Proxy','Master']
-export const fees=[5,7.5,12,18,30,48,80,115,170,240,360,540,780,1080,1500,2100,2880,3960].map(n=>n*1000000)
-export const rankName=n=>n?tiers[Math.floor((n-1)/3)]+' '+(1+(n-1)%3):'Belum berperingkat'
+export const tiers=['Silver','Gold','Nebula','Vortex','Proxy','Master','Eternal','Omnyx']
+// Eternal I–III costs three times the corresponding Master I–III fee.
+// Omnyx is a single, one-time ascension with a 500-billion-coin fee.
+export const fees=[5,7.5,12,18,30,48,80,115,170,240,360,540,780,1080,1500,2100,2880,3960,6300,8640,11880].map(n=>n*1000000).concat(500000000000)
+export const rankName=n=>n===22?'Omnyx':n?tiers[Math.floor((n-1)/3)]+' '+(1+(n-1)%3):'Belum berperingkat'
 export const rankBonus=n=>Math.floor((n||0)/3)*10
 export const skillCap=(s,i)=>i<2?5+Math.max(0,Math.floor(((s.ladder||0)-1)/3)):i===3?1:4+Number(s.ladder>=13)
-export const needs={4:[[5,1]],7:[[5,2]],10:[[6,1],[5,2]],13:[[7,1],[6,1]],16:[[7,2],[6,2]]}
+export const needs={4:[[5,1]],7:[[5,2]],10:[[6,1],[5,2]],13:[[7,1],[6,1]],16:[[7,2],[6,2]],19:[[7,6],[6,6]]}
+export function omnyxConsume(s){
+ const official=s.owned.filter(o=>!o.custom&&ids.includes(o.member))
+ const ultra=official.find(o=>o.rank===8)
+ const ss=official.filter(o=>o.rank===7&&o.lv>=20).slice(0,2)
+ return [ultra,...ss].filter(Boolean)
+}
 export function requirements(s,n){
- return (needs[n]||[]).map(([k,count])=>({label:ranks[k],count,have:s.owned.filter(o=>!o.custom&&o.rank===k).length}))
+ if(n===22){
+  const official=s.owned.filter(o=>!o.custom&&ids.includes(o.member))
+  const haveIndex=ids.filter(id=>(s.indexes?.roll?.[id]||s.index?.[id]||0)>0).length
+  return [
+   {label:'Kartu Ultra',count:1,have:official.filter(o=>o.rank===8).length},
+   {label:'Kartu SS level 20',count:2,have:official.filter(o=>o.rank===7&&o.lv>=20).length},
+   {label:'Indeks OshiRoll lengkap',count:ids.length,have:haveIndex}
+  ]
+ }
+ return (needs[n]||[]).map(([k,count])=>({label:ranks[k],count,have:s.owned.filter(o=>!o.custom&&ids.includes(o.member)&&o.rank===k).length}))
 }
 
 
@@ -221,6 +238,13 @@ export function act(original,m,now,random,ids,cfg){
   const n=s.ladder+1
   check(n<=fees.length&&m.target===n,'Cek ulang peringkat tujuan.')
   check(requirements(s,n).every(r=>r.have>=r.count),'Kartu syarat belum lengkap.')
+  if(n===22){
+   const consumed=omnyxConsume(s)
+   check(consumed.length===3&&consumed[0].rank===8&&consumed.filter(o=>o.rank===7&&o.lv>=20).length===2,'Kartu pengorbanan Omnyx belum lengkap.')
+   const removed=new Set(consumed.map(o=>o.id))
+   s.owned=s.owned.filter(o=>!removed.has(o.id))
+   s.slots=s.slots.map(id=>removed.has(id)?null:id)
+  }
   pay(fees[n-1]);s.ladder=n;msg='Peringkat baru · '+rankName(n);break
  }
  case 'skill':

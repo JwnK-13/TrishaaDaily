@@ -99,7 +99,7 @@ async function manage(b){
 
   p.jpg=b.jpg
 
-  p.info={id:'c-'+randomBytes(12).toString('hex'),name:word(b.name,24),label:word(b.label,16),rank:num(b.rank,0,8),income:num(b.income,1,100000),price:num(b.price,0,1000000000),weight:b.mode==='roll'?num(b.weight,1,1000000):0}
+  p.info={id:'c-'+randomBytes(12).toString('hex'),name:word(b.name,24),label:word(b.label,16),rank:num(b.rank,0,8),border:['admin','exclusive'].includes(b.border)?b.border:'rarity',income:num(b.income,1,100000),price:num(b.price,0,1000000000),weight:b.mode==='roll'?num(b.weight,1,1000000):0}
 
   p.empty=create(Date.now())
 
@@ -115,7 +115,7 @@ async function manage(b){
 
 import {createHash,randomBytes,randomInt} from 'node:crypto'
 
-import {fees,requirements,act as studio,baseRate,create,update as refreshStudio} from '../web/game/roll-engine.mjs'
+import {fees,requirements,omnyxConsume,act as studio,baseRate,create,update as refreshStudio} from '../web/game/roll-engine.mjs'
 
 import {ids,roster} from '../web/game/collection.mjs'
 
@@ -135,17 +135,9 @@ async function db(path,body,write){
 
  const k=E.SUPABASE_SERVICE_ROLE_KEY
 
- const method=write||(body?'POST':'GET')
- const r=await fetch(E.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+path,{method,headers:{...(write?{Prefer:'return=representation'}:{}),apikey:k,...(k.startsWith('eyJ')?{Authorization:'Bearer '+k}:{}),'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)})
+ const r=await fetch(E.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+path,{method:write||(body?'POST':'GET'),headers:{...(write?{Prefer:'return=representation'}:{}),apikey:k,...(k.startsWith('eyJ')?{Authorization:'Bearer '+k}:{}),'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)})
 
- if(!r.ok){
-  const err=await r.json().catch(()=>({}));
-  if(method==='GET'&&path.startsWith('td_memberships?')&&['PGRST205','PGRST200','42P01','42501'].includes(err.code)){
-   console.error('[TrishaaDaily Piko] membership read unavailable:',err.code,err.message||'');
-   return []
-  }
-  if(write&&r.status===409)check(false,'Data Kios berubah. Klik Perbarui.',409);check(err.message!=='piko_limit','Jeda 4 detik dulu atau coba besok kalau kuota habis.',429);throw Error('db')
- }
+ if(!r.ok){const err=await r.json().catch(()=>({}));if(write&&r.status===409)check(false,'Data Kios berubah. Klik Perbarui.',409);check(err.message!=='piko_limit','Jeda 4 detik dulu atau coba besok kalau kuota habis.',429);throw Error('db')}
 
  return r.json()
 
@@ -236,13 +228,8 @@ async function run(req){
 
 
  if(a==='myTags'){
-  const [[u],membership]=await Promise.all([
-   db('td_viewers?select=piko_tags&id=eq.'+encodeURIComponent(v)),
-   db('td_memberships?viewer=eq.'+encodeURIComponent(v)+'&active=is.true&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&select=viewer&limit=1')
-  ]);
-  const roles=u?.piko_tags?.length?(await tagList()).filter(t=>u.piko_tags.includes(t.id)):[];
-  if(membership.length)roles.push({id:'td-membership',label:'MEMBER',color:'#c15b91'});
-  return {roles}
+  const [u]=await db('td_viewers?select=piko_tags&id=eq.'+encodeURIComponent(v))
+  return {roles:u?.piko_tags?.length?(await tagList()).filter(t=>u.piko_tags.includes(t.id)):[]}
  }
  if(a==='playerCards'){
   const [member]=await db('piko_players?select=v&v=eq.'+encodeURIComponent(v))
@@ -256,17 +243,18 @@ async function run(req){
  if(a==='me'){
 
   if(u&&u.day_key!==new Date(Date.now()+28800000).toISOString().slice(0,10))u.today=0
-  const [membership]=await db('td_memberships?viewer=eq.'+encodeURIComponent(v)+'&active=is.true&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&select=expires_at&limit=1')
-  return {name,u,now:Date.now(),ready:!!E.OPENAI_API_KEY,album:photos.length>0,membership:membership||null}
+
+  return {name,u,now:Date.now(),ready:!!E.OPENAI_API_KEY,album:photos.length>0}
 
  }
 
  check(u,'Aktifkan profil dulu.')
 
  if(a==='rankQuote'){
-  const st=u.studio?.state||create(Date.now()),target=(st.ladder||0)+1
+  const raw=u.studio?.state||create(Date.now()),st=refreshStudio(raw,Date.now(),studioCfg||{}),target=(st.ladder||0)+1
   check(fees[target-1],'Peringkat tertinggi sudah tercapai.')
-  return {target,rev:u.studio?.rev||0,fee:fees[target-1],cash:st.cash,req:requirements(st,target)}
+  const consume=target===22?omnyxConsume(st).map(c=>({name:roster.find(x=>x.id===c.member)?.name||'Kartu',rarity:c.rank===8?'Ultra':'SS',lv:c.lv||1})):[]
+  return {target,rev:u.studio?.rev||0,fee:fees[target-1],cash:st.cash,req:requirements(st,target),consume}
  }
  if(a==='shop'){
   const [events,sale,claims,configured]=await Promise.all([
@@ -342,7 +330,7 @@ async function run(req){
   const c=drawn.reduce((a,c)=>!a||c.rank>a.rank?c:a,null)
 
   const ultraCount=r.state.offers.filter(o=>o.rank===8).length
-  const msg=move.op==='roll'&&c?.rank===8?'✦ ULTRA ✦ @'+name+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name||'Prismatic')+(ultraCount>1?' + '+(ultraCount-1)+' Ultra lainnya':''):move.op==='roll'&&c?.rank>=5?name+' baru saja mendapatkan '+(c.custom?.label||['Mythic','Secret','SS','Ultra'][c.rank-5])+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name)+'!':null
+  const msg=move.op==='promote'&&move.target===22?'✦ OMNYX ✦ @'+name+' · THE ABSOLUTE':move.op==='roll'&&c?.rank===8?'✦ ULTRA ✦ @'+name+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name||'Prismatic')+(ultraCount>1?' + '+(ultraCount-1)+' Ultra lainnya':''):move.op==='roll'&&c?.rank>=5?name+' baru saja mendapatkan '+(c.custom?.label||['Mythic','Secret','SS','Ultra'][c.rank-5])+' · '+(c.custom?.name||roster.find(x=>x.id===c.member)?.name)+'!':null
 
   const more=drawn.filter(o=>o!==c&&o.rank>=5&&o.rank<8)
   const payload={v,game:'studio',rev,data,award:r.award,msg:msg&&more.length?msg+' · '+more.map(o=>o.custom?.name||roster.find(x=>x.id===o.member)?.name||'Kartu langka').join(', '):msg}
@@ -481,11 +469,8 @@ async function playerCards(users,name){
  const eligible=new Map(Object.values((await leaderboard(name)).result).flat().map(r=>[r.user,r.ladder]))
  const names=users.filter(n=>eligible.has(n))
  if(!names.length)return {items:[]}
- const [items,tags]=await Promise.all([db('td_viewers?select=id,username,td_photo,td_oshi,piko_tags&username=in.('+names.join(',')+')'),tagList()])
- const ids=items.map(x=>x.id).filter(x=>/^[a-f0-9-]{36}$/i.test(x));
- const memberships=ids.length?await db('td_memberships?select=viewer&viewer=in.('+ids.join(',')+')&active=is.true&expires_at=gt.'+encodeURIComponent(new Date().toISOString())+'&limit=1000'):[];
- const memberSet=new Set(memberships.map(x=>x.viewer));
- return {items:items.map(r=>({username:r.username,ladder:eligible.get(r.username),photo:r.td_photo,oshi:r.td_oshi,roles:[...tags.filter(t=>r.piko_tags?.includes(t.id)),...(memberSet.has(r.id)?[{id:'td-membership',label:'MEMBER',color:'#c15b91'}]:[])]}))}
+ const [items,tags]=await Promise.all([db('td_viewers?select=username,td_photo,td_oshi,piko_tags&username=in.('+names.join(',')+')'),tagList()])
+ return {items:items.map(r=>({username:r.username,ladder:eligible.get(r.username),photo:r.td_photo,oshi:r.td_oshi,roles:tags.filter(t=>r.piko_tags?.includes(t.id))}))}
 }
 
 

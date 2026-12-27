@@ -1,5 +1,5 @@
 import {inStrike,outer,tileID,region,entrance,tierName,migrate,heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,objective,camps,stones,altars,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
-import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update,act} from './roll-engine.mjs?v=crest1'
+import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=omnyx1'
 import {roster,pool,ids} from './collection.mjs'
 const embedded={}
 const coverURL='oshitalk-cover.jpg'
@@ -28,8 +28,7 @@ function applyData(data,now){
 }
 function dayReady(state){return quests.filter(([k,n],i)=>state.progress[k]>=n&&!state.claimed.includes(i)).length}
 function banner(){
- const member=me.membership?'<span class="tdTag tdMember">✦ MEMBER</span>':'';
- return `<div class="balance">${rankChip(s.ladder)}${member}<span>${coin} <b>${money(s.cash)}</b></span><span>+${money(totalRate(s)*boostAt(cfg,time()).income)}/dtk</span><a href="/bintang">★ ${me.u.balance}</a></div>`
+ return `<div class="balance">${rankChip(s.ladder)}<span>${coin} <b>${money(s.cash)}</b></span><span>+${money(totalRate(s)*boostAt(cfg,time()).income)}/dtk</span><a href="/bintang">★ ${me.u.balance}</a></div>`
 }
 let catalog=false,tier=-1,preview=null
 const fixedSet=pool.some(o=>o.rank!==undefined)
@@ -42,7 +41,7 @@ function rangeFor(i){
  const lo=Math.min(...values),hi=Math.max(...values)
  return money(lo)+(lo===hi?'':'–'+money(hi))
 }
-function frame(k){
+function frame(k,border='rarity'){
  if(!k)return ''
  const edge=['','M0 18V5Q0 0 5 0H18','M0 22V9L9 0H22M3 12L12 3','M0 24V13L5 8V4H9L13 0H25M1 10L10 1M6 14L13 7',
  'M0 26V16Q0 8 7 7Q8 0 16 0H29M3 17Q2 11 10 10Q11 2 17 3M0 8L8 0',
@@ -53,19 +52,23 @@ function frame(k){
  const extra=k>4?'<path fill="currentColor" stroke="none" d="M13 10Q13 16 18 16Q13 16 13 22Q13 16 8 16Q13 16 13 10Z"/>':''
  const corner=`<path d="${k===8?'M0 44V21L5 16V7L7 5H16L21 0H44M1 30L10 21V10H21L30 1M2 17L17 2M5 5L10 10':edge[k]}"/>${diamond}${extra}`
  const jewel=k>=7?'<path fill="currentColor" d="M39 134L37 127L44 131L50 124L56 131L63 127L61 134Z"/>':k>=4?'<path fill="currentColor" d="M44 132L50 128L56 132L50 136Z"/>':''
- return `<svg aria-hidden="true" class="inlay" viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width=".6" stroke-linejoin="round">
+ const effects=k===6?'<path class="frameBolt" d="M13 18L25 8L20 25L31 20L15 42L19 27L10 31Z M78 88L90 76L85 94L96 89L80 111L84 96L75 100Z"/><path class="frameBolt" d="M7 67L16 58L13 72L21 68L9 85Z"/>':k===7?'<ellipse class="frameOrbit" cx="50" cy="70" rx="43" ry="59"/><path class="frameShard" d="M8 49L14 38L20 51L14 64ZM80 91L87 78L94 93L87 106ZM42 8L50 1L58 8L50 16Z"/>':k===8?'<path class="framePrism" d="M10 19L17 5L24 19L17 33ZM76 112L84 96L92 112L84 128ZM42 132L50 119L58 132L50 139Z"/>':''
+ const adminMotif=border==='admin'?'<path d="M24 10L34 20L50 5L66 20L76 10L72 34H28Z" fill="currentColor" stroke="#fff1bd" stroke-width=".8"/><path d="M17 42Q7 70 22 105M83 42Q93 70 78 105" stroke="currentColor" stroke-width="2" fill="none"/>':''
+ const exclusiveMotif=border==='exclusive'?'<path d="M50 4L57 19L74 11L69 29L91 31L75 43L91 57L70 61L78 81L58 73L50 94L42 73L22 81L30 61L9 57L25 43L9 31L31 29L26 11L43 19Z" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".9"/>':''
+ return `<svg aria-hidden="true" class="inlay ${border==='admin'?'inlayAdmin':border==='exclusive'?'inlayExclusive':''}" viewBox="0 0 100 140" fill="none" stroke="currentColor" stroke-width=".6" stroke-linejoin="round">
  <rect x="2.3" y="2.3" width="95.4" height="135.4" rx="4" opacity=".65"/>
- ${['translate(2 2)','translate(98 2) scale(-1 1)','translate(2 138) scale(1 -1)','translate(98 138) scale(-1 -1)'].map(t=>`<g transform="${t}">${corner}</g>`).join('')}${jewel}</svg>`
+ ${['translate(2 2)','translate(98 2) scale(-1 1)','translate(2 138) scale(1 -1)','translate(98 138) scale(-1 -1)'].map(t=>`<g transform="${t}">${corner}</g>`).join('')}${jewel}${effects}${adminMotif}${exclusiveMotif}</svg>`
 }
 function artCard(c,style=''){
  if(c.custom&&!roster.some(m=>m.id===c.member))roster.push(c.custom)
- const k=c.rank,meta=personFor(c.member)
+ const k=c.rank,meta=personFor(c.member),border=['admin','exclusive'].includes(c.custom?.border)?c.custom.border:'rarity'
+ const borderFx=border==='admin'?'<i class="borderAura"></i><i class="borderCrown">♛</i>':border==='exclusive'?'<i class="borderAura"></i><i class="borderPearl">✧</i>':''
  const gems=k>=5?Array.from({length:k>=7?9:k===6?7:4},(_,j)=>`<i class="spark" style="--x:${[5,89,8,93,6,80,94,13,49][j]}%;--y:${[26,83,91,16,66,5,56,6,96][j]}%;--wait:-${(j*.47).toFixed(2)}s"></i>`).join(''):''
- return `<div class="print grade${k} ${style}" style="--focal:${focal(c.member)}%" aria-label="${cardName(c.member)} · ${label(c)}">
+ return `<div class="print grade${k} ${border!=='rarity'?'frame-'+border:''} ${style}" style="--focal:${focal(c.member)}%" aria-label="${cardName(c.member)} · ${label(c)}">
  <div class="innerprint">${imageTag(c.member)}<div class="etch"></div>
  <div class="byline"><small>${label(c)}</small><b style="font-size:${Math.min(13.6,115/meta.name.length)}cqw">${fullName(c.member)}</b>
  ${variant(c.member)?`<span>${variant(c.member)}</span>`:''}</div></div>
- ${frame(k)}${k===8?'<svg class="prism" viewBox="0 0 100 20" aria-hidden="true"><path d="M0 8H29L36 12H64L71 8H100M16 5L35 5L50 18L65 5H84" fill="none" stroke="#fff6cf"/><path d="M32 6L41 1H59L68 6L50 19Z" fill="#f2c6ff" stroke="#fffbd7"/><path d="M32 6L49 6L41 1M49 6L68 6L59 1M49 6L50 19L39 6" fill="#faffff"/><path d="M50 19L59 6H68" fill="#98e7ff"/></svg>':''}${gems}</div>`
+ ${frame(k,border)}${borderFx}${k===8?'<svg class="prism" viewBox="0 0 100 20" aria-hidden="true"><path d="M0 8H29L36 12H64L71 8H100M16 5L35 5L50 18L65 5H84" fill="none" stroke="#fff6cf"/><path d="M32 6L41 1H59L68 6L50 19Z" fill="#f2c6ff" stroke="#fffbd7"/><path d="M32 6L49 6L41 1M49 6L68 6L59 1M49 6L50 19L39 6" fill="#faffff"/><path d="M50 19L59 6H68" fill="#98e7ff"/></svg>':''}${gems}</div>`
 }
 function exhibit(id,r,j){
  const o=pool.find(a=>a.id===id)||pool[j%pool.length]
@@ -348,9 +351,9 @@ function slotPicker(){
  return `<h2>Pasang ${fullName(choosing.member)}</h2><p>Pilih satu plot kosong.</p><div class="slotpick">${s.slots.map((id,i)=>`<button class="${id?'muted':''}" data-do="place" data-num="${i}" ${id?'disabled':''}>${i+1} ${id?'✓':'＋'}</button>`).join('')}</div>${emptySlot(s)<0?'<p>Semua plot terisi. Simpan salah satu kartu ke koleksi dulu.</p>':''}`
 }
 function rankChip(n){
- if(!n||n>18)return ''
- const i=Math.floor((n-1)/3)
- return '<span class="tdRank tier'+i+'"><i aria-hidden="true">'+['◆','♛','✧','♨','◈','✵'][i]+'</i>'+rankName(n)+'</span>'
+ if(!n||n>22)return ''
+ const i=n===22?7:Math.floor((n-1)/3)
+ return '<span class="tdRank tier'+i+'"><i aria-hidden="true">'+['◆','♛','✧','♨','◈','✵','❧','∞'][i]+'</i>'+rankName(n)+'</span>'
 }
 const metals=[
  ['#f8ffff','#a3c6ea','#3a527f','#112644'],
@@ -358,7 +361,9 @@ const metals=[
  ['#fff2ff','#dd94ff','#7737df','#2c115e'],
  ['#fffdcf','#ffac29','#e53b17','#500b1c'],
  ['#f6ffff','#4efffa','#147088','#0a1c43'],
- ['#fffede','#ffdf83','#bc6d30','#32183f']
+ ['#fffede','#ffdf83','#bc6d30','#32183f'],
+ ['#f1fff5','#62e5a1','#08794d','#062b20'],
+ ['#f7edff','#b48aff','#4b168f','#11051f']
 ]
 let crestSerial=0
 function crest(n){
@@ -370,7 +375,9 @@ function crest(n){
  'M93 110Q51 108 21 48Q16 113 80 131Q31 125 19 111Q48 157 103 153',
  'M106 158Q14 152 37 70Q49 118 68 109Q40 70 86 32Q70 73 115 98',
  'M90 88L44 53H11L47 96H28L52 120H85V131H42L82 158H104V118H72L58 104H90',
- 'M104 84Q50 74 3 16L16 67L75 106L15 78L34 112L89 139L38 121L60 150L105 168L71 161L102 186L129 191'
+ 'M104 84Q50 74 3 16L16 67L75 106L15 78L34 112L89 139L38 121L60 150L105 168L71 161L102 186L129 191',
+ 'M103 93Q50 24 7 42L31 70L81 104L19 92L48 125L96 143L54 139L79 174L124 184',
+ 'M150 8L173 48L219 24L193 73L244 94L188 111L216 163L163 142L150 210L137 142L84 163L112 111L56 94L107 73L81 24L127 48Z'
  ][k]
  const gem=[
  'M150 76L186 108L150 157L114 108ZM150 93L129 110L150 138L171 110Z',
@@ -378,7 +385,9 @@ function crest(n){
  'M150 64Q157 104 195 112Q157 120 150 160Q143 120 105 112Q143 104 150 64Z',
  'M151 61Q183 94 160 113Q179 110 181 90Q206 132 152 160Q96 144 118 94Q124 113 138 114Q125 92 151 61Z',
  'M118 78H181L192 92L161 122H143L150 113H134V144L118 157ZM135 94V108H153L167 94ZM167 120H184L151 157H136Z',
- 'M150 66L165 94L193 82L178 123L150 159L122 123L107 82L135 94ZM150 96L133 115L150 139L167 115Z'
+ 'M150 66L165 94L193 82L178 123L150 159L122 123L107 82L135 94ZM150 96L133 115L150 139L167 115Z',
+ 'M150 56L168 91L208 82L185 117L204 151L164 141L150 180L136 141L96 151L115 117L92 82L132 91Z',
+ 'M150 42L172 82L218 76L188 112L211 157L165 143L150 194L135 143L89 157L112 112L82 76L128 82Z'
  ][k]
  const wing='<path d="'+wings+'" fill="'+metal+'" stroke="'+ink+'" stroke-width="3"/><path d="'+wings+'" fill="none" stroke="'+light+'" opacity=".74"/>'
  const extra=[
@@ -387,7 +396,9 @@ function crest(n){
  '<g transform="rotate(-23 150 115)"><ellipse cx="150" cy="115" rx="109" ry="24" fill="none" stroke="'+mid+'" stroke-width="3"/><circle cx="48" cy="107" r="6" fill="white"/></g>',
  '<path d="M150 156Q126 142 151 113Q150 129 164 127Q166 144 150 156Z" fill="#fff9ca"/>',
  '<path d="M89 94H124M152 129H217M56 118H110" stroke="#ff439a" stroke-width="4"/><path d="M90 137H140M186 102H247" stroke="#70ffff" stroke-width="3"/>',
- '<path d="M102 53L88 15L128 41L150 4L172 41L212 15L198 53L150 36Z" fill="'+metal+'" stroke="'+light+'"/><path d="M150 100L162 115L150 133L138 115Z" fill="#e79bff"/>'
+ '<path d="M102 53L88 15L128 41L150 4L172 41L212 15L198 53L150 36Z" fill="'+metal+'" stroke="'+light+'"/><path d="M150 100L162 115L150 133L138 115Z" fill="#e79bff"/>',
+ '<path d="M102 53L88 15L128 41L150 4L172 41L212 15L198 53L150 36Z" fill="'+metal+'" stroke="'+light+'"/><path d="M150 100L162 115L150 133L138 115Z" fill="#b6ffd2"/><circle cx="150" cy="115" r="78" fill="none" stroke="'+light+'" stroke-width="2" stroke-dasharray="4 8"/>',
+ '<path d="M150 5L177 47L226 29L197 78L246 112L190 126L206 183L155 153L150 225L145 153L94 183L110 126L54 112L103 78L74 29L123 47Z" fill="'+metal+'" stroke="'+light+'" stroke-width="3"/><path d="M150 55L171 91L150 132L129 91Z" fill="'+ink+'" stroke="'+light+'" stroke-width="3"/><circle cx="150" cy="115" r="92" fill="none" stroke="'+mid+'" stroke-width="4" stroke-dasharray="5 7"/>'
  ][k]
  return '<svg class="orCrest" viewBox="0 0 300 236" aria-hidden="true"><defs><linearGradient id="'+id+'" x2=".35" y2="1"><stop stop-color="'+light+'"/><stop offset=".35" stop-color="'+mid+'"/><stop offset=".5" stop-color="'+light+'"/><stop offset=".72" stop-color="'+deep+'"/><stop offset="1" stop-color="'+mid+'"/></linearGradient></defs>'+
  wing+'<g transform="translate(300 0) scale(-1 1)">'+wing+'</g>'+
@@ -400,7 +411,7 @@ function rankPanel(){
  const n=s.ladder||0
  return '<div class="tdPath"><section class="tdSummit">'+(!n?
  '<button data-do="promote">Buka Rank</button>':
- '<small>OSHIROLL　/　RANK SAYA</small>'+crest(n)+'<h2>'+rankChip(n)+'</h2><p>Bonus pendapatan +'+rankBonus(n)+'% · Batas upgrade baru Lv. '+skillCap(s,0)+'</p>'+(n===18?'<b>Peringkat tertinggi</b>':'<button data-do="promote">Naik rank</button>'))+'</section></div>'
+ '<small>OSHIROLL　/　RANK SAYA</small>'+crest(n)+'<h2>'+rankChip(n)+'</h2><p>Bonus pendapatan +'+rankBonus(n)+'% · Batas upgrade baru Lv. '+skillCap(s,0)+'</p>'+(n===22?'<b>THE ABSOLUTE · Peringkat tertinggi</b>':'<button data-do="promote">Naik rank</button>'))+'</section></div>'
 }
 async function rankPrompt(){
  const d=$('panel'),body=d.querySelector('.panelbody')
@@ -411,44 +422,52 @@ async function rankPrompt(){
   if(!d.open||!d.isConnected)return
   if(q.rev!==rev){body.textContent='Progres berubah. Muat ulang halaman dulu.';return}
   const disabled=q.cash<q.fee||q.req.some(r=>r.have<r.count)
-  body.innerHTML='<div class="orQuote"><h2>'+rankChip(q.target)+'</h2><p>Saldo '+money(q.cash)+' koin</p>'+
-   q.req.map(r=>'<p>'+(r.have>=r.count?'✓ ':'')+esc(r.label)+' · '+r.have+' / '+r.count+'</p>').join('')+
-   (q.req.length?'<small>Kartu koleksi dan plot tetap milikmu. Kartu admin tidak dihitung.</small>':'')+
-   '<p><button '+(disabled?'disabled':'')+'>Bayar '+money(q.fee)+' koin</button></p>'+
+  const isOmnyx=q.target===22
+  const sacrifice=isOmnyx?'<section class="omnyxSacrifice"><b>⚠ PENGORBANAN PERMANEN</b><p>Kartu berikut akan dihapus dari koleksi dan plot, dan tidak dapat dikembalikan:</p><ul>'+(q.consume||[]).map(c=>'<li>'+esc(c.name)+' · '+esc(c.rarity)+' '+(c.lv?'Lv. '+c.lv:'')+'</li>').join('')+'</ul><small>Indeks yang sudah terbuka tetap tersimpan. Pastikan keputusanmu sebelum melanjutkan.</small></section>':''
+  body.innerHTML='<div class="orQuote '+(isOmnyx?'orQuoteOmnyx':'')+'"><h2>'+rankChip(q.target)+'</h2><p>Saldo '+money(q.cash)+' koin</p>'+
+   q.req.map(r=>'<p>'+(r.have>=r.count?'✓ ':'')+esc(r.label)+' · '+r.have.toLocaleString('id-ID')+' / '+r.count.toLocaleString('id-ID')+'</p>').join('')+sacrifice+
+   '<p><button '+(disabled?'disabled':'')+'>'+(isOmnyx?'Lanjutkan ke Konfirmasi Omnyx':'Bayar '+money(q.fee)+' koin')+'</button></p>'+
    (q.cash<q.fee?'<p>Kurang '+money(q.fee-q.cash)+' koin</p>':'')+'</div>'
   body.querySelector('button').onclick=()=>{
    if(lock||disabled||!d.open)return
+   if(isOmnyx&&!confirm('KONFIRMASI OMNYX\n\nKartu Ultra dan dua kartu SS Lv.20 akan DIKONSUMSI PERMANEN dari koleksi dan plot. Koin 500.000.000.000 juga akan dibayar. Indeks tetap tersimpan.\n\nLanjutkan?'))return
    d.close();playMove({op:'promote',target:q.target})
   }
  }catch(e){body.textContent=e.message}
 }
 function rankShow(n,play){
  return new Promise(resolve=>{
-  const tier=n%3===1,reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const special=n===22,tier=special||n%3===1,reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const d=document.createElement('dialog')
   let timer
   function end(){clearTimeout(timer);d.remove();resolve()}
   try{
    const k=Math.floor((n-1)/3),color=metals[k][1]
-   d.className='orShow'+(tier?' orBig':'')
+   d.className='orShow'+(tier?' orBig':'')+(special?' orOmnyx':'')
    d.style.setProperty('--shine',color)
    d.setAttribute('aria-label','Rank baru '+rankName(n))
-   const particles=Array.from({length:tier?36:18},(_,i)=>'<i style="--angle:'+i*137.5+'deg;--reach:'+(26+i%7*5)+'vmin;--lag:'+i%5*.046+'s"></i>').join('')
+   const particles=Array.from({length:special?112:tier?36:18},(_,i)=>'<i style="--angle:'+i*137.5+'deg;--reach:'+(26+i%7*5)+'vmin;--lag:'+i%5*.046+'s"></i>').join('')
    d.innerHTML='<div class="orSky" aria-hidden="true"><div></div>'+particles+'</div>'+
     (n>1?'<div class="orOld">'+crest(n-1)+'</div>':'')+
-    '<div class="orNew"><small>'+(n===1?'RANK TERBUKA':tier?'TIER BARU':'NAIK TINGKAT')+'</small>'+crest(n)+'<strong>'+rankName(n)+'</strong><p>'+
-    (n===1?'Perjalananmu dimulai':tier?'Batas skill naik ke Lv. '+(5+k)+(n===13?' · Ekspansi dan Multi Spin terbuka':''):n%3===0?'Bonus pendapatan +'+rankBonus(n)+'%':'Tingkat kedua tercapai')+'</p></div><button>Lanjut</button>'
+    '<div class="orNew"><small>'+(special?'ASCENSION AWAKENED':n===1?'RANK TERBUKA':tier?'TIER BARU':'NAIK TINGKAT')+'</small>'+crest(n)+'<strong>'+rankName(n)+'</strong><p>'+
+    (special?'THE ABSOLUTE · Kamu telah mencapai puncak OshiRoll.':n===1?'Perjalananmu dimulai':tier?'Batas skill naik ke Lv. '+(5+k)+(n===13?' · Ekspansi dan Multi Spin terbuka':''):n%3===0?'Bonus pendapatan +'+rankBonus(n)+'%':'Tingkat kedua tercapai')+'</p></div><button>Lanjut</button>'
    document.body.append(d);d.oncancel=e=>{e.preventDefault();end()}
    d.querySelector('button').onclick=end
    d.showModal()
-   timer=setTimeout(end,reduce?2100:tier?4100:2450)
-   play(n,reduce?0:tier?1.03:.46)
+   timer=setTimeout(end,reduce?2100:special?10500:tier?4100:2450)
+   play(n,reduce?0:special?1.8:tier?1.03:.46)
   }catch{end()}
  })
 }
 
 
 function rankFx(tone,n,hit){
+ if(n===22){
+  tone(42,2.8,hit,'sine',.38,24);tone(64,2.4,hit+.12,'triangle',.22,32);tone(98,2.2,hit+.28,'sine',.2,49)
+  for(const [i,f] of [196,294,392,587,784,1175,1568].entries()){tone(f,1.65,hit+.52+i*.095,'sine',.22/(i+1),f*1.008);tone(f*1.5,1.25,hit+.7+i*.08,'triangle',.07, f*1.02)}
+  for(let j=0;j<36;j++)tone(900+(j*173%1800),.28,hit+.85+j*.045,'sine',.035,1800+(j%5)*180)
+  return
+ }
  const tier=Math.floor((n-1)/3),big=n%3===1,root=380+tier*37+(n-1)%3*18
  if(hit){
   tone(115,hit,0,'sine',.33,720)
@@ -678,6 +697,21 @@ function ultraScene(card,index,total){
 }
 const ultraQueue=[]
 let celebrating=false
+let omnyxQueue=[],omnyxShowing=false
+function omnyxBanner(msg){
+ omnyxQueue.push(msg)
+ if(omnyxShowing)return
+ function next(){
+  if(!omnyxQueue.length){omnyxShowing=false;return}
+  omnyxShowing=true
+  const [player,...parts]=omnyxQueue.shift().split(' · ')
+  const banner=document.createElement('aside');banner.className='tdOmnyxJackpot';banner.setAttribute('role','status')
+  banner.innerHTML='<div class="omnyxSigil" aria-hidden="true">∞</div><div><small>GLOBAL ANNOUNCEMENT · THE ABSOLUTE</small><strong>OMNYX ASCENDED</strong><p><b></b> telah mencapai rank tertinggi OshiRoll.</p><em></em></div>'
+  banner.querySelector('b').textContent=player;banner.querySelector('em').textContent=parts.join(' · ')
+  document.body.append(banner);setTimeout(()=>{banner.remove();next()},9800)
+ }
+ next()
+}
 function ultraBanner(msg){
  ultraQueue.push(msg)
  if(celebrating)return
@@ -1039,7 +1073,8 @@ async function dashboard(sb){
    desk.innerHTML=`<h2>Kartu edisi khusus</h2><form class="maker" id="maker">
    <div><div id="proof"><div class="ghost">Pratinjau kartu</div></div>${input('photo','Foto publik','type="file" accept="image/*"')}</div><div class="stack">
    ${input('name','Nama kartu','maxlength="24"') }${input('label','Nama rarity','maxlength="16" placeholder="Misalnya Aurora"')}
-   <label>Bingkai, biaya upgrade & efek<select name="rank">${ranks.map((r,i)=>`<option value="${i}">${r}</option>`).join('')}</select></label>
+   <label>Rarity kartu<select name="rank">${ranks.map((r,i)=>`<option value="${i}">${r}</option>`).join('')}</select></label>
+   <label>Border khusus admin<select name="border"><option value="rarity">Border rarity bawaan</option><option value="admin">ADMIN · Obsidian Gold</option><option value="exclusive">EXCLUSIVE · Aurora Pearl</option></select></label>
    ${num('income','Koin dasar/dtk (pendapatan turun 15%)',50,1,100000)}${num('price','Harga dasar (harga beli naik 25%)',500,0,1000000000)}
    <label>Distribusi<select name="mode"><option value="roll">Masuk pool roll</option><option value="all">Hadiah semua pemain saat ini</option><option value="single">Hadiah satu username</option></select></label>
    ${input('target','Username','maxlength="80"') }${num('weight','Bobot roll per sejuta bobot normal',10000,1,1000000)}<small id="estimate"></small>
@@ -1052,8 +1087,8 @@ async function dashboard(sb){
     el.weight.parentElement.hidden=el.weight.disabled=mode!=='roll'
     const w=+el.weight.value
     $('estimate').textContent=mode==='roll'?'Peluang dasar '+(w*100/(1000000+w+cfg.cards.reduce((n,x)=>n+(x.active?x.weight:0),0))).toFixed(5)+'% sebelum event.':'Plot penuh? Kartu masuk koleksi. Nilai lepas 40% harga.'
-    if(jpg){embedded.preview=jpg;const c={member:'preview',rank:+el.rank.value}
-     const obj={id:'preview',name:el.namedItem('name').value||'Nama',label:el.label.value||'Edisi'}
+    if(jpg){embedded.preview=jpg;const obj={id:'preview',name:el.namedItem('name').value||'Nama',label:el.label.value||'Edisi',border:el.border.value}
+     const c={member:'preview',rank:+el.rank.value,custom:obj}
      const j=roster.findIndex(x=>x.id==='preview');if(j<0)roster.push(obj);else roster[j]=obj
      $('proof').innerHTML=artCard(c)}
    }
@@ -1189,6 +1224,7 @@ new MutationObserver(watchPhotos).observe(main,{childList:true,subtree:true})
 const feed=document.createElement('div')
 feed.className='feed';feed.setAttribute('aria-live','polite');document.body.append(feed)
 function flash(msg,kind){
+ if(kind!=='admin'&&typeof msg==='string'&&msg.startsWith('✦ OMNYX ✦ @'))return omnyxBanner(msg.slice('✦ OMNYX ✦ '.length))
  if(kind!=='admin'&&typeof msg==='string'&&msg.startsWith('✦ ULTRA ✦ @'))return ultraBanner(msg.slice('✦ ULTRA ✦ '.length))
  const el=document.createElement('p');el.textContent=msg;el.className=kind
  feed.append(el)
@@ -1211,7 +1247,7 @@ function showNews(rows){
   if(item.kind==='admin'||received.has(item.id))continue
   received.set(item.id,now)
   after=Math.max(after,item.id)
-  if(item.msg.startsWith('✦ ULTRA ✦ @'))flash(item.msg,'roll')
+  if(item.msg.startsWith('✦ OMNYX ✦ @')||item.msg.startsWith('✦ ULTRA ✦ @'))flash(item.msg,'roll')
   else pendingRoll.push(item.msg)
  }
  drainRoll()

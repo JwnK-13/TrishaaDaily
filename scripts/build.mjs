@@ -40,14 +40,19 @@ const rollPath=join(out,'roll-engine.mjs')
 const publicRoll=readFileSync(rollPath,'utf8')
  .replace(/^export const fees=.*$/m,'export const fees=[]')
  .replace(/^export const needs=.*$/m,'export const needs={}')
-if(!publicRoll.includes('export const fees=[]')||!publicRoll.includes('export const needs={}'))throw Error('Periksa aturan rank publik')
+ // Keep promotion requirements and card-consumption rules exclusively in the API source.
+ .replace(/^export function omnyxConsume\(s\)\{[\s\S]*?^\}\n/m,'')
+ .replace(/^export function requirements\(s,n\)\{[\s\S]*?^\}\n/m,'')
+ // The authoritative game action engine runs only in /api; do not ship its promotion rules.
+ .replace(/^export function act\(original,m,now,random,ids,cfg\)\{[\s\S]*$/m,'')
+if(!publicRoll.includes('export const fees=[]')||!publicRoll.includes('export const needs={}')||publicRoll.includes('500000000000')||publicRoll.includes('Kartu SS level 20')||publicRoll.includes('export function act(')||publicRoll.includes('export function requirements(')||publicRoll.includes('export function omnyxConsume('))throw Error('Periksa aturan rank publik')
 writeFileSync(rollPath,publicRoll)
 for(const f of paths){
  if(!f.endsWith('.html')||f==='index.html')continue
  const path=join(out,f)
- const html=readFileSync(path,'utf8').replace(/chat(-admin)?\.js\?v=\d+/g,'chat$1.js?v=membership1').replace(/\/piko\.mjs(?:\?v=avatar1)?"/g,'/piko.mjs?v=crestReset2"').replace('/profil.js','/profil.js?v=membership1')
+ const html=readFileSync(path,'utf8').replace(/chat(-admin)?\.js\?v=\d+/g,'chat$1.js?v=rank3').replace(/\/piko\.mjs(?:\?v=avatar1)?"/g,'/piko.mjs?v=omnyx1"').replace('/profil.js','/profil.js?v=rank3')
  if(!/<title/i.test(html))continue
- writeFileSync(path,html.replace(/<title/i,'<link rel="stylesheet" href="/styles-tags.css?v=membership1"><script defer src="/avatar-nav.js?v=1"></script><title'))
+ writeFileSync(path,html.replace(/<title/i,'<link rel="stylesheet" href="/styles-tags.css?v=omnyx1"><script defer src="/avatar-nav.js?v=1"></script><title'))
 }
 for(const file of paths){
  if(!file.endsWith('.html')||/^admin[\\/]/.test(file)||privateFiles.has(file))continue
