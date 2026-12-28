@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="id"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#fff8fb">
+<title>Feedback Piko · TrishaaDaily</title>
+<link rel="stylesheet" href="/td.css"><link rel="stylesheet" href="/replay-feedback.css?v=71">
+<style>#fbReady.guest{display:block;max-width:820px;margin:auto}.fb-inbox .spread{flex-wrap:wrap;gap:8px}#fbReady [hidden]{display:none!important}.fb-body{white-space:pre-wrap}#fbLogin{margin-bottom:20px}</style><style>
+body.feedback-page{background:radial-gradient(ellipse at 18% 0%,#292647,transparent 620px),#12141e;color:#f5f4ff;--line:#383c52;--pink:#c1afff;--muted:#c1c1d4;--ink:#f5f4ff;--paper:#1d2130;color-scheme:dark}
+.feedback-page header,.feedback-page .fb-item,.feedback-page .card{background:#1d2130;color:#f5f4ff;border:1px solid #383c52}
+.feedback-page :is(h1,h2,label,legend,nav a,.brand,.fb-back){color:#f6f3ff}
+.feedback-page :is(p,small){color:#cccde0}
+.feedback-page :is(textarea,select){background:#131623;border-color:#454964;color:white}
+.feedback-page .fb-answer{background:#302b4a;border-left:3px solid #b09aff}
+.feedback-page :is(.fb-answer strong,.eyebrow,h1 em,.fb-score){color:#c2afff}
+.feedback-page :is(.soft,.mint){background:#34334d;color:#e3dfff}
+.feedback-page .fb-compose button,.feedback-page .cta{background:#bfadff;color:#201d31}
+.feedback-page .fb-stars .chosen span{background:#3d345e;color:#ffda7d}
+</style></head><body class="feedback-page" data-feedback="piko">
+<header><nav><a class="brand" href="/#home">TrishaaDaily</a><div class="row"><a href="/piko">Piko</a><a class="pill soft" href="/feedback-piko" aria-current="page">Feedback</a><a href="/#saluran">Saluran</a></div></nav></header>
+<main class="wrap">
+ <div class="fb-top"><a href="/piko" class="fb-back">← Playland</a><span id="fbUser" class="pill mint" hidden></span></div>
+ <div class="fb-heading"><span class="eyebrow">PIKO / PLAYLAND</span><h1>Gimana <em>mainnya?</em></h1>
+ <p>Bagikan pengalaman main, laporkan bug, atau ajukan ide untuk Piko. Semua orang bisa membaca feedback baru dan balasan admin.</p></div>
+ <section class="card stack" id="fbLogin" hidden><h2>Masuk untuk kirim feedback</h2><p>Gunakan akun yang kamu pakai untuk main Piko agar balasan admin masuk ke akun yang sama.</p><div><a class="cta" id="fbEnter" href="/streaming?masuk=feedback">Masuk atau buat akun →</a></div></section>
+ <div class="notice" id="fbNotice" role="status">Memuat feedback…</div>
+ <div class="fb-layout" id="fbReady">
+  <div><form hidden class="card fb-compose" id="fbForm">
+   <fieldset><legend>Nilai pengalamanmu</legend><div id="fbStars" class="fb-stars"></div><span id="fbScale" aria-live="polite">Pilih 1 sampai 5 bintang</span></fieldset>
+   <label hidden>Acara<select id="fbEvent" name="event"><option value="">Streaming secara umum</option></select></label>
+   <label>Topik<select name="category"><option>Umum</option><option>OshiRoll</option><option>Brewek</option><option>Tebak Gambar</option><option>Puzzle</option><option>Kios</option><option>Chat</option><option>Pameran</option><option>Bug</option><option>Saran</option></select></label>
+   <label>Pesanmu<textarea name="text" id="fbText" required maxlength="1500" rows="5" placeholder="Apa yang kamu suka? Apa yang perlu kami perbaiki?"></textarea></label>
+   <div class="spread"><small>Jangan cantumkan token, sandi, email, atau nomor HP.</small><small id="fbChars">0/1500</small></div>
+   <label style="display:flex;gap:10px;align-items:start;font-size:.88rem"><input required type="checkbox" name="publish" style="width:18px;height:18px;flex:none">Saya setuju nama pengguna, rating, pesan, dan balasan admin tampil untuk umum.</label><button type="submit">Kirim feedback →</button>
+  </form></div>
+  <section class="stack fb-inbox"><div class="spread"><h2 id="fbHeading">Feedback publik</h2><button type="button" class="soft" id="fbMine" hidden>Pesan saya</button><button class="soft" id="fbRefresh">Perbarui</button></div>
+   <div class="stack" id="fbItems"></div>
+   <div class="spread"><button id="fbPrev" hidden class="soft">← Sebelumnya</button><button id="fbNext" hidden class="soft">Berikutnya →</button></div>
+  </section>
+ </div>
+</main><footer class="spread"><span>© 2026 TrishaaDaily · Fanmade</span><a href="/piko">Kembali ke Piko →</a></footer>
+<script src="/feedback.js?v=public5"></script></body></html>

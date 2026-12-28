@@ -513,11 +513,18 @@ function feedbackText(t,n){
  const text=t.replace(/\r\n?/g,'\n').replace(/[\x00-\x09\x0b-\x1f\x7f\u202a-\u202e]/g,'').trim();
  ensure(text.length>0&&text.length<=n,'Isi pesan 1–'+n+' karakter.');return text
 }
-async function feedbackList(b,viewer){
+const gameTopics=['Umum','OshiRoll','Brewek','Tebak Gambar','Puzzle','Kios','Chat','Pameran','Saran','Bug'];
+async function feedbackList(b,viewer,isPublic=false){
  const offset=b.offset??0;
  ensure(Number.isSafeInteger(offset)&&offset>=0&&offset<=100000);
- const scope=viewer!=null?'&viewer=eq.'+enc(String(viewer)):b.pending===true?'&reply=is.null':'';
- const rows=await db('td_stream_feedback?select=id,username,category,event_id,td_events(title),rating,body,reply,replied_at,created_at'+scope+'&order=created_at.desc,id.desc&limit=13&offset='+offset);
+ const area=b.area??(viewer===null&&!isPublic?'all':'streaming');
+ ensure(['streaming','piko'].includes(area)||area==='all'&&!isPublic&&viewer===null);
+ let scope=area==='all'?'':'&fb_area=eq.'+area;
+ if(isPublic)scope+='&fb_public=is.true';
+ else if(viewer!=null)scope+='&viewer=eq.'+enc(String(viewer));
+ else if(b.pending===true)scope+='&reply=is.null';
+ const fields=(isPublic?'':'id,event_id,')+'username,category,fb_area,fb_topic,fb_public,td_events(title),rating,body,reply,replied_at,created_at';
+ const rows=await db('td_stream_feedback?select='+fields+scope+'&order=created_at.desc,id.desc&limit=13&offset='+offset);
  return {items:rows.slice(0,12),more:rows.length>12}
 }
 async function feedbackEvents(viewer){
@@ -830,6 +837,11 @@ async function run(req,res){
   cookie(res,session);return {username};
  }
  const [s]=old?await db('td_sessions?digest=eq.'+old+'&expires=gt.'+enc(iso())+'&select=viewer,td_viewers(username,td_email)'):[];
+ if(a==='feedback.public'){
+  const result=await feedbackList(b,null,true);
+  const events=s&&b.area!=='piko'?await feedbackEvents(s.viewer).catch(()=>[]):[];
+  return {...result,username:s?.td_viewers.username||null,events}
+ }
  if(a==='visit'){
   if(old&&!s&&String(b.page||'').startsWith('/streaming/'))ensure(false,'Sesi berakhir.',401);
   const page=String(b.page||'').split(/[?#]/)[0];
@@ -867,19 +879,22 @@ async function run(req,res){
   return downloadVideo(id(b.event),viewer,b.h,res,req)
  }
  if(a==='feedback.list'){
-  const [list,events]=await Promise.all([feedbackList(b,viewer),feedbackEvents(viewer)]);
+  const [list,events]=await Promise.all([feedbackList(b,viewer),b.area==='piko'?[]:feedbackEvents(viewer)]);
   return {...list,events,username:s.td_viewers.username}
  }
  if(a==='feedback.send'){
   ensure(Number.isInteger(b.rating)&&b.rating>=1&&b.rating<=5,'Pilih bintang 1–5.');
-  ensure(topics.includes(b.category),'Kategori tidak valid.');
+  const area=b.area??'streaming',game=area==='piko';
+  ensure(game||area==='streaming');
+  ensure(!game||!b.event);
+  ensure((game?gameTopics:topics).includes(b.category),'Kategori tidak valid.');
   const body=feedbackText(b.text,1500),eid=b.event?id(b.event):null;
   if(eid){
    const [ev]=await db('td_events?id=eq.'+eid+'&select=id,free');
    ensure(ev,'Acara tidak tersedia.',404);await accessFor(ev,viewer)
   }
   await limit('feedback:'+viewer,8);
-  await db('td_stream_feedback','POST',{viewer:String(viewer),username:s.td_viewers.username,event_id:eid,body,category:b.category,rating:b.rating});
+  await db('td_stream_feedback','POST',{viewer:String(viewer),username:s.td_viewers.username,event_id:eid,body,category:game?'Umum':b.category,rating:b.rating,fb_area:area,fb_topic:game?b.category:null,fb_public:b.publish===true});
   return {ok:true}
  }
 
