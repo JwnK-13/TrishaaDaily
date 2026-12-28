@@ -1,5 +1,5 @@
 import {inStrike,outer,tileID,region,entrance,tierName,migrate,heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,objective,camps,stones,altars,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
-import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=festival2'
+import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=gallery5'
 import {roster,pool,ids,ayoIds} from './collection.mjs?v=ayo-community1'
 const embedded={}
 const coverURL='oshitalk-cover.jpg'
@@ -78,12 +78,12 @@ function artCard(c,style=''){
  if(c.custom&&!roster.some(m=>m.id===c.member))roster.push(c.custom)
  const k=c.rank,meta=personFor(c.member),border=['admin','exclusive'].includes(c.custom?.border)?c.custom.border:'rarity'
  const borderFx=border==='admin'?'<i class="borderAura"></i><i class="borderCrown">♛</i>':border==='exclusive'?'<i class="borderAura"></i><i class="borderPearl">✧</i>':''
- const gems=k>=8?Array.from({length:k>=9?8:6},(_,j)=>`<i class="spark" style="--x:${[5,89,8,93,6,80,94,49][j]}%;--y:${[26,83,91,16,66,5,56,96][j]}%;--wait:-${(j*.47).toFixed(2)}s"></i>`):k===7?Array.from({length:3},(_,j)=>`<i class="spark ayoSpark" style="--x:${[12,88,50][j]}%;--y:${[16,84,5][j]}%;--wait:-${(j*.63).toFixed(2)}s"></i>`).join(''):''
+ const gems=k>=8?Array.from({length:k>=9?8:6},(_,j)=>`<i class="spark" style="--x:${[5,89,8,93,6,80,94,49][j]}%;--y:${[26,83,91,16,66,5,56,96][j]}%;--wait:-${(j*.47).toFixed(2)}s"></i>`).join(''):k===7?Array.from({length:3},(_,j)=>`<i class="spark ayoSpark" style="--x:${[12,88,50][j]}%;--y:${[16,84,5][j]}%;--wait:-${(j*.63).toFixed(2)}s"></i>`).join(''):''
  return `<div class="print grade${k} ${border!=='rarity'?'frame-'+border:''} ${style}" style="--focal:${focal(c.member)}%" aria-label="${cardName(c.member)} · ${label(c)}">
  <div class="innerprint">${imageTag(c.member)}<div class="etch"></div>
  <div class="byline"><small>${label(c)}</small><b style="font-size:${Math.min(13.6,115/meta.name.length)}cqw">${fullName(c.member)}</b>
  ${variant(c.member)?`<span>${variant(c.member)}</span>`:''}</div></div>
- ${frame(k,border)}${borderFx}${k===9?'<svg class="prism" viewBox="0 0 100 20" aria-hidden="true"><path d="M0 8H29L36 12H64L71 8H100M16 5L35 5L50 18L65 5H84" fill="none" stroke="#fff6cf"/><path d="M32 6L41 1H59L68 6L50 19Z" fill="#f2c6ff" stroke="#fffbd7"/><path d="M32 6L49 6L41 1M49 6L68 6L59 1M49 6L50 19L39 6" fill="#faffff"/><path d="M50 19L59 6H68" fill="#98e7ff"/></svg>':''}${gems}</div>`
+ ${frame(k,border)}${k>=8&&border==='rarity'?`<svg class="crestRails" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true">${[0,1,2,3].map(j=>`<g transform="translate(${j%2*100} ${j>1?140:0}) scale(${j%2?-1:1} ${j>1?-1:1})"><path d="M2 67V18L18 2H41M4 53V24L24 4H34M2 14L7 9V3H14L9 7H3Z"/><path fill="currentColor" d="${k===9?'M1 40L4 32L7 40L4 48ZM4 12L12 4L12 9L9 12Z':'M1 40L4 34L5 44L3 49ZM3 4H11L3 12Z'}"/></g>`).join('')}</svg>`:''}${borderFx}${k===9?'<svg class="prism" viewBox="0 0 100 20" aria-hidden="true"><path d="M0 8H29L36 12H64L71 8H100M16 5L35 5L50 18L65 5H84" fill="none" stroke="#fff6cf"/><path d="M32 6L41 1H59L68 6L50 19Z" fill="#f2c6ff" stroke="#fffbd7"/><path d="M32 6L49 6L41 1M49 6L68 6L59 1M49 6L50 19L39 6" fill="#faffff"/><path d="M50 19L59 6H68" fill="#98e7ff"/></svg>':''}${gems}</div>`
 }
 function exhibit(id,r,j){
  const o=pool.find(a=>a.id===id)||pool[j%pool.length]
@@ -133,6 +133,7 @@ function lobby(){
  <a class="feature" href="/roll"><div class="featuretext"><span class="overline">TRISHAADAILY &nbsp; / &nbsp; CARD STUDIO</span><h1>Oshi <em>Roll</em></h1><p>Kumpulkan kartu, susun plot, dan bangun koleksi favoritmu.</p><strong class="primary">${s.draws?'Lanjut main':'Mulai main'} &nbsp; →</strong></div>${fan()}<span class="legend">${sample}</span></a>
  ${ayoEvent()}
   <div class="communityLinks"><a href="/chat">Community Chat <span>↗</span></a><a href="/pameran">Pameran Kartu <span>↗</span></a><a href="/kabar-kartu">Kabar Kartu <span>↗</span></a><a href="/leaderboard">Leaderboard <span>↗</span></a></div>
+  <section class="ideas"><div><strong>Punya ide atau menemukan bug?</strong><p>Bantu kami memperbaiki Piko. Saran dan laporanmu bisa dibaca pemain lain.</p></div><a class="primary" href="/feedback-piko">Kirim feedback ↗</a></section>
   <a class="portal" href="/rimba"><canvas width="530" height="145" id="previewRPG"></canvas><div><small>ACTION RPG &nbsp; / &nbsp; PIXEL SURVIVAL</small><b>Sumpah Bara</b></div><strong>Main ↗</strong></a>
   <div class="line sectionline"><h2>Mini games</h2><span>Playland Arcade</span></div>
   <div class="minis">${[['tebak','Kenali pola'],['puzzle','Susun potongan'],['brewek','Buka booster']].map(([key,sub],j)=>`<a href="/${key}"><div class="mini m${j}">${gameLogo(key)}</div><div><small>0${j+1} &nbsp;/&nbsp; ${sub}</small><h3>${names[key]} ↗</h3></div></a>`).join('')}</div>
@@ -382,12 +383,25 @@ function plots(){
  }).join('')}</div><p class="tip">Koin terus menumpuk saat kamu pergi. Kartu di koleksi berhenti menghasilkan. Sisa koin lama tetap bisa diklaim.</p>`
 }
 let albumFilter='',albumQuery=''
+let picking=false,dupes=false
+const selectedCards=new Set()
+const sameCard=c=>JSON.stringify([c.member,c.rank,c.custom?.id||null])
 function filterAlbum(){
+ const counts=new Map()
+ for(const c of s.owned)counts.set(sameCard(c),(counts.get(sameCard(c))||0)+1)
+ const visible=[]
+
  let total=0
  for(const el of main.querySelectorAll('[data-find]')){
-  const ok=(!albumFilter||el.dataset.rarity===albumFilter)&&el.dataset.find.includes(albumQuery.trim().toLowerCase())
+  const c=s.owned.find(c=>c.id===Number(el.dataset.num))
+  const ok=(!dupes||counts.get(sameCard(c))>1)&&(!albumFilter||el.dataset.rarity===albumFilter)&&el.dataset.find.includes(albumQuery.trim().toLowerCase())
   el.hidden=!ok
-  if(ok)total++
+  if(ok){total++;visible.push(c)}
+  if(picking)el.setAttribute('aria-pressed',String(selectedCards.has(c.id)))
+ }
+ if($('releaseBatch')){
+  const b=$('releaseBatch')
+  b.disabled=!selectedCards.size;b.textContent='Lepas ('+selectedCards.size+')'
  }
  if($('albumCount'))$('albumCount').textContent=total?total+' kartu':'Tidak ada kartu yang cocok.'
 }
@@ -395,14 +409,16 @@ document.getElementById('main').addEventListener('input',e=>{
  if(e.target.id==='findCard')albumQuery=e.target.value
  else if(e.target.id==='rarePick')albumFilter=e.target.value
  else return
- filterAlbum()
+ selectedCards.clear();filterAlbum()
 })
 function album(){
  if(catalog&&fixedSet)return shelf()
 
  return `<div class="line linehead"><div><h2>${focusSlot===null?'Koleksi':'Pilih kartu untuk plot '+(focusSlot+1)}</h2><p>${s.owned.length} / 200 kartu · ${new Set(s.owned.map(o=>o.member)).size} potret berbeda</p></div><div class="book">${fixedSet?'<button data-do="shelf">Indeks kartu</button>':''}<button class="muted" data-do="draw">Roll gratis</button></div></div>
  <div class="albumTools"><input type="search" id="findCard" aria-label="Cari kartu" value="${esc(albumQuery)}" placeholder="Cari nama atau seri kartu"><select id="rarePick" aria-label="Filter rarity"><option value="">Semua rarity</option>${ranks.map((v,i)=>`<option value="${i}" ${String(i)===albumFilter?'selected':''}>${esc(v)}</option>`).join('')}</select><small id="albumCount"></small></div>
- <div class="plots">${[...s.owned].sort((a,b)=>a.rank-b.rank||a.id-b.id).map(c=>`<button data-rarity="${c.rank}" data-find="${esc([c.custom?.name,personFor(c.member).name,personFor(c.member).version,c.custom?.label,ranks[c.rank]].join(' ').toLowerCase())}" class="slot full" data-do="open" data-num="${c.id}">${artCard(c)}<b>Lv.${c.lv} · +${money(liveRate(s,c))}/dtk</b><small>${s.slots.includes(c.id)?'Plot '+(s.slots.indexOf(c.id)+1):'Cadangan'}</small></button>`).join('')}</div>
+ <div class="batchBar"><button class="muted" data-do="dupes" aria-pressed="${dupes}">Duplikat saja</button>${focusSlot===null?`<button class="muted" data-do="batch">${picking?'Batal':'Pilih beberapa'}</button>${picking?'<button data-do="extras" class="muted">Pilih salinan ekstra</button><button id="releaseBatch" data-do="confirmBatch">Lepas</button>':''}`:''}</div>
+ ${picking?'<small>Pilih salinan ekstra menyisakan satu kartu level tertinggi atau kartu di plot. Mengubah filter membatalkan pilihan.</small>':''}
+ <div class="plots">${[...s.owned].sort((a,b)=>a.rank-b.rank||a.id-b.id).map(c=>`<button data-rarity="${c.rank}" data-find="${esc([c.custom?.name,personFor(c.member).name,personFor(c.member).version,c.custom?.label,ranks[c.rank]].join(' ').toLowerCase())}" class="slot full" ${picking&&s.slots.includes(c.id)?"disabled":""} data-do="open" data-num="${c.id}">${artCard(c)}<b>Lv.${c.lv} · +${money(liveRate(s,c))}/dtk</b><small>${s.slots.includes(c.id)?'Plot '+(s.slots.indexOf(c.id)+1):'Cadangan'}</small></button>`).join('')}</div>
  ${!s.owned.length?'<div class="void">Belum ada kartu. Roll gratis dulu, lalu beli kartu dengan koin.</div>':''}`
 }
 function details(c){
@@ -636,6 +652,33 @@ document.getElementById('main').addEventListener('click',async e=>{
   settings=false;auto=true;game();spinLoop();return
  }
  if(auto)autoStop()
+ if(op in navs||['shelf','vacant'].includes(op)){selectedCards.clear();picking=dupes=false}
+ if(op==='dupes'){dupes=!dupes;selectedCards.clear();b.setAttribute('aria-pressed',String(dupes));return filterAlbum()}
+ if(op==='batch'){picking=!picking;selectedCards.clear();return game()}
+ if(picking&&op==='open'){
+  if(s.slots.includes(i))return
+  if(selectedCards.has(i))selectedCards.delete(i);else selectedCards.add(i)
+  return filterAlbum()
+ }
+ if(picking&&op==='extras'){
+  selectedCards.clear()
+  const kept=new Set(),active=c=>s.slots.includes(c.id)
+  const visible=new Set([...main.querySelectorAll('[data-find]')].filter(x=>!x.hidden).map(x=>Number(x.dataset.num)))
+  for(const c of [...s.owned].sort((a,b)=>Number(active(b))-Number(active(a))||b.lv-a.lv||a.id-b.id)){
+   const key=sameCard(c)
+   if(kept.has(key)&&!active(c)&&visible.has(c.id))selectedCards.add(c.id)
+   kept.add(key)
+  }
+  if(!selectedCards.size)notice('Tidak ada salinan ekstra di luar plot.')
+  return filterAlbum()
+ }
+ if(picking&&op==='confirmBatch'){
+  const batch=s.owned.filter(c=>selectedCards.has(c.id))
+  const coins=batch.reduce((n,c)=>n+Math.floor(cardPrice(c)*.4)+claimable(c),0)
+  const rare=batch.filter(c=>c.rank>=8||c.lv>1||c.custom).length
+  if(!batch.length||!confirm('Lepas permanen '+batch.length+' kartu untuk '+coins.toLocaleString('id-ID')+' koin?'+(rare?'\nTermasuk '+rare+' kartu SS, Ultra, admin atau di atas Lv. 1.':'')+'\nKartu yang dipajang akan hilang dari pameran. Indeks tetap tersimpan.'))return
+  return playMove({op:'releaseMany',ids:[...selectedCards]})
+ }
  if(op==='prefs'){settings=!settings;game();return}
  if(op==='book'){book=b.dataset.book;tier=-1;game();return}
  if(op==='reward')return playMove({op,i,group:b.dataset.group,period:s[b.dataset.group]?.id})
@@ -837,6 +880,7 @@ async function playMove(m){
    if(s.ladder===m.target)await rankShow(s.ladder,(n,t)=>sound.play('rank',n,t))
   }else{await action(m);sound.play(m.op)}
 
+  if(m.op==='releaseMany'){picking=false;selectedCards.clear()}
   if(m.op==='buy'&&!offers().length){catalog=false;choosing=s.owned.at(-1);tab='album'}
   if(['place','remove','release'].includes(m.op)){
    opened=choosing=focusSlot=null;tab=m.op==='release'?'album':'plot'
@@ -964,6 +1008,12 @@ const $=id=>document.getElementById(id),main=$('main'),page=document.body.datase
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const titles={roll:1,tebak:1,puzzle:1,brewek:1}
 let me,busy=false,timer
+const menu=document.querySelector('header nav')
+if(menu&&!menu.querySelector('a[href="/#saluran"]')){
+ const channel=document.createElement('a');channel.href='/#saluran';channel.textContent='Saluran'
+ menu.insertBefore(channel,menu.querySelector(':scope > .spot'))
+ menu.closest('header').classList.add('playNav')
+}
 const activePath={showcase:'/pameran',cardnews:'/kabar-kartu'}[page]||(titles[page]?'/piko':'/'+page);document.querySelector('nav a[href="'+activePath+'"]')?.classList.add('on')
 function notice(t){
  const d=document.querySelector('dialog[open]')
@@ -2567,37 +2617,89 @@ async function communityChat(){
 }
 async function showcasePage(){
  main.innerHTML=`<section class="communityPage stack"><div class="communityHead"><div><small>TRISHAADAILY / PLAYER COLLECTIONS</small><h1>Pameran Kartu</h1><p>Pajang sampai tiga kartu favoritmu. Pemain lain bisa memberi like dan favorit.</p></div><a class="muted" href="/profil?dari=piko#gameMeta">Atur kartu saya ↗</a></div><div id="showcaseFeed" class="showcaseFeed"><p class="muted">Memuat pameran…</p></div></section>`
- const feed=$('showcaseFeed')
+ async function pinCall(op,data={}){
+  if(!window.supabase||!window.SB_URL||!window.SB_ANON)return
+  client??=window.supabase.createClient(window.SB_URL,window.SB_ANON)
+  const {data:{session}}=await client.auth.getSession()
+  if(!session)return
+  const r=await pikoFetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'owner',op,...data})})
+  if(!r.ok)throw Error('Gagal menyematkan. Periksa sesi owner dan pesan.')
+  return r.json()
+ }
+ let client,owner=false,offset=0,current=[]
+ const pager=document.createElement('div')
+ pager.className='galleryPager'
+  const feed=$('showcaseFeed')
  const render=items=>{
   if(!items.length){feed.innerHTML='<div class="void">Belum ada pemain yang memajang kartu. Jadilah yang pertama!</div>';return}
-  feed.innerHTML=items.map(player=>`<article class="showcasePlayer">
+  feed.innerHTML=items.map(player=>`<article class="showcasePlayer ${player.pinned?'featuredGallery':''}">
+   ${player.pinned||owner?`<div class="pinLine">${player.pinned?'<b>◆ Disematkan</b>':''}${owner?`<button class="muted" data-feature="${player.viewer}">${player.pinned?'Lepas pin':'Sematkan'}</button>`:''}</div>`:''}
    <div class="showcaseOwner">${face(player.username,player.photo)}<div><b>${esc(player.username)}</b><div>${titleChip(player.title)}${chips(player.roles||[])}</div><small>Oshi · ${esc(player.oshi||'Belum diisi')}</small></div></div>
    <div class="showcaseCards">${player.cards.map(card=>`<div class="showcaseCard">${artCard(card)}<div class="showcaseReactions"><button data-react="like" data-owner="${player.viewer}" data-card="${card.id}" ${player.viewer===me.uid?'disabled':''} class="${card.liked?'picked':''}">♥ ${card.likes}</button><button data-react="favorite" data-owner="${player.viewer}" data-card="${card.id}" ${player.viewer===me.uid?'disabled':''} class="${card.favorited?'picked':''}">✦ ${card.favorites}</button></div></div>`).join('')}</div>
   </article>`).join('')
  }
- const load=async()=>{const r=await api('showcaseList',{offset:0});render(r.items||[])}
+ feed.after(pager)
+ async function load(start=offset){
+  const r=await api('showcaseList',{offset:start})
+  if(start&&!r.items.length)return load(0)
+  offset=start;current=r.items;render(current);watchPhotos()
+  pager.innerHTML=`<button class="muted" data-step="-10" ${offset?'':'disabled'}>← Sebelumnya</button><span>Hal. ${offset/10+1}</span><button class="muted" data-step="10" ${r.more?'':'disabled'}>Berikutnya →</button>`
+  pager.hidden=!offset&&!r.more
+ }
+ pager.onclick=e=>{const b=e.target.closest('[data-step]');if(b&&!b.disabled)task(async()=>{await load(offset+Number(b.dataset.step));feed.scrollIntoView({block:'start'})})}
  try{await load()}catch(e){feed.textContent=e.message}
- feed.onclick=e=>{const b=e.target.closest('[data-react]');if(!b||b.disabled)return;task(async()=>{
+ async function checkGallery(){try{if((await pinCall('pinCheck'))?.allowed){owner=true;render(current);watchPhotos()}}catch{}}
+ if(window.supabase)checkGallery()
+ else document.querySelector('script[src*="supabase-js"]')?.addEventListener('load',checkGallery,{once:true})
+ feed.onclick=e=>{
+ const card=e.target.closest('.showcaseCard .print')
+ if(card){
+  const dialog=document.createElement('dialog');dialog.className='galleryZoom'
+  const close=document.createElement('button');close.textContent='Tutup'
+  dialog.append(card.cloneNode(true),close);document.body.append(dialog)
+  dialog.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();dialog.showModal();return
+ }
+ const pin=e.target.closest('[data-feature]')
+ if(pin&&owner)return task(async()=>{
+  const p=current.find(x=>x.viewer===pin.dataset.feature)
+  if(!p||!confirm(p.pinned?'Lepas pin pameran ini?':'Sematkan pameran '+p.username+' di urutan pertama dan ganti pin lama?'))return
+  if(!(await pinCall('pinGallery',{viewer:p.viewer,set:!p.pinned}))?.ok)throw Error('Masuk kembali sebagai owner.')
+  await load(0);feed.scrollIntoView({block:'start'})
+ })
+ const b=e.target.closest('[data-react]');if(!b||b.disabled)return;task(async()=>{
   await api('showcaseReact',{owner:b.dataset.owner,card:Number(b.dataset.card),reaction:b.dataset.react});await load()
  })}
 }
 async function cardNewsPage(){
  main.innerHTML=`<section class="communityPage stack"><div class="communityHead"><div><small>TRISHAADAILY / GLOBAL DROPS</small><h1>Kabar Kartu</h1><p>25 kartu langka terbaru dari seluruh pemain. Diperbarui otomatis.</p></div><span class="liveDot">GLOBAL FEED</span></div><div id="cardNewsFeed" class="cardNewsFeed"><p class="muted">Memuat kabar…</p></div></section>`
  const feed=$('cardNewsFeed')
- let latest=0,loading=false,again=false
+ let latest=0,loading=false,again=false,ultra=false,iteration=0
+ const tabs=document.createElement('div')
+ tabs.className='batchBar';feed.before(tabs)
+ tabs.innerHTML='<button aria-pressed="true">Semua</button><button aria-pressed="false">✦ Ultra</button>'
+ tabs.onclick=e=>{
+  if(e.target.tagName!=='BUTTON')return
+  const next=e.target===tabs.lastElementChild
+  if(ultra===next)return
+  ultra=next;iteration++;latest=0;feed.textContent='Memuat kabar...'
+  for(const b of tabs.children)b.setAttribute('aria-pressed',String(b===e.target))
+  updateFeed()
+ }
  async function updateFeed(){
  if(!feed.isConnected||document.hidden)return
  if(loading){again=true;return}
  loading=true
+ const request=iteration
  try{
-  const {items,unchanged}=await api('cardNews',{latest})
+  const {items,unchanged}=await api('cardNews',{latest,ultra})
+  if(request!==iteration)return
   if(unchanged)return
   feed.innerHTML=items.slice(0,25).map(x=>`<article class="cardNewsItem">
    <div class="cardNewsUser">${face(x.username,x.photo)}<div><b>${esc(x.username)}</b><div>${titleChip(x.title)}${chips(x.roles||[])}</div><small>${new Date(x.created_at).toLocaleString('id-ID')}</small></div><span class="band grade${x.rank}">${esc(ranks[x.rank]||'Kartu')}</span></div>
    <div class="cardNewsCard">${artCard({member:x.member,rank:x.rank,custom:x.custom})}<div><small>BERHASIL MENDAPATKAN</small><h2>${esc(x.custom?.name||personFor(x.member).name)}</h2><b>${esc(x.custom?.label||ranks[x.rank])}</b><p>${x.rank===9?'Ultra':x.rank===8?'SS':x.rank===7?'Ayo Senyumlah':x.rank===6?'Secret':'Kartu langka'} · OshiRoll</p></div></div>
   </article>`).join('')||'<div class="void">Belum ada kabar kartu langka. Semoga drop pertamamu segera muncul!</div>'
   latest=items[0]?.id||0;watchPhotos()
- }catch(e){if(!latest)feed.textContent=e.message}finally{loading=false;if(again){again=false;setTimeout(updateFeed,3500)}}
+ }catch(e){if(!latest&&request===iteration)feed.textContent=e.message}finally{loading=false;if(again){again=false;setTimeout(updateFeed,request===iteration?3500:0)}}
  }
  let queued
  window.addEventListener('pikoTick',()=>{

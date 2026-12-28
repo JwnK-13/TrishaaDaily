@@ -228,6 +228,14 @@ export function act(original,m,now,random,ids,cfg){
   for(const o of s.owned)if(!m.id||o.id===m.id){amount+=claimable(o);o.bank%=100000}
   check(amount>0,'Belum ada koin utuh untuk diklaim.')
   s.cash+=amount;count('earned',amount);msg='+'+amount.toLocaleString('id-ID')+' koin';break}
+ case 'releaseMany':{
+  check(Array.isArray(m.ids)&&m.ids.length>0&&m.ids.length<=s.owned.length&&m.ids.every(id=>Number.isSafeInteger(id)&&id>0),'Pilih kartu yang valid.')
+  const take=new Set(m.ids),batch=s.owned.filter(o=>take.has(o.id))
+  check(take.size===m.ids.length&&batch.length===take.size&&!s.slots.some(id=>take.has(id)),'Koleksi berubah atau kartu sedang dipasang. Tidak ada yang dilepas.')
+  const payout=batch.reduce((n,o)=>n+Math.floor(cardPrice(o)*.4)+claimable(o),0)
+  check(Number.isFinite(payout)&&payout>=0,'Nilai kartu tidak valid.')
+  s.cash+=payout;s.owned=s.owned.filter(o=>!take.has(o.id))
+  msg=batch.length+' kartu dilepas · +'+payout.toLocaleString('id-ID')+' koin';break}
  case 'release':
   check(c&&!s.slots.includes(c.id))
   s.cash+=Math.floor(cardPrice(c)*.4)+claimable(c)

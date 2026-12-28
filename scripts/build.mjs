@@ -151,7 +151,6 @@ for(const f of paths){
 for(const name of ['piko.html','admin/index.html']){
  const file=join(out,name)
  let page=readFileSync(file,'utf8').replace('/feedback.js?v=71','/feedback.js?v=public5')
- if(name==='piko.html')page=page.replace('<main id="main">','<div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;padding:8px 12px 16px"><a class="muted" style="padding:9px 18px;border-radius:24px;background:var(--paper)" href="/feedback-piko">✎ Feedback Piko</a><a class="muted" style="padding:9px 18px;border-radius:24px;background:var(--paper)" href="/#saluran">Saluran ↗</a></div><main id="main">')
  writeFileSync(file,page)
 }
 console.log('TrishaaDaily siap:', paths.size+1, 'file publik')

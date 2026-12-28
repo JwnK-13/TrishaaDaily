@@ -325,8 +325,8 @@ async function chatList(viewer){
 }
 async function showcaseList(viewer,offset=0){
  const start=Number.isSafeInteger(offset)?Math.max(0,Math.min(offset,10000)):0
- const metas=await db('piko_profile_meta?select=viewer,selected_title,featured_cards&order=updated_at.desc&limit=100&offset='+start)
- const chosen=metas.filter(x=>Array.isArray(x.featured_cards)&&x.featured_cards.length).slice(0,24)
+ const metas=await db('rpc/piko_gallery_page',{p_start:start})
+ const chosen=metas.slice(0,10)
  if(!chosen.length)return {items:[],more:false}
  const viewers=chosen.map(x=>String(x.viewer)),list='('+viewers.join(',')+')'
  const [profiles,players,reactions]=await Promise.all([
@@ -343,7 +343,7 @@ async function showcaseList(viewer,offset=0){
   if(!cards.length)continue
   const own=items.length
   items.push({
-   viewer:id,username:profile.username,photo:profile.photo,oshi:profile.oshi,
+   pinned:m.pinned===true,viewer:id,username:profile.username,photo:profile.photo,oshi:profile.oshi,
    title:m.selected_title||(state.ladder?rankName(state.ladder):null),ladder:state.ladder||0,roles:profile.roles,
    cards:cards.map(c=>{
     const rs=reactions.filter(r=>String(r.owner)===id&&Number(r.card_id)===Number(c.id))
@@ -353,10 +353,10 @@ async function showcaseList(viewer,offset=0){
    })
   })
  }
- return {items,more:chosen.length===24}
+ return {items,more:metas.length>10}
 }
-async function cardNewsList(latest){
- const rows=await db('piko_card_news?select=id,viewer,member,rank,custom,created_at&order=id.desc&limit=25')
+async function cardNewsList(latest,ultra){
+ const rows=await db((ultra?'piko_ultra_feed':'piko_card_news')+'?select=id,viewer,member,rank,custom,created_at&order=id.desc&limit=25')
  if(latest&&rows[0]?.id===latest)return {unchanged:true}
  const profiles=await decorateProfiles(rows.map(x=>x.viewer))
  return {items:rows.map(x=>({...x,...(profiles.get(String(x.viewer))||{username:'Pemain',photo:'',roles:[],title:null})}))}
@@ -440,6 +440,15 @@ async function run(req){
    check(['silent','optional','force'].includes(b.mode)&&typeof b.automatic==='boolean'&&typeof b.send==='boolean'&&!(b.send&&b.automatic),'Pengaturan tidak valid.')
    return db('rpc/td_update_write',{p_zone:b.zone,p_auto:b.automatic,p_mode:b.mode,p_send:b.send})
   }
+  if(b.op==='pinGallery'){
+   check(uuid.test(String(b.viewer))&&typeof b.set==='boolean','Pilihan tidak valid.')
+   if(b.set){
+    const [m]=await db('piko_profile_meta?viewer=eq.'+q(b.viewer)+'&select=featured_cards')
+    check(m?.featured_cards?.length,'Pameran kosong.')
+    await db('piko_gallery_pin?on_conflict=slot',{slot:1,viewer:b.viewer},'POST','resolution=merge-duplicates,return=minimal')
+   }else await db('piko_gallery_pin?slot=eq.1&viewer=eq.'+q(b.viewer),undefined,'DELETE')
+   return {ok:true}
+  }
   if(b.op==='pinCheck')return {allowed:true}
   if(b.op==='pinChat'){
    check(Number.isSafeInteger(b.id)&&b.id>0&&typeof b.set==='boolean','Pesan tidak valid.')
@@ -509,7 +518,7 @@ async function run(req){
   check(member,'Aktifkan profil dulu.')
   return playerCards(b.users,name)
  }
- if(a==='cardNews')return cardNewsList(b.latest)
+ if(a==='cardNews')return cardNewsList(b.latest,b.ultra===true)
  if(a==='ayoClaim'||a==='ayoRedeem'){
   const redeem=a==='ayoRedeem'
   if(redeem)check(uuid.test(String(b.event)))
