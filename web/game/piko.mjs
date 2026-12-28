@@ -1,5 +1,5 @@
 import {inStrike,outer,tileID,region,entrance,tierName,migrate,heroes,buildings,people,recipes,story,lore,hash,gap,river,zone,elevation,ground,objectAt,objective,camps,stones,altars,startWorld,maxlife,near,step,dirs,journey} from './rimba-engine.mjs'
-import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=gallery5'
+import {rankName,skillCap,rankBonus,tiers,modes,cleared,weekAt,cardPrice,oddsFor,boostAt,ranks,prices,output,first,skills,quests,dayAt,create,chances,cost,rate,inSlot,totalRate,skillOpen,claimable,update} from './roll-engine.mjs?v=eco10'
 import {roster,pool,ids,ayoIds} from './collection.mjs?v=ayo-community1'
 const embedded={}
 const coverURL='oshitalk-cover.jpg'
@@ -147,14 +147,15 @@ const prefKey=()=> 'td-autostop-v2:'+me.name
 function loadStops(){
  try{const saved=localStorage.getItem(prefKey()),a=JSON.parse(saved??localStorage.getItem('td-autostop:'+me.name));if(Array.isArray(a)&&a.every(n=>Number.isInteger(n)&&ranks[n]))stops=saved===null?[...new Set([...a,9])]:a}catch{}
 }
-const matchStop=()=>offers().some(c=>stops.includes(c.rank))
-function autoStop(){auto=false;clearTimeout(spinTimer)}
+const matchStop=()=>offers().some(c=>c.rank===9||stops.includes(c.rank))
+function autoStop(){nextInterval=1300;auto=false;clearTimeout(spinTimer)}
 function spinControls(){
  return `<div class="spinBar"><span><b>×${1+s.skill[4]} kartu</b> · ${money(s.spins)} spin</span><a href="/roll#index">Indeks kartu ↗</a></div>`
 }
 function autoTools(){
  if(!s.skill[3])return '<button class="muted" data-do="tree">Buka Auto Roll · 100.000</button>'
  return `<div class="autoRow"><button data-do="auto" class="${auto?'hot':'muted'}">${auto?'◼ Stop Auto':'▶ Auto Roll'}</button><button class="muted" data-do="prefs" aria-expanded="${settings}">⚙ Auto Stop</button></div>
+ <small>Mode hemat · Hingga 10 putaran per grup. Stop menampilkan hasil akhir grup. Pilih Auto Stop untuk menyimpan tawaran target. Ultra selalu berhenti.</small>
  <small class="spinHint">Berhenti di ${stops.map(i=>ranks[i]).join(', ')||'tombol Stop saja'}.</small>
  ${settings?`<fieldset class="stopList"><legend>Hentikan jika salah satu kartu ini muncul</legend>${ranks.map((r,i)=>`<label><input type="checkbox" data-stop="${i}" ${stops.includes(i)?'checked':''}>${r}</label>`).join('')}<small>Tiap centang berlaku sendiri. Tersimpan di perangkat ini.</small></fieldset>`:''}`
 }
@@ -172,6 +173,7 @@ function mainStopListener(){
 function multi(){
  return spinControls()+`<div class="deals">${offers().map((o,i)=>`<div>${artCard(o)}<small>+${money(liveRate(s,o))}/dtk</small><button data-do="buy" data-num="${i}" ${cardPrice(o)>s.cash?'disabled':''}>Beli · ${money(cardPrice(o))}</button></div>`).join('')}</div><div class="rollDock"><button data-do="roll">Roll lagi · Gratis</button>${autoTools()}<button class="text" data-do="odds">Peluang</button></div>`
 }
+let nextInterval=1300
 function spinLoop(){
  clearTimeout(spinTimer)
  if(!auto)return
@@ -179,8 +181,8 @@ function spinLoop(){
  spinTimer=setTimeout(()=>{
   if(!auto||document.hidden||tab!=='draw')return autoStop()
   if(lock||busy)return spinLoop()
-  playMove({op:'roll',auto:true,stop:[...stops]})
- },Math.max(180,1300-(performance.now()-lastStart)))
+  playMove({op:'roll',auto:true,economy:true,stop:[...stops]})
+ },Math.max(180,nextInterval-(performance.now()-lastStart)))
 }
 const waitRoll=ms=>new Promise(done=>window.setTimeout(done,ms))
 function paintRoll(cards){
@@ -857,12 +859,14 @@ async function playMove(m){
    sound.play('roll')
    waitingForReveal=true
    const frames=await action(m)
+   if(m.auto&&auto)nextInterval=3250+Math.random()*120
+   const frameDelay=m.auto&&frames.length?Math.max(175,Math.min(310,(nextInterval-(performance.now()-lastStart)-225)/frames.length)):235
    main.classList.remove('rolling')
    if(!document.hidden){
     for(const cards of frames){
      if(!auto||document.hidden)break
      paintRoll(cards)
-     await waitRoll(235)
+     await waitRoll(frameDelay)
     }
     const rest=(m.auto?170:200)-(performance.now()-start)
     if(rest>0)await waitRoll(rest)
@@ -874,7 +878,7 @@ async function playMove(m){
     for(const [i,c] of ultras.entries())await ultraScene(c,i+1,ultras.length)
    }else if(!m.auto||matchStop())sound.play('card',best)
    waitingForReveal=false
-   if(m.auto&&matchStop()){autoStop();notice('Auto Stop · '+ranks[offers().find(o=>stops.includes(o.rank)).rank])}
+   if(m.auto&&matchStop()){autoStop();notice('Auto Stop · '+ranks[offers().find(o=>o.rank===9||stops.includes(o.rank)).rank])}
    }else if(m.op==='promote'){
    await action(m)
    if(s.ladder===m.target)await rankShow(s.ladder,(n,t)=>sound.play('rank',n,t))

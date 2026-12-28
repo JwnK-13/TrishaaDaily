@@ -185,12 +185,14 @@ export function act(original,m,now,random,ids,cfg){
   award=g.prize
   if(won)count(k)
  }
+ const pools=new Map()
  function pick(pack=false){
   const {probs,extra}=oddsFor(s.skill[0],pack?{events:cfg?.events}:cfg,s.at,pack)
   let x=random(10000000)/10000000,r=0
   while(r<probs.length-1&&x>=probs[r])x-=probs[r++]
   if(r>=ranks.length){const custom=extra[r-ranks.length];return {member:custom.id,custom,rank:custom.rank,lv:1}}
-  const list=roster.filter(o=>ids.includes(o.id)&&(o.rank===r||o.rank===undefined))
+  if(!pools.has(r))pools.set(r,roster.filter(o=>ids.includes(o.id)&&(o.rank===r||o.rank===undefined)))
+  const list=pools.get(r)
   check(list.length,'Rarity ini belum tersedia.')
   return {rank:r,member:list[random(list.length)].id,lv:1}
  }
@@ -202,7 +204,8 @@ export function act(original,m,now,random,ids,cfg){
   check(!s.lastRoll||s.at-s.lastRoll>=160,'Tunggu sebentar sebelum roll lagi.')
   const stop=m.auto?(m.stop??[3,4,5,6,7,8,9]):[]
   check(Array.isArray(stop)&&stop.length<=ranks.length&&stop.every(i=>Number.isInteger(i)&&ranks[i]))
-  const rounds=m.auto?Math.min(4,Math.max(1,Math.floor((s.at-s.lastRoll)/200))):1
+  const economy=m.auto===true&&m.economy===true
+  const rounds=m.auto?Math.min(economy?10:4,Math.max(1,Math.floor((s.at-s.lastRoll)/(economy?325:200)))):1
   for(let turn=0;turn<rounds;turn++){
    s.offers=Array.from({length:1+s.skill[4]},()=>pick())
    frames.push(s.offers)
