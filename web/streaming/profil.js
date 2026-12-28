@@ -124,3 +124,22 @@ submit('save',async()=>{user=await request('profile.save',{account:user.username
 submit('issue',async f=>{const d=await request('profile.code',{account:user.username,password:f.querySelector('input').value});f.reset();by('code').textContent=d.code.match(/.{4}/g).join('-');recovery(d.until);say('Simpan kode di bawah sekarang. Kode hanya ditampilkan sekali.')});
 submit('reset',async f=>{await request('profile.reset',Object.fromEntries(new FormData(f)));f.reset();f.hidden=true;say('Password diperbarui. Masuk kembali dan buat kode baru di Profil.')});
 init().catch(e=>say(e.message))
+
+// Ayo realtime sync
+if(game)window.addEventListener('storage',async e=>{
+ if(e.key!=='td-ayo-sync'||!user?.username)return
+ const meta=await pikoRequest('profileMeta').catch(()=>null)
+ if(!meta)return
+ const select=by('profileTitle')
+ if(select&&!Array.from(select.options).some(o=>o.value==='Ayo Senyumlah Collector')&&meta.availableTitles.includes('Ayo Senyumlah Collector')){
+  select.add(new Option('Ayo Senyumlah Collector','Ayo Senyumlah Collector'))
+  by('saveTitle').disabled=false
+ }
+ const el=document.querySelector('.ayoAchievement')
+ if(!el||!select){renderGameMeta(meta);return}
+ if(meta.achievements.some(a=>a.id==='ayo-collector'&&a.unlocked)){
+  el.classList.remove('locked');el.classList.add('unlocked')
+  el.querySelector('em').textContent='Terbuka'
+  el.querySelector('span').textContent='★'
+ }
+})

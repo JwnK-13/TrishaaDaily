@@ -1561,7 +1561,7 @@ function startNews(){
   try{
    const client=window.supabase.createClient(window.SB_URL,window.SB_ANON,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
    client.channel('piko-notices-v1').on('postgres_changes',{event:'UPDATE',schema:'public',table:'td_piko_signal'},wakeNews)
-   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'piko_feed_tick'},()=>{if(page==='cardnews')window.dispatchEvent(new Event('pikoTick'));if(Date.now()-lastNews>8500)wakeNews()})
+   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'piko_feed_tick'},payload=>{if(page==='cardnews')window.dispatchEvent(new Event('pikoTick'));if(!document.hidden)scheduleFestival(payload.new?.ayo_revision)})
    .subscribe(status=>{liveNews=status==='SUBSCRIBED';if(liveNews)wakeNews()})
   }catch{liveNews=false}
  }
@@ -2547,13 +2547,26 @@ async function cardNewsPage(){
  await updateFeed()
 }
 
+let ayoRevision,ayoTimer
+const festivalStart=Date.now()
+function scheduleFestival(rev){
+ if(rev==null||String(rev)==='0'||String(rev)===ayoRevision)return
+ ayoRevision=String(rev)
+ clearTimeout(ayoTimer)
+ ayoTimer=setTimeout(async()=>{
+  try{festivalNews((await api('ayoFeed')).winners)}
+  catch{wakeNews()}
+ },320+Math.random()*180)
+}
 const festivalSeen=new Set(),festivalQueue=[]
 let showingFestival=false
 function festivalNews(rows){
  for(const row of rows){
-  if(!row.name||festivalSeen.has(row.at))continue
-  festivalSeen.add(row.at)
-  const key='ayoReward:'+row.at
+  if(!row.name||row.age>(Date.now()-festivalStart)/1000+15)continue
+  const id=row.name+'|'+Date.parse(row.at)
+  if(festivalSeen.has(id))continue
+  festivalSeen.add(id)
+  const key='ayoReward:'+id
   try{if(sessionStorage.getItem(key))continue;sessionStorage.setItem(key,'1')}catch{}
   festivalQueue.push(row.name)
  }
@@ -2572,7 +2585,8 @@ function festivalNews(rows){
  next()
 }
 async function ayoPage(){
- const {found,reward}=await api('ayoStatus')
+ const initial=await api('ayoStatus')
+ const found=initial.found;let reward=initial.reward
  const got=new Set(found),total=ayoIds.length,left=total-got.size
  const ready=total>0&&left===0
  main.innerHTML=`<div class="line gamebar"><a href="/piko">← Playland</a><a href="/roll">OshiRoll ↗</a></div>
@@ -2603,18 +2617,27 @@ async function ayoPage(){
    btn.disabled=true
    btn.textContent='Memeriksa hadiah…'
    let result
-   try{result=await api('ayoClaim')}
-   catch(e){
-    const state=await api('ayoStatus').catch(()=>null)
-    if(!state?.reward?.claimed_at){
-     btn.disabled=false
-     btn.textContent='Klaim semua hadiah'
-     throw e
+   let failure
+   try{result=await api('ayoClaim')}catch(e){failure=e}
+   reward=result?.reward
+   if(!reward){
+    for(const delay of [0,900,2400]){
+     if(delay)await new Promise(r=>setTimeout(r,delay))
+     const state=await api('ayoStatus').catch(()=>null)
+     if(state?.reward){reward=state.reward;break}
+     if(failure?.status===400)break
     }
-    result={already:true}
    }
-   notice(result.already?'Hadiah sudah pernah diklaim.':'Hadiah terklaim! Title dan achievement ada di Profil. Tiket tersedia di Kios.')
-   wakeNews();await ayoPage().catch(()=>{btn.textContent='Hadiah sudah diklaim';notice('Klaim berhasil. Muat ulang untuk melihat hadiah.')})
+   if(!reward){
+    btn.disabled=false
+    btn.textContent='Klaim semua hadiah'
+    throw failure||Error('Klaim belum terkonfirmasi. Coba lagi sebentar.')
+   }
+   show('rewards')
+   notice('Hadiah sudah diklaim! Title dan achievement ada di Profil. Tiket tersedia di Kios.')
+   if(reward.claimed_at&&(!result?.already||result.recovered))festivalNews([{name:me.name,at:reward.claimed_at}])
+   try{localStorage.setItem('td-ayo-sync',String(Date.now()))}catch{}
+   wakeNews()
   })
  }
  $('ayoTabs').onclick=e=>{if(e.target.dataset.tab)show(e.target.dataset.tab)}

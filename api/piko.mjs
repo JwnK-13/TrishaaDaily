@@ -213,7 +213,7 @@ async function db(path,body,write,prefer='return=representation'){
 
  const r=await fetch(E.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+path,{method:write||(body?'POST':'GET'),headers:{...(write?{Prefer:prefer}:{}),apikey:k,...(k.startsWith('eyJ')?{Authorization:'Bearer '+k}:{}),'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(9000)})
 
- if(!r.ok){const err=await r.json().catch(()=>({}));if(path==='rpc/piko_ayo_claim'){
+ if(!r.ok){const err=await r.json().catch(()=>({}));if(path==='rpc/td_ayo_claim_v2'){
  const code=/^[A-Z0-9]{5,10}$/.test(err.code||'')?err.code:'HTTP'+r.status
  throw Object.assign(Error('Klaim belum terkonfirmasi.'),{ayoCode:code})
  }if(write&&r.status===409)check(false,'Data Kios berubah. Klik Perbarui.',409);check(err.message!=='piko_limit','Jeda 4 detik dulu atau coba besok kalau kuota habis.',429);throw Error('db')}
@@ -457,10 +457,11 @@ async function run(req){
   return readShared('news:'+from,1800,async()=>{
   const q='p5_news?select=id,kind,msg&until_at=gt.'+encodeURIComponent(new Date().toISOString())
   const [items,[admin]]=await Promise.all([db(q+'&kind=eq.roll&id=gt.'+from+'&order=id.asc&limit=100'),db(q+'&kind=eq.admin&order=id.desc&limit=1')])
-  const winners=await db('piko_ayo_rewards?select=claimed_at,td_viewers(username)&claimed_at=gt.'+encodeURIComponent(new Date(Date.now()-30000).toISOString())+'&order=claimed_at.asc&limit=50').catch(()=>[])
-  return {items,admin:admin||null,winners:winners.map(x=>({at:x.claimed_at,name:x.td_viewers?.username}))}
+  const winners=await readShared('ayo:poll',1200,()=>db('rpc/td_ayo_recent_v2',{})).catch(e=>{console.warn('[AYO] feed unavailable');return []})
+  return {items,admin:admin||null,winners}
   })
  }
+ if(a==='ayoFeed')return {winners:await readShared('ayo:live',250,()=>db('rpc/td_ayo_recent_v2',{}))}
  if(a==='pulse'){
   const [result,bonus]=await Promise.all([rpc('pulse',{v,after:Number.isSafeInteger(b.after)?b.after:0}),privateLuck(v).catch(()=>undefined)])
   return {...result,personal:bonus}
@@ -484,19 +485,20 @@ async function run(req){
   if(redeem)check(uuid.test(String(b.event)))
   if(!redeem){
    try{
-    const result=await db('rpc/piko_ayo_claim',{p_viewer:v,p_cards:ayoIds})
+    const result=await db('rpc/td_ayo_claim_v2',{p_viewer:v,p_cards:ayoIds})
     check(!result.error,result.error,400)
+    sharedReads.clear()
     return result
    }catch(e){
     if(e.status===400)throw e
     const code=e.ayoCode||(e.name==='TimeoutError'?'TIMEOUT':'NETWORK')
     console.warn('[AYO] claim',code)
     const saved=await rewardFor(v).catch(()=>null)
-    if(saved?.claimed_at)return {already:true}
+    if(saved?.claimed_at)return {already:true,reward:saved,recovered:true}
     throw Object.assign(Error('Klaim belum terkonfirmasi.'),{ayoCode:code,status:503})
    }
   }
-  const result=redeem?await db('rpc/piko_ayo_redeem',{p_viewer:v,p_event:b.event,p_digest:hash(randomBytes(32))}):await db('rpc/piko_ayo_claim',{p_viewer:v,p_cards:ayoIds})
+  const result=redeem?await db('rpc/piko_ayo_redeem',{p_viewer:v,p_event:b.event,p_digest:hash(randomBytes(32))}):await db('rpc/td_ayo_claim_v2',{p_viewer:v,p_cards:ayoIds})
   check(!result.error,result.error,400)
   return result
  }
