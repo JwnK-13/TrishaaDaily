@@ -26,7 +26,8 @@ window.tdUpdatePanel=async function(host,zone,sb){
   if(!session)throw Error('Masuk lagi sebagai pemilik.')
   const res=await fetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'owner',op:'zoneUpdate',zone,...data}),signal:AbortSignal.timeout(13000)})
   const result=await res.json()
-  if(!res.ok||!result.zone)throw Error(result.error||'Periksa pemasangan update-zona.sql.')
+  if(!res.ok&&result.error==='Permintaan tidak valid.')throw Error('Versi panel dan API belum cocok. Muat ulang panel setelah deployment selesai.')
+  if(!res.ok||result.zone!==zone)throw Error(result.error||'Periksa pemasangan update-zona.sql.')
   return result
  }
  function render(r){

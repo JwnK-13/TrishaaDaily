@@ -1194,7 +1194,11 @@ async function dashboard(sb){
  }
  async function draw(){
   main.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('picked',b.dataset.view===view))
-  if(view==='Update Web')return window.tdUpdatePanel(desk,'piko',sb)
+  if(view==='Update Web'){
+   if(typeof window.tdUpdatePanel!=='function')await import('/update-panel.js?v=zones2')
+   if(view==='Update Web')return window.tdUpdatePanel(desk,'piko',sb)
+   return
+  }
   if(view==='Profil')return roleDirectory(desk,call)
   if(view==='Kios'){
    const {events}=await call('storeList')

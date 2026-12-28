@@ -422,6 +422,14 @@ async function run(req){
 
   check(response.ok&&(await response.json()).id===E.ADMIN_USER_ID,'Akses khusus pemilik.',403)
 
+  // Already-open Admin Game tabs still send siteMode. Never broadcast or change the main site here.
+  if(b.op==='siteMode'){
+   const path='td_update_zones?zone=eq.piko&select=*'
+   if(b.mode!==undefined)check(['silent','optional','force'].includes(b.mode),'Mode tidak valid.')
+   const [row]=b.mode===undefined?await db(path):await db(path,{mode:b.mode},'PATCH')
+   check(row,'Jalankan update-zona.sql.',503)
+   return row
+  }
   if(b.op==='zoneUpdate'){
    check(['main','piko'].includes(b.zone),'Area tidak valid.')
    if(b.mode===undefined){

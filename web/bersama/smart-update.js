@@ -60,8 +60,8 @@ function show(){
  const section=shadow.querySelector('section')
  section.className=(zone==='main'?'pink':'play'+(document.documentElement.dataset.theme==='light'?' light':''))+(pending.cross?' mini':'')
  shadow.querySelector('small').textContent='✦ '+names[zone].toUpperCase()+' / '+mode.toUpperCase()
- title.textContent=names[pending.source]+' punya pembaruan'
- if(pending.cross){box.style.width='min(292px,calc(100vw - 28px))';later.textContent='Tutup'}
+ title.textContent=pending.cross?(pending.source==='main'?'Pembaruan TrishaaDaily':'Pembaruan Piko'):names[pending.source]+' punya pembaruan'
+ if(pending.cross){ok.textContent='Muat ulang';later.textContent=zone==='piko'?'Lanjut main':'Tutup';box.style.width='min(292px,calc(100vw - 28px))'}
  ok.onclick=()=>{
   if(unsaved()&&!confirm('Ada perubahan yang belum disimpan. Tetap muat ulang dan buang perubahan itu?'))return
   approved=true;deadline=Date.now();tick()
@@ -83,7 +83,7 @@ async function tick(){
  show();box.hidden=false
  later.hidden=mode==='force'
  if(!deadline&&mode!=='optional')deadline=Date.now()+5000
- desc.textContent=deadline?'Halaman akan dimuat ulang dalam '+Math.max(0,Math.ceil((deadline-Date.now())/1000))+' detik.':pending.cross?'Mau muat ulang halaman ini? Opsional.':'Muat ulang saat kamu siap untuk memakai versi terbaru.'
+ desc.textContent=deadline?'Halaman akan dimuat ulang dalam '+Math.max(0,Math.ceil((deadline-Date.now())/1000))+' detik.':pending.cross?(zone==='piko'?'Ada pembaruan di beranda dan streaming TrishaaDaily. Kamu bisa lanjut main tanpa memuat ulang.':'Ada pembaruan di Piko. Kamu bisa tetap di sini dan melihat versi terbaru saat membuka Piko nanti.'):'Muat ulang saat kamu siap untuk memakai versi terbaru.'
  if(!deadline||Date.now()<deadline)return
  working=true
  try{
