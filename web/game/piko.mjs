@@ -1090,7 +1090,7 @@ async function dashboard(sb){
   return out
  }
  let skip=0,chosen='',query='',view='Pemain'
- const pages=['Pemain','Profil','Kios','Oshi Roll','Event','Pengumuman','Log']
+ const pages=['Pemain','Profil','Kios','Oshi Roll','Event','Pengumuman','Log','Update Web']
  main.innerHTML=`<div class="line" style="flex-wrap:wrap"><h1>Admin Game</h1><button class="muted" id="adminOut">Keluar</button></div><div class="filters">${pages.map(k=>`<button class="muted" data-view="${k}">${k}</button>`).join('')}</div><section id="desk" class="box stack"></section>`
  $('adminOut').onclick=async()=>{await sb.auth.signOut({scope:'local'});location.reload()}
  const desk=$('desk')
@@ -1194,6 +1194,20 @@ async function dashboard(sb){
  }
  async function draw(){
   main.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('picked',b.dataset.view===view))
+  if(view==='Update Web'){
+   const {mode}=await call('siteMode')
+   desk.innerHTML=`<small>TRISHAADAILY / SELURUH SITUS</small><h2>Pembaruan otomatis</h2>
+   <p>Atur sebelum deploy. Pilihan berlaku juga untuk rilis berikutnya sampai diubah.</p>
+   <form id="siteMode" class="stack">${[
+    ['silent','Silent','Saat pengguna tidak berinteraksi selama 10 detik, mulai hitung mundur 5 detik.'],
+    ['optional','Optional','Tunggu pengguna memilih Perbarui sekarang. Tombol Nanti menunda 15 menit.'],
+    ['force','Force','Hitung mundur 5 detik tanpa tombol Nanti. Tetap tunggu video, permainan, dan formulir selesai.']
+   ].map(([id,title,detail])=>`<label class="box" style="display:flex;gap:14px;align-items:center;cursor:pointer"><input type="radio" style="width:auto" name="policy" value="${id}" ${mode===id?'checked':''}><span><b>${title}</b><br>${detail}</span></label>`).join('')}
+   <button>Simpan mode</button></form><small>Perubahan CSS saja bisa diterapkan langsung. Tab tersembunyi diperiksa saat dibuka kembali.</small>`
+   $('siteMode').onsubmit=e=>{e.preventDefault();const mode=new FormData(e.target).get('policy')
+    task(async()=>{await call('siteMode',{mode});notice('Mode pembaruan tersimpan.');await draw()})}
+   return
+  }
   if(view==='Profil')return roleDirectory(desk,call)
   if(view==='Kios'){
    const {events}=await call('storeList')
@@ -2743,7 +2757,7 @@ async function init(){
   else if(page==='showcase')await showcasePage()
   else if(page==='cardnews')await cardNewsPage()
   else if(page==='ayo')await ayoPage()
-  else game()
+  else {resumeUpdatedRoll();game();if(auto)spinLoop()}
  }catch(e){if(e.status===403&&e.message.startsWith('Akun streaming')){$('out').hidden=false;$('out').textContent='Keluar dari akun streaming'}main.innerHTML='<div class="box stack"><p>'+esc(e.message)+'</p><a href="/streaming">Ke Streaming</a><a href="'+location.pathname+'">Coba lagi</a></div>'}
 }
 $('out').onclick=()=>task(async()=>{await api('logout',{},'stream');location.reload()})
@@ -2752,3 +2766,26 @@ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 if(page==='admingame')task(adminGame);else task(init)
 
 
+
+function resumeUpdatedRoll(){
+ if(page!=='roll'||!window.TDUpdates)return
+ try{
+  const data=JSON.parse(sessionStorage.getItem('td:resume-spin'))
+  sessionStorage.removeItem('td:resume-spin')
+  if(data&&data.id===document.querySelector('script[data-release]')?.dataset.release&&Date.now()-data.at<90000&&data.name===me.name&&data.uid===me.uid&&tab==='draw'&&!document.hidden&&s.skill[3]&&!matchStop()&&!offers().some(o=>o.rank===9))auto=true
+ }catch{}
+}
+if(window.TDUpdates){
+ window.TDUpdates.blocked=()=>{
+  if(busy||lock||waitingForReveal||page==='rimba'||settings&&page==='roll')return true
+  const g=gameIds[page]&&s?.games?.[gameIds[page]]
+  return !!(g&&!g.done&&ids.includes(g.member))||!!document.querySelector('#replyBox:not([hidden]),#envelope')
+ }
+ window.TDUpdates.commit=id=>{
+  if(page==='roll'&&auto){
+   try{sessionStorage.setItem('td:resume-spin',JSON.stringify({id,name:me.name,uid:me.uid,at:Date.now()}))}catch{return false}
+   autoStop()
+  }
+  return true
+ }
+}

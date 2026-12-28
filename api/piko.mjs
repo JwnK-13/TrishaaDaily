@@ -408,6 +408,10 @@ async function run(req){
  check(JSON.stringify(b).length<(a==='say'?950000:a==='owner'?280000:a==='rimba'?20000:4096))
 
  if(['say','history','clear'].includes(a))check(false,'OshiTalk sedang dikembangkan.',503)
+ if(a==='updateMode'){
+  const rows=await readShared('siteMode',4000,()=>db('td_site_update?id=eq.1&select=mode'))
+  return {mode:rows[0]?.mode||'silent'}
+ }
  if(a==='owner'){
 
   const auth=req.headers.authorization||''
@@ -418,6 +422,15 @@ async function run(req){
 
   check(response.ok&&(await response.json()).id===E.ADMIN_USER_ID,'Akses khusus pemilik.',403)
 
+  if(b.op==='siteMode'){
+   if(b.mode!==undefined){
+    check(['silent','optional','force'].includes(b.mode),'Mode tidak tersedia.')
+    await db('td_site_update?id=eq.1',{mode:b.mode},'PATCH')
+    sharedReads.delete('siteMode')
+   }
+   const [row]=await db('td_site_update?id=eq.1&select=mode')
+   return {mode:row.mode}
+  }
   if(b.op==='pinCheck')return {allowed:true}
   if(b.op==='pinChat'){
    check(Number.isSafeInteger(b.id)&&b.id>0&&typeof b.set==='boolean','Pesan tidak valid.')

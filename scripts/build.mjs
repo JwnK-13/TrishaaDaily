@@ -96,3 +96,27 @@ for(const name of ['rimba.html','profil.html','admingame.html','sela.html']){
  const cfg=h.includes('/config.js')?'':'<script defer src="/config.js"></script>'
  writeFileSync(f,h.replace(/<title/i,cfg+'<link rel="stylesheet" href="/ayo-extra.css?v=3"><script defer src="/ayo-extra.js?v=3"></script><title'))
 }
+
+
+import {createHash,randomUUID} from 'node:crypto'
+const digest=createHash('sha256'),styles=createHash('sha256')
+const release=process.env.VERCEL_DEPLOYMENT_ID||process.env.VERCEL_GIT_COMMIT_SHA||randomUUID()
+for(const f of [...paths].sort()){
+ if(!/\.(css|html|m?js)$/i.test(f)) continue
+ const hash=f.endsWith('.css')?styles:digest
+ hash.update(f).update(readFileSync(join(out,f)))
+}
+for(const f of readdirSync(join(root,'api')).sort())if(/\.m?js$/.test(f))digest.update(readFileSync(join(root,'api',f)))
+digest.update(readFileSync(fileURLToPath(import.meta.url)))
+const version={id:release,code:digest.digest('hex').slice(0,20),css:styles.digest('hex').slice(0,20)}
+writeFileSync(join(out,'td-release.json'),JSON.stringify(version))
+for(const f of paths){
+ if(!f.endsWith('.html'))continue
+ const p=join(out,f)
+ const update='<script defer src="/smart-update.js?v='+version.code+'" data-release="'+release+'" data-code="'+version.code+'" data-css="'+version.css+'"></script>'
+ const page=readFileSync(p,'utf8')
+ const result=page.replace(/<link rel="icon" href="\/favicon.ico\?v=td1">/,s=>s+update)
+ if(!result.includes(update))throw Error('Updater tidak terpasang pada '+f)
+ writeFileSync(p,result.replaceAll('pinchat4',version.code))
+}
+
