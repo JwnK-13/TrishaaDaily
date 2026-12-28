@@ -315,13 +315,13 @@ async function rewardFor(v){
  return row||null
 }
 async function chatList(viewer){
- const rows=(await db('piko_chat_messages?deleted=is.false&select=id,viewer,body,created_at,reply_to&order=id.desc&limit=80')).reverse()
+ const {items:rows=[],pin}=await readShared('chat:page',650,()=>db('rpc/td_chat_page_v1',{}).then(r=>({...r,items:r.items||[]})))
  const refs=[...new Set(rows.map(x=>x.reply_to).filter(Number.isSafeInteger))]
  const parents=refs.length?await db('piko_chat_messages?deleted=is.false&select=id,body,viewer&id=in.('+refs.join(',')+')'):[]
- const profiles=await decorateProfiles([...rows,...parents].map(x=>x.viewer))
+ const profiles=await decorateProfiles([...rows,...parents,...(pin?[pin]:[])].map(x=>x.viewer))
  const quotes=new Map(parents.map(x=>[x.id,{id:x.id,body:x.body.slice(0,120),username:profiles.get(String(x.viewer))?.username||'Pemain'}]))
  for(const x of rows)x.quote=quotes.get(x.reply_to)||null
- return {items:rows.map(x=>({...x,...(profiles.get(String(x.viewer))||{username:'Pemain',photo:'',roles:[],title:null})})),self:viewer}
+ return {pin:pin?{id:pin.id,body:pin.body,username:profiles.get(String(pin.viewer))?.username||"Pemain"}:null,items:rows.map(x=>({...x,...(profiles.get(String(x.viewer))||{username:'Pemain',photo:'',roles:[],title:null})})),self:viewer}
 }
 async function showcaseList(viewer,offset=0){
  const start=Number.isSafeInteger(offset)?Math.max(0,Math.min(offset,10000)):0
@@ -418,6 +418,13 @@ async function run(req){
 
   check(response.ok&&(await response.json()).id===E.ADMIN_USER_ID,'Akses khusus pemilik.',403)
 
+  if(b.op==='pinCheck')return {allowed:true}
+  if(b.op==='pinChat'){
+   check(Number.isSafeInteger(b.id)&&b.id>0&&typeof b.set==='boolean','Pesan tidak valid.')
+   await db('rpc/td_pin_v1',{p_id:b.id,p_set:b.set})
+   sharedReads.delete('chat:page')
+   return {ok:true}
+  }
   if(b.op==='ayoFeed')return {winners:await readShared('ayo:live',250,()=>db('rpc/td_ayo_recent_v2',{}))}
   const result=await manage(b)
   if(b.op)sharedReads.clear()
@@ -608,7 +615,7 @@ async function run(req){
    check(Number.isSafeInteger(reply_to)&&reply_to>0)
    check((await db('piko_chat_messages?select=id&deleted=is.false&id=eq.'+reply_to)).length,'Pesan asal sudah tidak tersedia.')
   }
-  await db('piko_chat_messages',{viewer:v,body,reply_to},'POST')
+  await db('piko_chat_messages',{viewer:v,body,reply_to},'POST');sharedReads.delete('chat:page')
   await syncAchievements(v,u.games?.studio?.state).catch(()=>{})
   return {ok:true}
  }

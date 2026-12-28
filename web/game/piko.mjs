@@ -2455,7 +2455,18 @@ function titleChip(title){
 }
 async function communityChat(){
  main.innerHTML=`<section class="communityPage stack"><div class="communityHead"><div><small>TRISHAADAILY / PLAYLAND</small><h1>Community Chat</h1><p>Ngobrol bareng pemain Playland. Tetap santun dan jangan bagikan data pribadi.</p></div><span class="liveDot">● ONLINE</span></div>
- <div id="communityFeed" class="communityFeed"><p class="muted">Memuat percakapan…</p></div>
+ <style>
+#communityFeed{overflow-x:hidden}
+#communityFeed [data-msg]{touch-action:pan-y pinch-zoom;position:relative;transition:transform .21s cubic-bezier(.2,.85,.3,1.25)}
+#communityFeed [data-msg].pulling{transition:none;user-select:none}
+#communityFeed .pulling:before{content:"↩";position:absolute;left:-42px;top:calc(50% - 16px);width:32px;height:32px;border-radius:50%;background:#59586d;color:white;display:grid;place-items:center;font-size:21px;transition:scale .14s}
+#communityFeed .pulling.ready:before{background:#a799fe;color:#211c44;scale:1.16}
+#pinStrip:not([hidden]){display:flex;align-items:center;gap:10px;border-radius:10px;border-left:4px solid #ab96ff;background:#9982ff1c;padding:10px 14px;overflow-wrap:anywhere}
+#pinStrip div{flex:1;min-width:0;max-height:8em;overflow:auto;white-space:pre-wrap}
+#pinStrip button{padding:6px 9px;font-size:12px}
+@media(prefers-reduced-motion:reduce){#communityFeed [data-msg]{transition:none}}
+</style><aside id="pinStrip" hidden aria-live="polite"></aside>
+ <div id="communityFeed"  class="communityFeed"><p class="muted">Memuat percakapan…</p></div>
  <form id="communityForm" class="communityComposer"><div id="replyBox" hidden></div><textarea name="body" rows="2" maxlength="400" placeholder="Tulis pesan untuk komunitas…" required></textarea><div class="line"><small>400 karakter · Gunakan akun TrishaaDaily yang sama</small><button>Kirim</button></div></form></section>`
  const feed=$('communityFeed'),form=$('communityForm')
  let last='',replyTo=null,messages=[],touch
@@ -2468,7 +2479,26 @@ async function communityChat(){
   if(x)form.elements.body.focus()
  }
  $('replyBox').onclick=e=>{if(e.target.closest('button'))reply(null)}
- feed.onclick=e=>{
+ const strip=$('pinStrip')
+ let owner=false,client,pinBusy=false
+ async function pinCall(op,data={}){
+  if(!window.supabase||!window.SB_URL||!window.SB_ANON)return
+  client??=window.supabase.createClient(window.SB_URL,window.SB_ANON)
+  const {data:{session}}=await client.auth.getSession()
+  if(!session)return
+  const r=await pikoFetch('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'owner',op,...data})})
+  if(!r.ok)throw Error('Gagal menyematkan. Periksa sesi owner dan pesan.')
+  return r.json()
+ }
+ strip.onclick=feed.onclick=async e=>{
+  const pinBtn=e.target.closest('[data-pin]')
+  if(pinBtn&&owner&&!pinBusy){
+   pinBusy=true
+   try{if(!(await pinCall('pinChat',{id:Number(pinBtn.dataset.pin),set:!pinBtn.hasAttribute('data-unpin')}))?.ok)throw Error('Login ulang di Admin Game.');await load()}
+   catch(err){notice(err.message)}finally{pinBusy=false}
+   return
+  }
+
   if(e.target.closest('[data-reply]'))reply(e.target.closest('[data-msg]'))
   const link=e.target.closest('[data-jump]')
   if(link){
@@ -2477,24 +2507,51 @@ async function communityChat(){
    el.scrollIntoView({block:'center',behavior:'smooth'});el.animate([{opacity:.4},{opacity:1}],600)
   }
  }
- feed.addEventListener('touchstart',e=>{touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,row:e.target.closest('[data-msg]')}:null},{passive:true})
- feed.addEventListener('touchend',e=>{
-  const t=e.changedTouches[0]
-  if(touch?.row&&Math.abs(t.clientX-touch.x)>60&&Math.abs(t.clientY-touch.y)<32)reply(touch.row)
-  touch=null
+ function finish(e,commit=false){
+  if(!touch||e.pointerId!==touch.id)return
+  const t=touch;touch=null
+  t.row.classList.remove('pulling','ready');t.row.style.transform=''
+  if(commit&&t.ready)reply(t.row)
+ }
+ feed.addEventListener('pointerdown',e=>{
+  const row=e.target.closest('[data-msg]')
+  if(touch||!row||!e.isPrimary||e.button!==0||e.target.closest('button,a,input'))return
+  touch={id:e.pointerId,row,x:e.clientX,y:e.clientY}
  })
- const render=items=>{
+ feed.addEventListener('pointermove',e=>{
+  const t=touch;if(!t||t.id!==e.pointerId)return
+  const dx=e.clientX-t.x,dy=Math.abs(e.clientY-t.y)
+  if(!t.drag){
+   if(dy>8&&dy>dx||dx< -8)return finish(e)
+   if(dx<8)return
+   t.drag=true;t.row.setPointerCapture(e.pointerId);t.row.classList.add('pulling')
+  }
+  t.ready=dx>=60
+  t.row.classList.toggle('ready',t.ready)
+  t.row.style.transform='translateX('+Math.max(0,Math.min(88,dx>60?60+(dx-60)*.22:dx))+'px)'
+ })
+ window.addEventListener('pointerup',e=>finish(e,true))
+ window.addEventListener('pointercancel',e=>finish(e))
+ window.addEventListener('blur',()=>{if(touch)finish({pointerId:touch.id})})
+ const render=(items,pin)=>{
+  if(touch)return
+  const banner=pin?`<div><strong>⚑ Disematkan · ${esc(pin.username)}</strong><br>${esc(pin.body)}</div>${items.some(x=>x.id===pin.id)?`<button data-jump="${pin.id}">Lihat</button>`:''}${owner?`<button data-pin="${pin.id}" data-unpin>Lepas</button>`:''}`:''
+  if(strip.innerHTML!==banner)strip.innerHTML=banner
+  strip.hidden=!pin
   messages=items
   const html=items.map(x=>`<article id="msg${x.id}" data-msg="${x.id}" class="communityMessage ${x.viewer===me.uid?'mine':''}">
    ${face(x.username,x.photo)}
    <div class="communityMessageBody"><div class="communityBy"><b>${esc(x.username)}</b>${titleChip(x.title)}${chips(x.roles||[])}<time>${new Date(x.created_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}</time></div>
    ${x.quote?`<button type="button" class="quoteLink" data-jump="${x.quote.id}">${quote(x.quote)}</button>`:x.reply_to?'<small>Pesan asal sudah dihapus</small>':''}
-   <p>${esc(x.body)}</p><button class="replyBtn" data-reply>↩ Balas</button></div></article>`).join('')
+   <p>${esc(x.body)}</p><button class="replyBtn" data-reply>↩ Balas</button>${owner&&pin?.id!==x.id?`<button class="replyBtn" data-pin="${x.id}">Sematkan</button>`:''}</div></article>`).join('')
   if(html!==last){const near=feed.scrollHeight-feed.scrollTop-feed.clientHeight<100;feed.innerHTML=html||'<p class="muted">Belum ada pesan. Jadilah yang pertama menyapa!</p>';if(near)feed.scrollTop=feed.scrollHeight;last=html}
  }
  let seq=0,chatBusy=false
- const load=async()=>{const n=++seq;chatBusy=true;try{const r=await api('chatList');if(n===seq)render(r.items||[])}catch(e){if(!last)feed.textContent=e.message}finally{if(n===seq)chatBusy=false}}
+ const load=async()=>{const n=++seq;chatBusy=true;try{const r=await api('chatList');if(n===seq)render(r.items||[],r.pin)}catch(e){if(!last)feed.textContent=e.message}finally{if(n===seq)chatBusy=false}}
  await load()
+ async function checkOwner(){try{if((await pinCall('pinCheck'))?.allowed){owner=true;await load()}}catch{}}
+ if(window.supabase)checkOwner()
+ else document.querySelector('script[src*="supabase-js"]')?.addEventListener('load',checkOwner,{once:true})
  form.onsubmit=e=>{e.preventDefault();task(async()=>{
   const body=form.elements.body.value.trim();if(!body)return
   await api('chatSend',{body,replyTo});reply(null);form.reset();await load();feed.scrollTop=feed.scrollHeight
