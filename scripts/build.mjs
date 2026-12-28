@@ -9,6 +9,8 @@ mkdirSync(out, {recursive:true})
 const privateFiles=new Set(['monitor.html','monitor.js'])
 for (const f of privateFiles) rmSync(join(out,f),{force:true})
 const paths = new Set()
+// Only duplicate detection folds case. Keep the exact path for all reads.
+const foldedPaths = new Set()
 function publish(folder, dest='') {
   const src = join(root, folder)
   for (const entry of readdirSync(src,{withFileTypes:true})) {
@@ -26,8 +28,9 @@ function publish(folder, dest='') {
     }
     if (!entry.isFile() || !/\.(html|css|m?js|mp[34]|webmanifest|jpe?g|jfif|png|webp|svg|gif|ico|woff2?)$/i.test(name))
       throw Error('Periksa file publik: '+name)
-    if (paths.has(name.toLowerCase())) throw Error('URL ganda: '+name)
-    paths.add(name.toLowerCase())
+    if (foldedPaths.has(name.toLowerCase())) throw Error('URL ganda: '+name)
+    foldedPaths.add(name.toLowerCase())
+    paths.add(name)
     cpSync(join(src, entry.name), join(out,name))
   }
 }
@@ -49,14 +52,14 @@ const publicRoll=readFileSync(rollPath,'utf8').replace(/\r\n/g,'\n')
 if(!publicRoll.includes('export const fees=[]')||!publicRoll.includes('export const needs={}')||publicRoll.includes('500000000000')||publicRoll.includes('Kartu SS level 20')||publicRoll.includes('export function act(')||publicRoll.includes('export function requirements(')||publicRoll.includes('export function omnyxConsume('))throw Error('Periksa aturan rank publik')
 writeFileSync(rollPath,publicRoll)
 for(const f of paths){
- if(!f.endsWith('.html')||f==='index.html')continue
+ if(!f.toLowerCase().endsWith('.html')||f==='index.html')continue
  const path=join(out,f)
  const html=readFileSync(path,'utf8').replace(/chat(-admin)?\.js\?v=\d+/g,'chat$1.js?v=rank3').replace(/\/piko\.mjs(?:\?v=[^\"]*)?"/g,'/piko.mjs?v=pinchat4"').replace(/\/piko\.css(?:\?v=[^\"]*)?"/g,'/piko.css?v=pinchat4"').replace('/profil.js','/profil.js?v=pinchat4')
  if(!/<title/i.test(html))continue
  writeFileSync(path,html.replace(/<title/i,'<link rel="stylesheet" href="/styles-tags.css?v=omnyx1"><script defer src="/avatar-nav.js?v=1"></script><title'))
 }
 for(const file of paths){
- if(!file.endsWith('.html')||/^admin[\\/]/.test(file)||privateFiles.has(file))continue
+ if(!file.toLowerCase().endsWith('.html')||/^admin[\\/]/.test(file)||privateFiles.has(file))continue
  const path=join(out,file)
  let html=readFileSync(path,'utf8')
  if(file!=='katalog.html'&&!html.includes('/pengumuman.js')&&/<title[ >]/i.test(html)){
@@ -70,12 +73,12 @@ for (const name of ['index.html','streaming.html','admin/index.html','piko.html'
  if (!existsSync(join(out,name))) throw Error('Tidak ditemukan: '+name)
 }
 if (existsSync(join(out,'video/mv-01.mp4'))) copyFileSync(join(out,'video/mv-01.mp4'),join(out,'mv-01.mp4'))
-console.log('TrishaaDaily siap:', paths.size+1, 'file publik')
+
 
 // Ikon untuk semua halaman, termasuk rute bertingkat.
 const icons = '<link rel="icon" href="/favicon.ico?v=td1"><link rel="icon" type="image/png" sizes="32x32" href="/td-tab-32.png"><link rel="apple-touch-icon" sizes="180x180" href="/td-touch-180.png">'
 for (const file of paths) {
-  if (!file.endsWith('.html')) continue
+  if (!file.toLowerCase().endsWith('.html')) continue
   const page = join(out, file)
   let markup = readFileSync(page,'utf8')
     .replace(/<link\b[^>]*\brel\s*=\s*["'](?:shortcut )?(?:icon|apple-touch-icon)["'][^>]*>/gi, '')
@@ -125,7 +128,7 @@ const digest=createHash('sha256'),styles=createHash('sha256')
 const release=process.env.VERCEL_DEPLOYMENT_ID||process.env.VERCEL_GIT_COMMIT_SHA||randomUUID()
 for(const f of [...paths].sort()){
  if(!/\.(css|html|m?js)$/i.test(f)) continue
- const hash=f.endsWith('.css')?styles:digest
+ const hash=f.toLowerCase().endsWith('.css')?styles:digest
  hash.update(f).update(readFileSync(join(out,f)))
 }
 for(const f of readdirSync(join(root,'api')).sort())if(/\.m?js$/.test(f))digest.update(readFileSync(join(root,'api',f)))
@@ -133,7 +136,7 @@ digest.update(readFileSync(fileURLToPath(import.meta.url)))
 const version={zones,id:release,code:digest.digest('hex').slice(0,20),css:styles.digest('hex').slice(0,20)}
 writeFileSync(join(out,'td-release.json'),JSON.stringify(version))
 for(const f of paths){
- if(!f.endsWith('.html'))continue
+ if(!f.toLowerCase().endsWith('.html'))continue
  const p=join(out,f)
  const update='<script defer src="/smart-update.js?v='+version.code+'" data-zone="'+areaOf(f)+'" data-main="'+zones.main+'" data-piko="'+zones.piko+'" data-release="'+release+'" data-code="'+version.code+'" data-css="'+version.css+'"></script>'
  const page=readFileSync(p,'utf8')
@@ -151,3 +154,4 @@ for(const name of ['piko.html','admin/index.html']){
  if(name==='piko.html')page=page.replace('<main id="main">','<div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;padding:8px 12px 16px"><a class="muted" style="padding:9px 18px;border-radius:24px;background:var(--paper)" href="/feedback-piko">✎ Feedback Piko</a><a class="muted" style="padding:9px 18px;border-radius:24px;background:var(--paper)" href="/#saluran">Saluran ↗</a></div><main id="main">')
  writeFileSync(file,page)
 }
+console.log('TrishaaDaily siap:', paths.size+1, 'file publik')
