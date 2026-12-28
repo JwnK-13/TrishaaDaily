@@ -816,7 +816,7 @@ function partnerScreen(d){
 }
 async function startPartner(p,n,btn,automatic=false,attempt=0){
  if(p!==partnerRoom||btn.disabled)return;
- p.server=String(n);partnerDiagnostics.server=String(n);partnerDiagnostics.source=n==='4'?'workerid.lovable.app':n==='5'?'pt.48connect.my.id':n==='2'?'hls.everythingjkt48.com':n==='3'?'hls.everything48connect.my.id':'everythingjkt48.com';partnerDiagnostics.hlsVersion='1.6.13';partnerDiagnostics.startedAt=new Date().toISOString();partnerDiagnostics.lastError=null;partnerDiagnostics.lastEvent='starting';
+ p.server=String(n);partnerDiagnostics.server=String(n);partnerDiagnostics.source=n==='4'?'everythingjkt48.com':n==='5'?'pt.48connect.my.id':n==='2'?'hls.everythingjkt48.com':n==='3'?'hls.everything48connect.my.id':'everythingjkt48.com';partnerDiagnostics.hlsVersion='1.6.13';partnerDiagnostics.startedAt=new Date().toISOString();partnerDiagnostics.lastError=null;partnerDiagnostics.lastEvent='starting';
  releasePartner(p);
  const abort=p.abort=new AbortController(),alive=()=>partnerRoom===p&&!abort.signal.aborted;
  const message=$('#partnerMessage'),box=$('#player'),label=p.replay?'Replay':'Server '+n;
@@ -837,6 +837,13 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
    r=await fetch(url,{...options,cache:'no-store',signal:timer.signal});
    raw=await r.text()
   }finally{clearTimeout(timeout);abort.signal.removeEventListener('abort',cancel)}
+  if((n==='4'||n==='5')&&url!=='/api/stream'&&!r.ok){
+   const phase=new URL(url).pathname.startsWith('/api/partner/session/exchange/')?'Pertukaran sesi':'Sumber cadangan';
+   partnerDiagnostics.lastError={server:n,details:phase,httpStatus:r.status};
+   if(r.status===404)throw Error(phase+' tidak ditemukan (HTTP 404). Pilih server lain dan beri tahu admin.');
+   if(r.status===403||r.status===401)throw Error(phase+' ditolak (HTTP '+r.status+'). Cek izin partner.');
+   throw Error(phase+' gagal (HTTP '+r.status+').')
+  }
   if(r.ok&&raw.trimStart().startsWith('#EXTM3U'))return {playlist_url:r.url||url};
   if(n==='5'&&r.ok&&url!=='/api/stream'&&/^https:\/\/[^\s<>"]+$/.test(raw.trim()))return {playlist_url:raw.trim()};
   let j;try{j=JSON.parse(raw)}catch{throw Error('Respons tidak dikenali (HTTP '+r.status+').')}
@@ -857,16 +864,20 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
   message.textContent=label+' · Menyiapkan siaran…';
   const ticket=await read('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action:'watch',event:id,partnerPlay:true,server:n,seen:p.replay?'replay':'live'})});
   if(!alive())return;
-  const signed=n==='1'||n==='replay',base=signed?'https://everythingjkt48.com':ticket.direct;
+  let signed=n==='1'||n==='replay'||!!ticket.exchange;
+  const base=signed?'https://everythingjkt48.com':ticket.direct;
   if(!base||signed&&!ticket.exchange)throw Error('Acara berubah. Tekan Perbarui.');
-  let info=n==='4'?{playlist_url:base}:await read(signed?checked(ticket.exchange,base,true):checked(base,location.href),{credentials:'omit'});
+  partnerDiagnostics.source=new URL(base).hostname;
+  let info=await read(signed?checked(ticket.exchange,base,true):checked(base,location.href),{credentials:'omit'});
   if(!alive())return;
-  if(!signed&&info.playback_url&&!info.playlist_url&&info.playback_url.includes('/session/exchange/')){
+  if(!signed&&info?.playback_url&&!info.playlist_url&&info.playback_url.includes('/session/exchange/')){
+   if(n==='5')signed=true;
    info=await read(checked(info.playback_url,base,true),{credentials:'omit'})
   }
   if(!alive())return;
   if(!info)throw Error('Belum ada siaran.');
   if(typeof info==='object'&&info.playback&&typeof info.playback==='object')info=info.playback;
+  if(n==='5'&&!signed&&typeof info==='object'&&info.stream_url&&!info.playlist_url)info.playlist_url=info.stream_url;
   const node=p.node=document.createElement('video');
   bindDock(node);
   if(p.replay){node.controls=true;node.onclick=null;node.setAttribute('aria-label','Replay EverythingJKT48')}
@@ -876,15 +887,17 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
   node.onerror=()=>fail('Video gagal dimuat. Coba lagi atau pilih server lain.');
   const native=node.canPlayType('application/vnd.apple.mpegurl');
   const playlist=typeof info==='string'?info:info.playlist_url||info.hls_url||info.url||info.playback_url||info.m3u8;
+  if((n==='4'||n==='5')&&!playlist&&!info.native_playlist_url)throw Error('Partner tidak mengirim alamat playlist yang dikenali.');
   const fallback=native&&(info.native_playlist_url||(!signed&&!info.play_key&&playlist));
   const H=playlist&&(!signed||info.play_key)?await loadHls():null;
   if(!alive())return;
   box.replaceChildren(node);black.hidden=true;box.hidden=false;
   const play=()=>{if(alive())node.play().catch(()=>{if(alive())message.textContent=label+' · Tekan ▶ pada video.'})};
+  let originalError='';
   const useNative=()=>{
    const previous=p.engine;p.engine=null;
    node.onerror=null;previous?.destroy();
-   node.onerror=()=>fail('Pemutar bawaan gagal. Pilih server lain.');
+   node.onerror=()=>fail(originalError||'Pemutar bawaan gagal. Pilih server lain.');
    partnerQuality(p,null,null,alive);
    node.src=checked(fallback,base);play()
   };
@@ -904,6 +917,13 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
       partnerDiagnostics.lastEvent={details:String(e.details),reason:String(e.reason||'').slice(0,120),at:new Date().toISOString()};
      }
      return;
+    }
+    if(n==='4'||n==='5'){
+     const status=Number(e.response?.code||e.networkDetails?.status||0);
+     const detail=String(e.details||'mediaError').replace(/[^A-Za-z0-9_]/g,'').slice(0,48);
+     partnerDiagnostics.lastError={server:n,details:detail,httpStatus:status||null};
+     originalError='HLS '+detail+(status?' (HTTP '+status+')':'')+'. Coba server lain.';
+     if([401,403,404].includes(status)){fail(originalError);return}
     }
     if(e.details==='levelParsingError'){
      const status=Number(e.response?.code||e.networkDetails?.status||0);

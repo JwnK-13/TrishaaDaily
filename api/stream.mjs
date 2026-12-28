@@ -305,11 +305,19 @@ async function syncArchive(){
 }
 async function partnerPlay(m,n){
  ensure(m.servers.includes(n),'Server ini tidak aktif.',403);
- if(n!=='1')return {direct:({
- '2':'https://hls.everythingjkt48.com/api/v2/stream/playback',
- '3':'https://hls.everything48connect.my.id/api/v2/stream/playback',
- '4':'https://workerid.lovable.app/index.m3u8',
- '5':'https://pt.48connect.my.id/api/v2/stream/live'})[n]};
+ const signedBackup=n==='4'||(n==='5'&&process.env.TD_SERVER5_MODE==='signed')
+ if(signedBackup){
+  ensure(m.slug,'Slug show belum diatur. Admin perlu mengisi slug acara partner.',409)
+  return exchangeTicket(await partnerRequest('session',{show_slug:m.slug,server:n}))
+ }
+ if(n==='5'){
+  const source=process.env.TD_SERVER5_URL?.trim()||'https://pt.48connect.my.id/api/v2/stream/live'
+  let url
+  try{url=new URL(source)}catch{}
+  ensure(url?.protocol==='https:'&&!url.username&&!url.password,'Periksa URL Server 5 di pengaturan hosting.',503)
+  return {direct:url.href}
+ }
+ if(n!=='1')return {direct:n==='2'?'https://hls.everythingjkt48.com/api/v2/stream/playback':'https://hls.everything48connect.my.id/api/v2/stream/playback'}
  return exchangeTicket(await partnerRequest('session',{show_slug:m.slug,server:'1'}))
 }
 
