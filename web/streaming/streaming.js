@@ -150,7 +150,7 @@ function render(){
 }
 for(const btn of document.querySelectorAll('[data-filter]'))btn.onclick=()=>{filter=btn.dataset.filter;render()};
 async function list(first=false){
- const revision=++version;const result=await api('list');if(revision!==version)return;
+ const revision=++version;const result=await api('list',{archive});if(revision!==version)return;
  if(unavailable)unavailable.hidden=true;
  guest=!result.username;loadAvatar(result.username);if(guest)$('#initial').style.color='';
  membership=result.membership||null;

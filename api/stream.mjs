@@ -241,6 +241,7 @@ async function stageSwitch(ev,b){
  const state=b.stage==='live'?'live':'scheduled';
  if(state==='live'){
   ensure(media.servers.includes(b.server),'Server tidak diaktifkan.');
+  if(ev.state==='live')media.backups=backups(ev.media);
   media.primary=b.server
  }
  if(b.stage==='soon')media.soon=true;
@@ -249,13 +250,67 @@ async function stageSwitch(ev,b){
  return {event:rows[0],sent:await stageNotify(ev.id)}
 }
 
+const backups=m=>['4','5'].filter(n=>Array.isArray(m?.backups)&&m.backups.includes(n));
+async function toggleBackup(ev,b){
+ ensure(ev.state==='live'&&ev.media?.kind==='partner'&&!ev.obs_live,'Pilih acara partner yang sedang live.',409);
+ ensure(['4','5'].includes(b.server)&&typeof b.visible==='boolean');
+ const next=new Set(backups(ev.media));
+ if(b.visible)next.add(b.server);else next.delete(b.server);
+ const media={...ev.media,backups:[...next]};
+ const rows=await db('td_events?id=eq.'+ev.id+'&state=eq.live&media=eq.'+enc(JSON.stringify(ev.media)),'PATCH',{media});
+ ensure(rows.length===1,'Acara berubah. Muat ulang panel.',409);
+ return {event:rows[0],sent:await stageNotify(ev.id)}
+}
+function exchangeTicket(data){
+ const u=URL.parse?URL.parse(data.playback_url,'https://everythingjkt48.com'):new URL(data.playback_url,'https://everythingjkt48.com');
+ ensure(u?.origin==='https://everythingjkt48.com'&&!u.username&&!u.password&&u.pathname.startsWith('/api/partner/session/exchange/'),'URL sesi partner tidak dikenali.',502);
+ return {exchange:u.href}
+}
+let archivePromise,archiveUntil=0;
+async function archiveList(fresh=false){
+ if(archivePromise&&Date.now()<archiveUntil&&!fresh)return archivePromise;
+ archiveUntil=Date.now()+120000;
+ archivePromise=partnerRequest('replays').then(d=>{
+  const rows=Array.isArray(d)?d:d.replays??d.items??d.results??d.data;
+  ensure(Array.isArray(rows),'Format daftar replay partner belum dikenali.',502);
+  const items=rows.filter(x=>x&&x.active!==false&&x.available!==false&&x.is_available!==false&&!['expired','deleted','disabled','processing','pending'].includes(x.status)).map(x=>({
+   id:String(x.replay_id??x.id??''),slug:String(x.show_slug||x.show?.slug||x.slug||''),
+   title:String(x.title||x.show_title||x.show?.title||x.name||'Replay').slice(0,140),
+   date:String(x.show_date||x.date||x.starts_at||x.show?.date||'').slice(0,32)
+  })).filter(x=>/^[\w-]{1,200}$/.test(x.id));
+  ensure(!rows.length||items.length||rows.every(x=>!x||x.replay_id||x.id),'ID replay tidak dikenali.',502);
+  return items
+ });
+ return archivePromise
+}
+let syncing,nextSync=0;
+async function syncArchive(){
+ if(syncing)return syncing;
+ if(Date.now()<nextSync)return;
+ nextSync=Date.now()+120000;
+ syncing=(async()=>{
+  const items=await archiveList();
+  if(!items.length)return;
+  const events=await db('td_events?state=eq.ended&free=is.false&media->>kind=eq.partner&select=id,media&order=starts.desc&limit=500');
+  const rows=[];
+  for(const ev of events){
+   const slug=ev.media?.slug;if(!slug)continue;
+   const match=items.filter(x=>x.slug===slug);
+   if(match.length!==1||events.filter(x=>x.media?.slug===slug).length!==1)continue;
+   rows.push({event_id:ev.id,active:true,updated_at:iso(),source:{type:'partner',replay_id:match[0].id}})
+  }
+  if(rows.length)await db('td_event_replays?on_conflict=event_id','POST',rows,'resolution=ignore-duplicates,return=minimal')
+ })().catch(e=>console.warn('[Replay] Sinkronisasi tertunda',e.status||503)).finally(()=>{syncing=null});
+ return syncing
+}
 async function partnerPlay(m,n){
  ensure(m.servers.includes(n),'Server ini tidak aktif.',403);
- if(n!=='1')return {direct:n==='2'?'https://hls.everythingjkt48.com/api/v2/stream/playback':'https://hls.everything48connect.my.id/api/v2/stream/playback'};
- const data=await partnerRequest('session',{show_slug:m.slug,server:'1'});
- const u=URL.parse?URL.parse(data.playback_url,'https://everythingjkt48.com'):new URL(data.playback_url,'https://everythingjkt48.com');
- ensure(u?.origin==='https://everythingjkt48.com'&&u.pathname.startsWith('/api/partner/session/exchange/'),'URL sesi partner tidak dikenali.',502);
- return {exchange:u.href}
+ if(n!=='1')return {direct:({
+ '2':'https://hls.everythingjkt48.com/api/v2/stream/playback',
+ '3':'https://hls.everything48connect.my.id/api/v2/stream/playback',
+ '4':'https://workerid.lovable.app/index.m3u8',
+ '5':'https://pt.48connect.my.id/api/v2/stream/live'})[n]};
+ return exchangeTicket(await partnerRequest('session',{show_slug:m.slug,server:'1'}))
 }
 
 function mediaFields(m){
@@ -488,6 +543,7 @@ async function downloadVideo(eid,viewer,height,res,req){
  if(ev.state==='ended'){
   const r=await getReplay(eid);
   ensure(r,'Replay belum tersedia.',404);
+  ensure(r.source?.type!=='partner','Replay partner hanya bisa diputar.',403);
   if(['drive','youtube'].includes(r.source?.type)){
    const source=replaySource(r.source);
    ensure(source.download,'Tidak ada file unduhan untuk replay ini.',404);
@@ -661,6 +717,7 @@ async function run(req,res){
    }
    return report
   }
+  if(a==='admin.partnerArchives')return {items:await archiveList(true)};
   if(a==='admin.partnerShows')return partnerShows();
   if(a==='admin.obsRelay')return relayAdminObs(b);
   if(a.startsWith('admin.popup.'))return popupAction(a,b,null);
@@ -727,6 +784,15 @@ async function run(req,res){
   if(a==='admin.revoke'){await db('td_passes?id=eq.'+id(b.pass),'PATCH',{revoked:true});return {}}
   const eid=id(b.event),[ev]=await db('td_events?id=eq.'+eid);
   ensure(ev,'Acara tidak ditemukan.',404);
+  if(a==='admin.backup')return toggleBackup(ev,b);
+  if(a==='admin.archiveLink'){
+   ensure(ev.state==='ended','Akhiri siaran dulu.',409);
+   const item=(await archiveList()).find(x=>x.id===b.replay);
+   ensure(item,'Arsip tidak tersedia. Perbarui daftar.',404);
+   const row={event_id:eid,active:true,source:{type:'partner',replay_id:item.id},updated_at:iso()};
+   const [saved]=await db('td_event_replays?on_conflict=event_id','POST',row,'resolution=merge-duplicates,return=representation');
+   return {replay:saved}
+  }
   if(a==='admin.stage')return stageSwitch(ev,b);
   if(a==='admin.replay.get'){
    ensure(ev.state==='ended','Akhiri siaran dulu.',409);
@@ -756,6 +822,7 @@ async function run(req,res){
    const patch=fields(b);
    if(patch.media?.kind==='partner'&&ev.media?.kind==='partner'){
     if(ev.media.soon&&ev.state==='scheduled')patch.media.soon=true;
+    if(ev.state==='live')patch.media.backups=backups(ev.media);
     if(ev.state==='live')patch.media.primary=patch.media.servers.includes(ev.media.primary)?ev.media.primary:patch.media.servers[0]
    }
    if(ev.state==='ended'&&patch.free!==!!ev.free){
@@ -918,6 +985,7 @@ async function run(req,res){
   return {id:row.id};
  }
  if(a==='list'){
+  if(b.archive===true)await Promise.race([syncArchive(),new Promise(resolve=>{const t=setTimeout(resolve,2400);t.unref?.()})]);
   const [events,access,membership]=await Promise.all([visibleEvents(false),db('td_passes?viewer=eq.'+viewer+'&revoked=is.false&select=event_id'),membershipFor(viewer)]);
   return {needsEmail:!s.td_viewers.td_email,username:s.td_viewers.username,membership,events:await shape(events,access,!!membership)};
  }
@@ -954,6 +1022,15 @@ async function run(req,res){
   if(ev.state==='ended'){
    const r=await getReplay(eid);
    await presence(r?'watch':'visit');
+   if(r?.source?.type==='partner'){
+    if(b.partnerPlay===true){
+     ensure(b.server==='replay','Pilih Putar replay.',409);
+     await limit('replay:'+eid+':'+(viewer||ip),30);
+     return exchangeTicket(await partnerRequest('replay/session',{replay_id:r.source.replay_id}))
+    }
+    const trace=viewer?hash('td:'+eid+':'+viewer).slice(0,8).toUpperCase():null;
+    return observed({event:{...publicEvent(ev),state:'replay'},mode:'partner',replay:true,servers:['replay'],primary:null,trace,revision:hash('replay:'+eid+r.updated_at+trace).slice(0,16)})
+   }
    if(r&&['drive','youtube'].includes(r.source?.type)){
     const source=replaySource(r.source);
     return observed({event:{...publicEvent(ev),state:'replay'},mode:'media',media:{kind:'embed',replay:true,provider:source.type,embed:replayProvider(source.type,source.url).embed,canDownload:!!source.download}})
@@ -965,14 +1042,14 @@ async function run(req,res){
    return {event:publicEvent(ev),stageRoom:true,mode:ev.media.soon?'soon':'offline'}
   }
   if(ev.state==='live'&&ev.media?.kind==='partner'&&!ev.obs_live){
-   const config=partnerConfig(ev.media);
+   const config=partnerConfig(ev.media),extras=backups(ev.media);
    if(b.partnerPlay===true){
     await limit('partner:'+eid+':'+(viewer||ip),30);
-    return partnerPlay(config,b.server)
+    return partnerPlay({...config,servers:config.servers.concat(extras)},String(b.server))
    }
    const primary=config.servers.includes(ev.media.primary)?ev.media.primary:null;
    const trace=viewer?hash('td:'+eid+':'+viewer).slice(0,8).toUpperCase():null;
-   return observed({event:publicEvent(ev),mode:'partner',trace,stageRoom:true,primary,servers:config.servers,revision:hash(JSON.stringify([config,primary,trace])).slice(0,16)})
+   return observed({event:publicEvent(ev),mode:'partner',trace,stageRoom:true,primary,servers:config.servers.concat(extras),revision:hash(JSON.stringify([config,primary,trace])).slice(0,16)})
   }
   if(ev.state==='live'&&ev.obs_live){
    const url=liveConfig();

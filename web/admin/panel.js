@@ -528,6 +528,18 @@ function stageDesk(ev){
   btn.onclick=()=>switchTo('live',n,btn);
   row.append(name,status,btn);list.append(row);return {n,status}
  });
+ if(live&&!ev.obs_live)for(const server of ['4','5']){
+  const shown=m.backups?.includes(server),row=el('div','','stageRow'),button=el('button',shown?'Sembunyikan':'Tampilkan');
+  button.type='button';button.setAttribute('aria-pressed',String(!!shown));
+  row.append(el('strong','Server '+server),el('span',shown?'Cadangan · terlihat':'Cadangan · tersembunyi'),button);list.append(row);
+  button.onclick=()=>task(async()=>{
+   if(pick.value!==ev.id||rev!==deskRev)return;
+   const r=await api('backup',{event:ev.id,server,visible:!shown});
+   if(pick.value!==ev.id)return;
+   events=events.map(x=>x.id===ev.id?r.event:x);stageDesk(r.event);
+   msg('Server '+server+(shown?' disembunyikan.':' ditampilkan untuk penonton.'))
+  },button)
+ }
  const refresh=$('#stageCheck');
  async function check(){
   if(rev!==deskRev)return;
@@ -868,19 +880,44 @@ function rpMethod(){
 function rpView(){
  const ev=selected(),on=replayRow?.active;
  rp('Form').hidden=true;rp('Edit').hidden=false;rp('Hide').hidden=!on;
- const label=on&&TDReplay.matches(replayRow.source.url)?'HLS':on?({drive:'Google Drive',youtube:'YouTube'}[replayRow.source.type]||replayRow.source.h+'p'):'';
+ const label=on&&replayRow.source.type==='partner'?'EverythingJKT48':on&&TDReplay.matches(replayRow.source.url)?'HLS':on?({drive:'Google Drive',youtube:'YouTube'}[replayRow.source.type]||replayRow.source.h+'p'):'';
  rp('Heading').textContent=on?'Replay tersedia · '+label:'Replay acara';
  rp('Edit').textContent=on?'Edit replay':replayRow?'Terbitkan kembali':'Buat replay';
  rp('Status').textContent=(ev.free?'Acara gratis. Semua orang dapat menonton.':'Akses replay mengikuti tiket acara ini.')+(on?' Tautan acara tetap sama.':' Sumber siaran asli tetap tersimpan.');
  ev.replayActive=!!on;showTokenForm(ev);
  if(pick.selectedOptions?.[0])pick.selectedOptions[0].textContent='['+(on?'Replay':labels[ev.state])+'] '+ev.title+' · '+new Date(ev.starts).toLocaleString('id-ID');
  if(on)$('#state').textContent='Replay · '+label;
- if(on&&(rpIsLink(replayRow.source.type)||TDReplay.matches(replayRow.source.url)))rp('Status').textContent=(ev.free?'Acara gratis.':'Akses di website mengikuti tiket acara ini.')+' Link sumber bisa dibagikan di luar situs. '+(replayRow.source.download?'Tombol unduh aktif.':'Tanpa tombol unduh.');
+ if(on&&replayRow.source.type!=='partner'&&(rpIsLink(replayRow.source.type)||TDReplay.matches(replayRow.source.url)))rp('Status').textContent=(ev.free?'Acara gratis.':'Akses di website mengikuti tiket acara ini.')+' Link sumber bisa dibagikan di luar situs. '+(replayRow.source.download?'Tombol unduh aktif.':'Tanpa tombol unduh.');
  if(!ev.free)rp('Status').textContent+=on?' Token lama tetap berlaku. Untuk penonton baru, pilih Buat token di atas Riwayat token.':' Terbitkan replay untuk membuat token baru.';
  for(const b of all('#controls [data-state]'))b.disabled=!!on;
  rpClear()
 }
+function archivePicker(ev,seq){
+ const box=el('div','','card stack');box.id='partnerArchive';
+ const fetchList=el('button','Ambil daftar replay'),choices=el('select',''),link=el('button','Terbitkan pilihan'),note=el('small','Acara bertiket dicocokkan otomatis lewat slug saat halaman Replay dibuka. Gunakan pilihan manual jika belum cocok.');
+ choices.setAttribute('aria-label','Arsip EverythingJKT48');choices.hidden=link.hidden=true;
+ link.type=fetchList.type='button';
+ box.append(el('strong','Arsip EverythingJKT48'),note,fetchList,choices,link);
+ rp('Status').after(box);
+ fetchList.onclick=()=>task(async()=>{
+  const {items}=await api('partnerArchives');
+  if(seq!==rpSeq)return;
+  const matches=items.filter(x=>x.slug&&x.slug===ev.media?.slug);
+  choices.replaceChildren(new Option('Pilih rekaman — cek tanggal dan judul',''),...items.map(x=>new Option([x.date,x.title,x.slug||x.id].filter(Boolean).join(' · '),x.id)));
+  if(matches.length===1)choices.value=matches[0].id;
+  note.textContent=items.length+' arsip ditemukan. Pastikan tanggal dan judulnya benar.';
+  choices.hidden=link.hidden=!items.length
+ },fetchList);
+ link.onclick=()=>task(async()=>{
+  if(seq!==rpSeq||pick.value!==ev.id||!choices.value)return;
+  if(!confirm('Terbitkan '+choices.selectedOptions[0].text+' untuk '+ev.title+'? '+(ev.free?'Semua orang bisa menonton.':'Akses mengikuti tiket dan membership.')+(replayRow?' Sumber replay sebelumnya akan diganti.':'')))return;
+  const result=await api('archiveLink',{event:ev.id,replay:choices.value});
+  if(seq!==rpSeq)return;
+  replayRow=result.replay;rpView();msg('Replay EverythingJKT48 sudah terbit.')
+ },link)
+}
 async function replaySelect(ev){
+ $('#partnerArchive')?.remove();
  const seq=++rpSeq;
  rpClear();replayRow=null;
  rp('Box').hidden=ev?.state!=='ended';rp('Form').hidden=rp('Edit').hidden=rp('Hide').hidden=true;
@@ -890,11 +927,11 @@ async function replaySelect(ev){
  try{
   const result=await api('replay.get',{event:ev.id});
   if(seq!==rpSeq||pick.value!==ev.id)return;
-  replayRow=result.replay;rpView()
+  replayRow=result.replay;rpView();archivePicker(ev,seq)
  }catch(e){if(seq===rpSeq)rp('Status').textContent=e.message+' Cek migrasi 01-replay-feedback.sql.'}
 }
 rp('Edit').onclick=()=>{
- const v=replayRow?.source;
+ const v=replayRow?.source?.type==='partner'?null:replayRow?.source;
  rp('Form').reset();rp('Form').hidden=false;rp('Edit').hidden=rp('Hide').hidden=true;
  const ext=rpIsLink(v?.type);
  rp('Method').value=TDReplay.matches(v?.url)?'hls':v?.type||'link';rp('Url').value=ext?'':v?.url||'';rp('Alt').value=ext?'':v?.download||'';

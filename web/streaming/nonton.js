@@ -768,11 +768,37 @@ function endPartner(){
  partnerRoom=null;clearTimeout(hideDock);deck.classList.remove('tdPartner','dockHidden');releasePartner(p);
  $('#partnerBar').hidden=true;$('#partnerChoices').replaceChildren()
 }
+function partnerButtons(p,d){
+ let preferred;
+ const choices=$('#partnerChoices');
+ for(const b of [...choices.children])if(!d.servers.includes(b.dataset.server))b.remove();
+ for(const n of d.servers){
+  const prev=[...choices.children].find(b=>b.dataset.server===n);
+  if(prev){if(n===d.primary)preferred=prev;continue}
+  const btn=document.createElement('button');btn.type='button';
+  btn.className='cta';btn.dataset.server=String(n);btn.setAttribute('aria-label','Server '+n);btn.innerHTML='<span class="long">Server </span>';btn.append(String(n));
+  btn.style.cssText='min-height:42px;padding:9px 15px;border-radius:20px;background:#ffe2ee;color:#772047;font-weight:700;cursor:pointer;border:0';
+  if(d.replay){btn.textContent='Putar replay';btn.setAttribute('aria-label','Putar replay')}
+  btn.onclick=()=>startPartner(p,n,btn);
+  $('#partnerChoices').append(btn);if(n===d.primary)preferred=btn
+ }
+
+ return preferred
+}
 function partnerScreen(d){
  const switching=deck.classList.contains('stageSoon')||!!partnerRoom;
- if(partnerRoom?.rev===d.revision)return;
+ if(partnerRoom?.rev===d.revision){
+  const p=partnerRoom,preferred=partnerButtons(p,d);
+  if(p.server&&!d.servers.includes(p.server)){
+   const muted=p.node?.muted??true;
+   const next=preferred||$('#partnerChoices').firstElementChild;
+   if(next)void startPartner(p,next.dataset.server,next,muted);
+   else releasePartner(p)
+  }
+  return
+ }
  stop();
- const p=partnerRoom={rev:d.revision,server:null,node:null};
+ const p=partnerRoom={rev:d.revision,server:null,node:null,replay:!!d.replay};
  $('#tdTrace').hidden=!d.trace;$('#tdTrace').textContent=d.trace?'TD · '+d.trace:'';
  let preferred;
  $('#partnerBar').hidden=false;deck.classList.add('tdPartner');dockSync();
@@ -780,21 +806,20 @@ function partnerScreen(d){
  $('#guide').textContent='Kalau siaran tersendat, coba server lain yang tersedia.';
  black.textContent='Pilih server untuk menonton';
  $('#partnerMessage').textContent='Tekan Putar saat kamu siap.';
- for(const n of d.servers){
-  const btn=document.createElement('button');btn.type='button';
-  btn.className='cta';btn.dataset.server=String(n);btn.setAttribute('aria-label','Server '+n);btn.innerHTML='<span class="long">Server </span>';btn.append(String(n));
-  btn.style.cssText='min-height:42px;padding:9px 15px;border-radius:20px;background:#ffe2ee;color:#772047;font-weight:700;cursor:pointer;border:0';
-  btn.onclick=()=>startPartner(p,n,btn);
-  $('#partnerChoices').append(btn);if(n===d.primary)preferred=btn
+ if(d.replay){
+  $('#status').textContent='Replay';$('#status').classList.remove('onair');
+  $('#guide').textContent='Tekan Putar replay untuk memulai sesi pribadi.';
+  black.textContent='Rekaman tersedia';
  }
+ preferred=partnerButtons(p,d);
  if(switching&&preferred)void startPartner(p,d.primary,preferred,true)
 }
 async function startPartner(p,n,btn,automatic=false,attempt=0){
  if(p!==partnerRoom||btn.disabled)return;
- p.server=String(n);partnerDiagnostics.server=String(n);partnerDiagnostics.source=n==='2'?'hls.everythingjkt48.com':n==='3'?'hls.everything48connect.my.id':'everythingjkt48.com';partnerDiagnostics.hlsVersion='1.6.13';partnerDiagnostics.startedAt=new Date().toISOString();partnerDiagnostics.lastError=null;partnerDiagnostics.lastEvent='starting';
+ p.server=String(n);partnerDiagnostics.server=String(n);partnerDiagnostics.source=n==='4'?'workerid.lovable.app':n==='5'?'pt.48connect.my.id':n==='2'?'hls.everythingjkt48.com':n==='3'?'hls.everything48connect.my.id':'everythingjkt48.com';partnerDiagnostics.hlsVersion='1.6.13';partnerDiagnostics.startedAt=new Date().toISOString();partnerDiagnostics.lastError=null;partnerDiagnostics.lastEvent='starting';
  releasePartner(p);
  const abort=p.abort=new AbortController(),alive=()=>partnerRoom===p&&!abort.signal.aborted;
- const message=$('#partnerMessage'),box=$('#player'),label='Server '+n;
+ const message=$('#partnerMessage'),box=$('#player'),label=p.replay?'Replay':'Server '+n;
  for(const b of $('#partnerChoices').children){
   b.setAttribute('aria-pressed',String(b===btn));b.disabled=b===btn;b.style.opacity=b===btn?'0.65':'1'
  }
@@ -805,7 +830,7 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
   message.textContent=label+' · '+msg
  };
  const read=async(url,options={})=>{
-  const timer=new AbortController(),cancel=()=>timer.abort(),timeout=setTimeout(cancel,14000);
+  const timer=new AbortController(),cancel=()=>timer.abort(),timeout=setTimeout(cancel,18000);
   abort.signal.addEventListener('abort',cancel,{once:true});
   let r,raw;
   try{
@@ -813,6 +838,7 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
    raw=await r.text()
   }finally{clearTimeout(timeout);abort.signal.removeEventListener('abort',cancel)}
   if(r.ok&&raw.trimStart().startsWith('#EXTM3U'))return {playlist_url:r.url||url};
+  if(n==='5'&&r.ok&&url!=='/api/stream'&&/^https:\/\/[^\s<>"]+$/.test(raw.trim()))return {playlist_url:raw.trim()};
   let j;try{j=JSON.parse(raw)}catch{throw Error('Respons tidak dikenali (HTTP '+r.status+').')}
   if(!r.ok||j?.error||j?.success===false){
    const code=j?.code||j?.error?.code||j?.error;
@@ -829,19 +855,22 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
  try{
   black.hidden=false;black.textContent='Menghubungkan…';box.hidden=true;
   message.textContent=label+' · Menyiapkan siaran…';
-  const ticket=await read('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action:'watch',event:id,partnerPlay:true,server:n,seen:'live'})});
+  const ticket=await read('/api/stream',{method:'POST',headers:{'Content-Type':'application/json','X-TD':'1'},body:JSON.stringify({action:'watch',event:id,partnerPlay:true,server:n,seen:p.replay?'replay':'live'})});
   if(!alive())return;
-  const signed=n==='1',base=signed?'https://everythingjkt48.com':ticket.direct;
+  const signed=n==='1'||n==='replay',base=signed?'https://everythingjkt48.com':ticket.direct;
   if(!base||signed&&!ticket.exchange)throw Error('Acara berubah. Tekan Perbarui.');
-  let info=await read(signed?checked(ticket.exchange,base,true):checked(base,location.href),{credentials:'omit'});
+  let info=n==='4'?{playlist_url:base}:await read(signed?checked(ticket.exchange,base,true):checked(base,location.href),{credentials:'omit'});
   if(!alive())return;
   if(!signed&&info.playback_url&&!info.playlist_url&&info.playback_url.includes('/session/exchange/')){
    info=await read(checked(info.playback_url,base,true),{credentials:'omit'})
   }
   if(!alive())return;
   if(!info)throw Error('Belum ada siaran.');
+  if(typeof info==='object'&&info.playback&&typeof info.playback==='object')info=info.playback;
   const node=p.node=document.createElement('video');
-  bindDock(node);node.playsInline=true;node.preload='auto';node.muted=automatic;
+  bindDock(node);
+  if(p.replay){node.controls=true;node.onclick=null;node.setAttribute('aria-label','Replay EverythingJKT48')}
+  node.playsInline=true;node.preload='auto';node.muted=automatic;
   node.setAttribute('controlslist','nodownload noremoteplayback');node.disablePictureInPicture=true;
   node.onplaying=()=>{if(alive()){message.textContent=label+(node.muted?' · Ketuk ikon suara untuk mendengar':' · Sedang diputar');metricStart()}};
   node.onerror=()=>fail('Video gagal dimuat. Coba lagi atau pilih server lain.');
@@ -863,7 +892,7 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
    if(signed&&!info.play_key)throw Error('Kunci sesi tidak tersedia.');
    const src=checked(playlist,base);
    const h=p.engine=new H({startLevel:-1,abrEwmaDefaultEstimate:partnerEstimate(),abrBandWidthFactor:0.9,abrBandWidthUpFactor:0.75,
-    maxBufferLength:24,maxMaxBufferLength:48,maxBufferSize:48*1024*1024,backBufferLength:10,liveSyncDurationCount:3,liveMaxLatencyDurationCount:8,pLoader:safePlaylistLoader(H),
+    ...(p.replay?{maxBufferLength:180,maxMaxBufferLength:360,maxBufferSize:360000000,backBufferLength:45}:{maxBufferLength:24,maxMaxBufferLength:48,maxBufferSize:48*1024*1024,backBufferLength:10,liveSyncDurationCount:3,liveMaxLatencyDurationCount:8,pLoader:safePlaylistLoader(H)}),
     xhrSetup(xhr,url){
      if(info.play_key&&new URL(url,src).origin===new URL(src).origin)xhr.setRequestHeader('X-Play-Key',info.play_key)
     }});
@@ -897,7 +926,7 @@ async function startPartner(p,n,btn,automatic=false,attempt=0){
       releasePartner(p);box.hidden=true;black.hidden=false;black.textContent='Beralih ke server utama…';
       message.textContent=label+' · '+tag+' · Server alternatif gagal dipulihkan. Beralih ke Server 1.';
       for(const b of $('#partnerChoices').children){b.disabled=false;b.style.opacity='1'}
-      p.retryTimer=setTimeout(()=>{if(partnerRoom===p)void startPartner(p,1,primaryBtn,muted,0)},700);
+      p.retryTimer=setTimeout(()=>{if(partnerRoom===p)void startPartner(p,'1',primaryBtn,muted,0)},700);
       return;
      }
      fail(tag+'. Coba Perbarui atau pilih server lain.');return;
@@ -1202,7 +1231,7 @@ async function sync(force=false){
   const e=d.event;
   $('#returnList').href=e.state==='replay'?'/replay':'/streaming';
   $('#returnList').textContent=e.state==='replay'?'← Semua replay':'← Semua acara';
-  $('#lock').hidden=true;show.hidden=false;show.classList.toggle('rp-playing',!!d.media?.replay);
+  $('#lock').hidden=true;show.hidden=false;show.classList.toggle('rp-playing',!!d.media?.replay||!!d.replay);
   window.dispatchEvent(new Event('td:watch-ready'));
   document.title=e.title+' · TrishaaDaily';$('#title').textContent=e.title;$('#when').textContent=new Date(e.starts).toLocaleString('id-ID',{dateStyle:'full',timeStyle:'short'})+' · waktu perangkat';
   $('#desc').textContent=e.description;$('#notes').hidden=!e.description;

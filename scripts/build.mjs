@@ -110,9 +110,9 @@ const inject=(file,from,to)=>{
 }
 inject('admin/index.html','<button data-tab="feedbackAdmin">','<button data-tab="webUpdate">Update Web</button><button data-tab="feedbackAdmin">')
 inject('admin/index.html','<section class="panel stack" id="feedbackAdmin"','<section class="panel stack" id="webUpdate" hidden></section><section class="panel stack" id="feedbackAdmin"')
-inject('admin/index.html','<script src="/admin/panel.js?v=93membership">','<script src="/update-panel.js?v=zones1"></script><script src="/admin/panel.js?v=zones1">')
+inject('admin/index.html','<script src="/admin/panel.js?v=93membership">','<script src="/update-panel.js?v=partner45r1"></script><script src="/admin/panel.js?v=partner45r1">')
 inject('admin/panel.js',"else if(t==='feedbackAdmin')","else if(t==='webUpdate')await window.tdUpdatePanel($('#webUpdate'),'main',sb);\n else if(t==='feedbackAdmin')")
-inject('admingame.html','</head>','<script src="/update-panel.js?v=zones1"></script></head>')
+inject('admingame.html','</head>','<script src="/update-panel.js?v=partner45r1"></script></head>')
 if(!readFileSync(join(out,'katalog.html'),'utf8').includes('/config.js'))inject('katalog.html','</head>','<script defer src="/config.js"></script></head>')
 const areaOf=f=>['game','oshitalk'].some(d=>existsSync(join(root,'web',d,f)))?'piko':'main'
 const hashes={main:createHash('sha256'),piko:createHash('sha256')}
