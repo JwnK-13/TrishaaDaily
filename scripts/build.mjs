@@ -51,7 +51,7 @@ writeFileSync(rollPath,publicRoll)
 for(const f of paths){
  if(!f.endsWith('.html')||f==='index.html')continue
  const path=join(out,f)
- const html=readFileSync(path,'utf8').replace(/chat(-admin)?\.js\?v=\d+/g,'chat$1.js?v=rank3').replace(/\/piko\.mjs(?:\?v=[^\"]*)?"/g,'/piko.mjs?v=festival2"').replace(/\/piko\.css(?:\?v=[^\"]*)?"/g,'/piko.css?v=festival2"').replace('/profil.js','/profil.js?v=rank3')
+ const html=readFileSync(path,'utf8').replace(/chat(-admin)?\.js\?v=\d+/g,'chat$1.js?v=rank3').replace(/\/piko\.mjs(?:\?v=[^\"]*)?"/g,'/piko.mjs?v=ayo42883v3"').replace(/\/piko\.css(?:\?v=[^\"]*)?"/g,'/piko.css?v=ayo42883v3"').replace('/profil.js','/profil.js?v=ayo42883v3')
  if(!/<title/i.test(html))continue
  writeFileSync(path,html.replace(/<title/i,'<link rel="stylesheet" href="/styles-tags.css?v=omnyx1"><script defer src="/avatar-nav.js?v=1"></script><title'))
 }
@@ -86,4 +86,13 @@ for (const file of paths) {
     markup = markup.slice(0,start) + icons + markup.slice(start)
   }
   writeFileSync(page, markup)
+}
+
+for(const name of ['rimba.html','profil.html','admingame.html','sela.html']){
+ const f=join(out,name)
+ if(!existsSync(f))continue
+ const h=readFileSync(f,'utf8')
+ if(name!=='admingame.html'&&h.includes('/piko.mjs'))continue
+ const cfg=h.includes('/config.js')?'':'<script defer src="/config.js"></script>'
+ writeFileSync(f,h.replace(/<title/i,cfg+'<link rel="stylesheet" href="/ayo-extra.css?v=3"><script defer src="/ayo-extra.js?v=3"></script><title'))
 }

@@ -929,7 +929,7 @@ async function pikoFetch(url,options){
   const res=await fetch(url,{...options,signal:ctrl.signal})
   if(res.status>=500||res.status===429){
    const ayo=res.headers?.get?.('x-ayo-error')
-   if(ayo&&/^[A-Z0-9]{3,12}$/.test(ayo))throw Error('Klaim belum terkonfirmasi [AYO-'+ayo+']. Muat ulang halaman untuk cek hadiah.')
+   if(ayo&&/^[A-Z0-9]{3,12}$/.test(ayo))throw Error('Klaim belum terkonfirmasi [AYO-'+ayo+']. Coba lagi sebentar.')
    const code=(res.headers?.get?.('x-vercel-error')||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,60)
    throw Object.assign(Error('Layanan Piko belum tersedia (HTTP '+res.status+' '+code+'). Tunggu sebentar sebelum mencoba lagi.'),{status:res.status})
   }
@@ -1557,7 +1557,7 @@ function startNews(){
  setInterval(()=>{if(Date.now()-lastNews>=(liveNews?23000:12500))wakeNews()},500)
  wakeNews()
  function connect(){
-  if(!window.SB_URL||!window.SB_ANON||!window.supabase)return
+  if(!window.SB_URL||!window.SB_ANON||!window.supabase){if(document.readyState!=='complete')window.addEventListener('load',connect,{once:true});return}
   try{
    const client=window.supabase.createClient(window.SB_URL,window.SB_ANON,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
    client.channel('piko-notices-v1').on('postgres_changes',{event:'UPDATE',schema:'public',table:'td_piko_signal'},wakeNews)
@@ -2610,7 +2610,7 @@ async function ayoPage(){
    <div><i>✺</i><small>ACHIEVEMENT · MYTHIC</small><b>Ayo Senyumlah</b><p>Terpajang di daftar pencapaianmu.</p></div>
    <div><i>★</i><small>TIKET SHOW</small><b>1 tiket pilihan</b><p>Tukar di Kios untuk show terjadwal atau live yang tersedia.</p></div>
   </div>
-  <div class="ayoClaim">${reward?`<b>✓ Hadiah sudah diklaim</b><a href="/profil?dari=piko#gameMeta">Buka profil ↗</a><a href="/bintang">${reward.used_at?'Tiket sudah dipakai':'Pilih show di Kios'} ↗</a>`:`<button id="claimAyo" ${ready?'':'disabled'}>${ready?'Klaim semua hadiah':'Kumpulkan '+left+' kartu lagi'}</button>`}</div>`
+  <div class="ayoClaim">${reward?`<button type="button" disabled aria-disabled="true" class="ayoTaken">✓ Hadiah sudah diambil</button><a href="/profil?dari=piko#gameMeta">Buka profil ↗</a><a href="/bintang">${reward.used_at?'Tiket sudah dipakai':'Pilih show di Kios'} ↗</a>`:`<button id="claimAyo" ${ready?'':'disabled'}>${ready?'Klaim semua hadiah':'Kumpulkan '+left+' kartu lagi'}</button>`}</div>`
   if($('claimAyo'))$('claimAyo').onclick=()=>task(async()=>{
    const btn=$('claimAyo')
    if(btn.disabled)return

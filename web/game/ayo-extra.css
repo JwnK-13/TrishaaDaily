@@ -1,0 +1,8 @@
+.ayoNotice{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(circle at 92% 15%,#fff2ac 0 13%,transparent 13.2%),linear-gradient(118deg,#fff3b8 2%,#fff9df 32%,#caf0ff 76%,#aad9fa);color:#173e64;border:1px solid #fff9dd;border-radius:25px;box-shadow:0 12px 32px #2266a012}
+.ayoNotice>span{display:grid;place-items:center;border-radius:50%;width:50px;height:50px;background:#ffe384;color:#174879;font:30px Georgia;flex:none}
+.ayoNotice{position:fixed;inset:max(18px,env(safe-area-inset-top)) 0 auto;z-index:2147483500;width:min(460px,94%);margin:auto;display:flex;align-items:center;gap:16px;padding:18px 24px;box-shadow:0 12px 46px #11365744;pointer-events:none;font-size:14px;font-weight:600}
+.ayoNotice strong{display:block;font-size:22px;line-height:1.3;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.ayoNotice{animation:ayoRise .42s ease-out}.ayoNotice>span{animation:ayoSpin 10s linear infinite}}
+@keyframes ayoRise{from{opacity:0;transform:translateY(-20px)}}
+@keyframes ayoSpin{to{transform:rotate(360deg)}}
+.ayoNotice{box-sizing:border-box;line-height:1.4}.ayoNotice small{font-size:11px;font-weight:800;letter-spacing:.09em;color:#20577b}@media(max-width:640px){.ayoNotice{padding:12px}.ayoNotice small{font-size:9px}}

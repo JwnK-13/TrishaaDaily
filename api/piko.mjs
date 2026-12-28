@@ -418,6 +418,7 @@ async function run(req){
 
   check(response.ok&&(await response.json()).id===E.ADMIN_USER_ID,'Akses khusus pemilik.',403)
 
+  if(b.op==='ayoFeed')return {winners:await readShared('ayo:live',250,()=>db('rpc/td_ayo_recent_v2',{}))}
   const result=await manage(b)
   if(b.op)sharedReads.clear()
   return result
@@ -450,7 +451,7 @@ async function run(req){
 
  }
 
- if(a!=='me')check(b.account===name,'Akun berubah. Muat ulang halaman.',401)
+ if(a!=='me'&&a!=='ayoFeed')check(b.account===name,'Akun berubah. Muat ulang halaman.',401)
 
  if(a==='bulletins'){
   const from=Number.isSafeInteger(b.after)&&b.after>=0?b.after:0
