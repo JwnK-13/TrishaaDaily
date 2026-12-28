@@ -3,7 +3,9 @@
 const tag=document.currentScript
 if(!tag||window.TDUpdates||window.top!==window)return
 let current=tag.dataset.release,code=tag.dataset.code,css=tag.dataset.css
-const key='td:release:3',session='td:applied:3',dirty=new Set()
+const zone=tag.dataset.zone==='piko'||(location.pathname.startsWith('/profil')&&new URLSearchParams(location.search).get('dari')==='piko')?'piko':'main'
+const other=zone==='main'?'piko':'main',names={main:'TrishaaDaily',piko:'Piko'}
+const key='td:release:4',session='td:applied:3',dirty=new Set()
 const read=(store,k)=>{try{return JSON.parse(window[store].getItem(k))}catch{return null}}
 const save=(store,k,x)=>{try{window[store].setItem(k,JSON.stringify(x));return true}catch{return false}}
 let pending,mode,until=0,deadline=0,approved=false,checking=false,working=false,activity=Date.now(),lastCheck=0,writes=0,box,title,desc,ok,later,interval
@@ -46,13 +48,25 @@ function show(){
  shadow.innerHTML=`<style>
  :host{all:initial}section{font:14px/1.45 system-ui,sans-serif;background:#201f31;color:#fcf9ff;border:1px solid #524d68;border-radius:18px;box-shadow:0 12px 50px #0d092940;padding:16px}
  small{color:#edbfda;font-weight:700;letter-spacing:1.5px;font-size:10px}strong{display:block;font-size:17px;margin-top:3px}p{margin:4px 0 12px;color:#dbd8eb}button{font:600 13px system-ui;padding:10px 14px;border:0;border-radius:22px;background:linear-gradient(115deg,#ffdae8,#ccc1ff);color:#241b37;cursor:pointer}button+button{background:none;color:#edeaff}
+ :host([hidden]){display:none!important}
+ section.pink{color:#522340;background:linear-gradient(110deg,#fff9fc,#ffe3ef);border-color:#f5afcc}
+ .pink p,.pink small,.pink button+button{color:#933b67}.pink button:first-of-type{color:white;background:#af3468}
+ section.play{border-color:#8571df;background:linear-gradient(130deg,#242537,#303254)}
+ .play small{color:#c4b6ff}.play button:first-of-type{background:#c3b5ff}
+ section.light{background:#f4f0ff;color:#302758}.light p,.light small,.light button+button{color:#60448b}
+ section.mini{padding:12px 14px}.mini strong{font-size:14px}.mini small{display:none}.mini p{font-size:13px;margin:3px 0 8px}.mini button{padding:7px 11px}
  </style><section role="status"><small>✦ TRISHAADAILY</small><strong>Versi baru tersedia</strong><p></p><button>Perbarui sekarang</button><button>Nanti</button></section>`
  title=shadow.querySelector('strong');desc=shadow.querySelector('p');[ok,later]=shadow.querySelectorAll('button')
+ const section=shadow.querySelector('section')
+ section.className=(zone==='main'?'pink':'play'+(document.documentElement.dataset.theme==='light'?' light':''))+(pending.cross?' mini':'')
+ shadow.querySelector('small').textContent='✦ '+names[zone].toUpperCase()+' / '+mode.toUpperCase()
+ title.textContent=names[pending.source]+' punya pembaruan'
+ if(pending.cross){box.style.width='min(292px,calc(100vw - 28px))';later.textContent='Tutup'}
  ok.onclick=()=>{
   if(unsaved()&&!confirm('Ada perubahan yang belum disimpan. Tetap muat ulang dan buang perubahan itu?'))return
   approved=true;deadline=Date.now();tick()
  }
- later.onclick=()=>{until=Date.now()+900000;deadline=0;approved=false;box.hidden=true;save('sessionStorage','td:later',{id:pending.id,until})}
+ later.onclick=()=>{if(pending.cross){dismissed.add(pending.key);clear();return}until=Date.now()+900000;deadline=0;approved=false;box.hidden=true;save('sessionStorage','td:later',{id:pending.key,until})}
  document.body.append(box)
 }
 function clear(){
@@ -69,17 +83,19 @@ async function tick(){
  show();box.hidden=false
  later.hidden=mode==='force'
  if(!deadline&&mode!=='optional')deadline=Date.now()+5000
- desc.textContent=deadline?'Halaman akan dimuat ulang dalam '+Math.max(0,Math.ceil((deadline-Date.now())/1000))+' detik.':'Muat ulang saat kamu siap untuk memakai versi terbaru.'
+ desc.textContent=deadline?'Halaman akan dimuat ulang dalam '+Math.max(0,Math.ceil((deadline-Date.now())/1000))+' detik.':pending.cross?'Mau muat ulang halaman ini? Opsional.':'Muat ulang saat kamu siap untuk memakai versi terbaru.'
  if(!deadline||Date.now()<deadline)return
  working=true
  try{
   const target=pending
   const latest=await manifest()
-  if(latest.id!==target.id){clear();lastCheck=0;return}
+  if(!target.manual&&latest.id!==target.id){clear();lastCheck=0;return}
   if(!approved&&mode==="silent"&&Date.now()-activity<10000||blocked()||!deadline||Date.now()<until)return
+  if(!target.manual&&!target.cross&&latest.code===code&&latest.css!==css&&await applyCSS(latest)){clear();return}
   if(!await api.prepare(original))throw Error()
   if(!approved&&mode==="silent"&&Date.now()-activity<10000||blocked()||!deadline||Date.now()<until)return
-  if(!save('sessionStorage',session,{from:current,to:target.id,at:Date.now()})||!api.commit(target.id))throw Error()
+  if(!api.commit(latest.id))throw Error()
+  if(!target.manual)save('sessionStorage',session,{from:current,to:latest.id,at:Date.now()})
   location.reload()
   clear()
  }catch{approved=false;deadline=0;until=Date.now()+60000;if(box)box.hidden=true}
@@ -108,32 +124,65 @@ async function applyCSS(m){
   css=m.css;current=m.id;return true
  }catch{pairs.forEach(x=>x.n.remove());return false}
 }
+
+const dismissed=new Set(),seen=new Set(),opened=performance.timeOrigin||Date.now()
+const baseline={main:tag.dataset.main,piko:tag.dataset.piko}
+let latestManifest,manual=null
+const panel=/^\/(?:admin|admingame|monitor)(?:[/.]|$)/.test(location.pathname)
+function choose(zones,now){
+ for(const source of [zone,other]){
+  const r=zones[source],age=now-Date.parse(r.sent_at)
+  if(!r.notice||seen.has(r.notice)||!Number.isFinite(age)||age<0||age>Math.min(1800000,Date.now()-opened))continue
+  seen.add(r.notice)
+  if(source===zone||!manual||manual.cross)manual={manual:true,key:r.notice,source,cross:source!==zone,policy:r.sent_mode}
+ }
+ if(manual&&dismissed.has(manual.key))manual=null
+ let auto=null
+ const m=latestManifest
+ if(m&&m.id!==current){
+  const prev=read('sessionStorage',session)
+  const applied=prev?.from===current&&prev.to===m.id&&Date.now()-prev.at<1800000
+  if(!applied)for(const source of [zone,other]){
+   if(!zones[source].automatic||!baseline[source]||m.zones?.[source]===baseline[source])continue
+   const id='deploy:'+m.id+source
+   if(!dismissed.has(id)){auto={key:id,id:m.id,source,cross:source!==zone,policy:zones[source].mode};break}
+  }
+ }
+ const next=manual&&!manual.cross?manual:auto&&!auto.cross?auto:manual||auto
+ if(!next){if(pending)clear();return}
+ if(pending?.key===next.key&&pending.policy===next.policy)return
+ clear()
+ pending=next;mode=next.cross?'optional':next.policy
+ const snooze=read('sessionStorage','td:later')
+ if(mode!=='force'&&snooze?.id===next.key)until=snooze.until
+ interval=setInterval(tick,400);tick()
+}
 async function check(){
- if(checking||working||document.hidden||navigator.onLine===false||Date.now()-lastCheck<45000)return
- checking=true;lastCheck=Date.now()
+ if(panel||checking||working||document.hidden||navigator.onLine===false||!window.SB_URL||!window.SB_ANON)return
+ checking=true
  try{
-  const cached=read('localStorage',key)
-  let m
-  if(cached&&Date.now()-cached.at>=0&&Date.now()-cached.at<145000&&cached.source===current)m=cached.m
-  else{m=await manifest();save('localStorage',key,{source:current,m,at:Date.now()})}
-  if(!current){current=m.id;return}
-  if(m.id===current){clear();return}
-  if(pending?.id===m.id)return
-  clear()
-  const previous=read('sessionStorage',session)
-  if(previous?.from===current&&previous.to===m.id&&Date.now()-previous.at<1800000)return
-  if(m.code===code&&m.css!==css&&await applyCSS(m))return
-  const r=await original('/api/piko',{method:'POST',headers:{'Content-Type':'application/json','x-td':'1'},body:JSON.stringify({action:'updateMode'}),signal:AbortSignal.timeout(8000)})
-  mode=(await r.json()).mode
-  if(!r.ok||!['silent','optional','force'].includes(mode))return
-  pending=m
-  const snooze=read('sessionStorage','td:later')
-  if(mode!=='force'&&snooze?.id===m.id)until=snooze.until
-  interval=setInterval(tick,400);tick()
+  const anon=window.SB_ANON,headers={apikey:anon}
+  if(anon.startsWith('eyJ'))headers.Authorization='Bearer '+anon
+  const r=await original(window.SB_URL.replace(/\/$/,'')+'/rest/v1/rpc/td_update_read',{headers,cache:'no-store',signal:AbortSignal.timeout(7000)})
+  if(!r.ok)return
+  const {zones,now}=await r.json()
+  if(!zones?.main||!zones?.piko)return
+  if((zones.main.automatic||zones.piko.automatic)&&Date.now()-lastCheck>=160000){
+   const cached=read('localStorage',key)
+   try{
+    if(cached&&Date.now()-cached.at>=0&&Date.now()-cached.at<145000&&cached.source===current)latestManifest=cached.m
+    else{latestManifest=await manifest();save('localStorage',key,{source:current,m:latestManifest,at:Date.now()})}
+    lastCheck=Date.now()
+   }catch{}
+  }
+  if(!working)choose(zones,Date.parse(now))
  }catch{}finally{checking=false}
 }
-setInterval(check,180000+Math.random()*15000)
-if(!current)check()
-for(const event of ['online','pageshow','focus'])window.addEventListener(event,()=>{if(document.readyState==='complete'&&performance.now()>45000)check()})
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
+if(!panel){
+ const timer=()=>setTimeout(async()=>{await check();timer()},25000+Math.random()*5000)
+ timer()
+ window.addEventListener('online',check)
+ window.addEventListener('pageshow',e=>{if(e.persisted)check()})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
+}
 })()

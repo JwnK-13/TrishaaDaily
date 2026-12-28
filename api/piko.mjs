@@ -422,14 +422,15 @@ async function run(req){
 
   check(response.ok&&(await response.json()).id===E.ADMIN_USER_ID,'Akses khusus pemilik.',403)
 
-  if(b.op==='siteMode'){
-   if(b.mode!==undefined){
-    check(['silent','optional','force'].includes(b.mode),'Mode tidak tersedia.')
-    await db('td_site_update?id=eq.1',{mode:b.mode},'PATCH')
-    sharedReads.delete('siteMode')
+  if(b.op==='zoneUpdate'){
+   check(['main','piko'].includes(b.zone),'Area tidak valid.')
+   if(b.mode===undefined){
+    const [row]=await db('td_update_zones?zone=eq.'+b.zone+'&select=*')
+    check(row,'Jalankan update-zona.sql.',503)
+    return row
    }
-   const [row]=await db('td_site_update?id=eq.1&select=mode')
-   return {mode:row.mode}
+   check(['silent','optional','force'].includes(b.mode)&&typeof b.automatic==='boolean'&&typeof b.send==='boolean'&&!(b.send&&b.automatic),'Pengaturan tidak valid.')
+   return db('rpc/td_update_write',{p_zone:b.zone,p_auto:b.automatic,p_mode:b.mode,p_send:b.send})
   }
   if(b.op==='pinCheck')return {allowed:true}
   if(b.op==='pinChat'){

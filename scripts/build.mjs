@@ -100,6 +100,27 @@ for(const name of ['rimba.html','profil.html','admingame.html','sela.html']){
 
 import {createHash,randomUUID} from 'node:crypto'
 if(existsSync(join(out,'smart-update.js'))){
+const inject=(file,from,to)=>{
+ const path=join(out,file),text=readFileSync(path,'utf8')
+ if(!text.includes(from))throw Error('Bagian panel tidak ditemukan '+file)
+ writeFileSync(path,text.replace(from,to))
+}
+inject('admin/index.html','<button data-tab="feedbackAdmin">','<button data-tab="webUpdate">Update Web</button><button data-tab="feedbackAdmin">')
+inject('admin/index.html','<section class="panel stack" id="feedbackAdmin"','<section class="panel stack" id="webUpdate" hidden></section><section class="panel stack" id="feedbackAdmin"')
+inject('admin/index.html','<script src="/admin/panel.js?v=93membership">','<script src="/update-panel.js?v=zones1"></script><script src="/admin/panel.js?v=zones1">')
+inject('admin/panel.js',"else if(t==='feedbackAdmin')","else if(t==='webUpdate')await window.tdUpdatePanel($('#webUpdate'),'main',sb);\n else if(t==='feedbackAdmin')")
+inject('admingame.html','</head>','<script src="/update-panel.js?v=zones1"></script></head>')
+if(!readFileSync(join(out,'katalog.html'),'utf8').includes('/config.js'))inject('katalog.html','</head>','<script defer src="/config.js"></script></head>')
+const areaOf=f=>['game','oshitalk'].some(d=>existsSync(join(root,'web',d,f)))?'piko':'main'
+const hashes={main:createHash('sha256'),piko:createHash('sha256')}
+for(const f of [...paths].sort()){
+ if(!/\.(css|html|m?js|webmanifest|svg|ico|png|webp|jpe?g|gif|woff2?)$/i.test(f))continue
+ const isShared=existsSync(join(root,'web','bersama',f))||['profil.js','profil.html','feedback.js','replay-feedback.css'].includes(f)
+ const zone=areaOf(f)==='piko'||/^cards[\\/]/.test(f)?'piko':'main'
+ for(const target of isShared?['main','piko']:[zone])hashes[target].update(f).update(readFileSync(join(out,f)))
+}
+for(const f of readdirSync(join(root,'api')).sort())if(/\.m?js$/.test(f))hashes[f==='piko.mjs'?'piko':'main'].update(readFileSync(join(root,'api',f)))
+const zones=Object.fromEntries(Object.entries(hashes).map(([k,h])=>[k,h.digest('hex').slice(0,20)]))
 const digest=createHash('sha256'),styles=createHash('sha256')
 const release=process.env.VERCEL_DEPLOYMENT_ID||process.env.VERCEL_GIT_COMMIT_SHA||randomUUID()
 for(const f of [...paths].sort()){
@@ -109,12 +130,12 @@ for(const f of [...paths].sort()){
 }
 for(const f of readdirSync(join(root,'api')).sort())if(/\.m?js$/.test(f))digest.update(readFileSync(join(root,'api',f)))
 digest.update(readFileSync(fileURLToPath(import.meta.url)))
-const version={id:release,code:digest.digest('hex').slice(0,20),css:styles.digest('hex').slice(0,20)}
+const version={zones,id:release,code:digest.digest('hex').slice(0,20),css:styles.digest('hex').slice(0,20)}
 writeFileSync(join(out,'td-release.json'),JSON.stringify(version))
 for(const f of paths){
  if(!f.endsWith('.html'))continue
  const p=join(out,f)
- const update='<script defer src="/smart-update.js?v='+version.code+'" data-release="'+release+'" data-code="'+version.code+'" data-css="'+version.css+'"></script>'
+ const update='<script defer src="/smart-update.js?v='+version.code+'" data-zone="'+areaOf(f)+'" data-main="'+zones.main+'" data-piko="'+zones.piko+'" data-release="'+release+'" data-code="'+version.code+'" data-css="'+version.css+'"></script>'
  const page=readFileSync(p,'utf8')
  const result=page.replace(/<link rel="icon" href="\/favicon.ico\?v=td1">/,s=>s+update)
  if(!result.includes(update))throw Error('Updater tidak terpasang pada '+f)

@@ -1194,20 +1194,7 @@ async function dashboard(sb){
  }
  async function draw(){
   main.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('picked',b.dataset.view===view))
-  if(view==='Update Web'){
-   const {mode}=await call('siteMode')
-   desk.innerHTML=`<small>TRISHAADAILY / SELURUH SITUS</small><h2>Pembaruan otomatis</h2>
-   <p>Atur sebelum deploy. Pilihan berlaku juga untuk rilis berikutnya sampai diubah.</p>
-   <form id="siteMode" class="stack">${[
-    ['silent','Silent','Saat pengguna tidak berinteraksi selama 10 detik, mulai hitung mundur 5 detik.'],
-    ['optional','Optional','Tunggu pengguna memilih Perbarui sekarang. Tombol Nanti menunda 15 menit.'],
-    ['force','Force','Hitung mundur 5 detik tanpa tombol Nanti. Tetap tunggu video, permainan, dan formulir selesai.']
-   ].map(([id,title,detail])=>`<label class="box" style="display:flex;gap:14px;align-items:center;cursor:pointer"><input type="radio" style="width:auto" name="policy" value="${id}" ${mode===id?'checked':''}><span><b>${title}</b><br>${detail}</span></label>`).join('')}
-   <button>Simpan mode</button></form><small>Perubahan CSS saja bisa diterapkan langsung. Tab tersembunyi diperiksa saat dibuka kembali.</small>`
-   $('siteMode').onsubmit=e=>{e.preventDefault();const mode=new FormData(e.target).get('policy')
-    task(async()=>{await call('siteMode',{mode});notice('Mode pembaruan tersimpan.');await draw()})}
-   return
-  }
+  if(view==='Update Web')return window.tdUpdatePanel(desk,'piko',sb)
   if(view==='Profil')return roleDirectory(desk,call)
   if(view==='Kios'){
    const {events}=await call('storeList')
